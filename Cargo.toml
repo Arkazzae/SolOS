@@ -8,6 +8,7 @@ members = [
     "cores/md",
     "cores/n64",
     "cores/nes",
+    "cores/pce",
     "cores/pico8",
     "cores/psx",
     "cores/sms",

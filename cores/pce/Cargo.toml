@@ -1,0 +1,10 @@
+[package]
+name = "pce"
+version = "0.1.0"
+edition = "2024"
+description = "PC Engine (TurboGrafx-16) emulation core for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+savestate = { path = "../../shared/savestate" }

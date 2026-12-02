@@ -252,8 +252,8 @@ cargo run --release -p psx --example run-psx -- EXE FRAMES [--vram VRAM.ppm] [--
   the disc with the built-in BIOS; `--bios openbios.bin GAME.chd` boots it with that BIOS.
 - Other flags: `--wav`, `--card`, `--press`, `--from`, `--hashes` (per-frame picture hashes), `--no-gpu-thread`,
   `--no-jit`, `--counters`, `--samples OUT`.
-- `--state FILE` starts from a save state: the game host's quick resume (`/data/users/<id>/saves/ps1/GAME/qr` on the
-  console) is one, so a moment someone played can be run again on the PC or the Pi. `--save FILE` writes the
+- `--state FILE` starts from a save state: the game host's Quick Resume is one, so a moment played on the
+  console can be run again headless. `--save FILE` writes the
   state after the last frame (RAM starts at byte 449 of it), and `--pictures DIR` writes every frame's picture
   as `DIR/NNNNN.ppm`.
 - `cargo run --release -p disc --example sector -- GAME.chd LBA...` shows sectors of an image.
@@ -355,7 +355,7 @@ spent 60% in one loop (4-bit textured Gouraud triangles) and 15% in semi-transpa
 
 ## On the console
 
-The game host (`solhost`, not published yet) reads CHD discs by sector, uses the core's own BIOS (so the
+The console's game host (not published yet) reads CHD discs by sector, uses the core's own BIOS (so the
 UI does not require a BIOS file), stores the memory card as the game's save, maps buttons as on a PS pad
 (Xbox A is cross), and shows a 4:3 picture in every video mode.
 

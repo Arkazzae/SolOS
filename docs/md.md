@@ -53,15 +53,15 @@ cargo run --release -p md --example run-md -- /tmp/sol-md.md 180 /tmp/sol-md.ppm
 
 ## Host and library
 
-The game host (`solhost`, not published yet) runs the core with `solhost md /games/megadrive/game.md`; the ids
-`megadrive` and `genesis` work too. The UI's scanner recognises those folders and the `.md`, `.gen`, `.smd` and `.bin`
+The console's game host (not published yet) runs the core from a game file in the console's Mega Drive folder; the
+ids `megadrive` and `genesis` work too. Its scanner recognises those folders and the `.md`, `.gen`, `.smd` and `.bin`
 files. The host centres the active picture
 (256/320 × 224/240) in a fixed 320 × 240 texture, so a VDP mode change does not rebuild the display. For PAL it
 repeats one frame in six refreshes of the 60 Hz screen.
 
 Xbox pad: X → A, A → B, B → C, LB → X, Y → Y, RB → Z, Menu → Start, View → Mode. Directions unchanged. The host uses
-its existing SRAM saving and Quick Resume in `/data/users/<id>/saves/md/…` (the current
-profile's). Sound playback in `solhost` still waits for an
+its existing SRAM saving and Quick Resume, kept per profile beside the game's other
+saves. Sound playback in the host still waits for an
 implementation shared by all cores; PCM works in the library and in the WAV export.
 
 ## Conformance suites

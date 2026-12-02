@@ -1,4 +1,4 @@
-//! Writes our original diagnostic ROM for run-md or solhost.
+//! Writes our original diagnostic ROM for run-md or the game host.
 #[path = "../tests/support/mod.rs"]
 mod support;
 fn main() -> Result<(), Box<dyn std::error::Error>> {

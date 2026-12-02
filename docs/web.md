@@ -324,24 +324,24 @@ real state divergence, and both emulated controller ports against an independent
 
 ### Planned board clients
 
-The earlier `sol-os` tree has three Buildroot targets. The Zero 2 W uses 32-bit ARMv7 userspace.
-The Pi 5 and TrimUI Smart Pro image configurations target AArch64. Each image already includes
-`solui` (the native menu), `solhost` (the game process) and `sold` (system services including Wi-Fi).
+The console's native side (not in this repository yet) builds images for three boards. The Zero 2 W
+uses 32-bit ARMv7 userspace; the Pi 5 and TrimUI Smart Pro target AArch64. Each image carries its
+own menu, its game process and system services including Wi-Fi.
 Build the client into the board image. The room server can run on any reachable self-hosted installation.
 For a board-to-board game on the same LAN, “Host on this console” could start the native Rust room
 server on demand. The other board would join by local address and room code. Ship the small server
 binary for the board's Buildroot target so this mode also works on the 32-bit Zero 2 W. Stop it when
-the host closes the room. Keep room creation and invitations independent of the console owner's
-cloud-save credentials. The earlier `sol-cloud` Worker stores private saves and backups in R2.
+the host closes the room. Keep room creation and invitations independent of the hosting player's
+cloud-save credentials. The console's cloud Worker stores private saves and backups in R2.
 
-In `solui`, the game's page would open the room and the existing on-screen keyboard would take a join
-code. At launch, hand the room and assigned seat to `solhost`. Its loop in `host/src/main.rs` already
+On the console, the game's page would open the room and the existing on-screen keyboard would take a join
+code. At launch, hand the room and assigned seat to the game process. Its loop already
 maps the built-in controls or external pads and calls `core.run_frame_players`. Give each emulated
 frame its own number at that call. The current outer loop counts display refreshes and can run zero or
 several emulated frames per refresh.
 
 Encode each player's input as the emulated console's buttons. For example, bit zero means Left in
-the board's `solui::input::Action` and the bottom face button in the web ABI. Both sides can map to
+the console's own action set and the bottom face button in the web ABI. Both sides can map to
 the same NES buttons before sending them. Use room seats to configure the emulated controller ports
 so a guest's local first pad can drive P2. For NES, both builds should pin the same core revision
 and state format. Native compatibility needs a tested cross-build identifier in place of the web-only

@@ -7,7 +7,7 @@ each frame, and takes the picture, the sound and the 256 bytes of saved data.
 
 Status (2026-10-31): all 200 test carts start and run 400 frames with button presses, and a save state taken
 in the middle replays the frames after it bit for bit. On the Zero 2 W most games run several times faster than
-they need (see Speed). The game host (`solhost pico8 GAME`, not published yet) runs cartridges with sound,
+they need (see Speed). The console's game host (not published yet) runs cartridges with sound,
 cartdata saves and Quick Resume; not yet checked on a TV.
 
 ## How it works
@@ -183,7 +183,7 @@ are a good guide: the Zero 2 W runs about one instruction a clock at 1 GHz.
 
 ## Next
 
-- Run games in `solhost` on the TV and check picture, sound and the pad there.
+- Run games on the TV through the game host and check picture, sound and the pad there.
 - The interpreter's loop is still about 50 instructions a Lua operation; a register-window pointer and fused
   instructions for global calls would make heavy games like Hydra faster.
 - The sound against PICO-8's own output: zepto8's constants are measurements, and its noise and phaser are

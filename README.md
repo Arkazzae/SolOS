@@ -25,7 +25,7 @@ Each emulator core is a pure, I/O-free library crate. Give it a game and control
 - **Original Rust cores, no external BIOS files.** Game Boy Advance and PlayStation ship with their own built-in BIOS implementations, and Game Boy starts directly in post-boot state.
 - **One codebase for console and browser.** The cores in `cores/` compile natively for Linux/ARM and to `wasm32-unknown-unknown` in `web/core/`.
 - **Built for modest hardware.** Designed around the Raspberry Pi Zero 2 W with custom 32-bit/64-bit ARM dynarecs, NEON acceleration, and multithreaded software rendering where needed.
-- **Verified against hardware test suites.** Checked against Blargg, Mooneye, `acid2`, `nestest`, jsmolka, FuzzARM, ARMWrestler, Tonc, GSUTest, and all 821,967 non-address-error 68000, 1,604,000 Z80, 508,400 65C816 and 256,000 SPC700 SingleStepTests cases.
+- **Verified against hardware test suites.** Checked against Blargg, Mooneye, `acid2`, `nestest`, jsmolka, FuzzARM, ARMWrestler, Tonc, GSUTest, and all 821,967 non-address-error 68000, 1,604,000 Z80, 508,400 65C816, 256,000 SPC700 and 640,000 HuC6280 SingleStepTests cases.
 
 ---
 
@@ -70,6 +70,7 @@ Every system lives in `cores/` as an independent library crate:
 | **Nintendo 64** | `cores/n64` | Interpreter and ARM dynarecs (CPU & RSP), NEON vector unit, multithreaded software RDP, graphics/audio HLE; boots and plays Super Mario 64, Mario Kart 64, GoldenEye 007, Paper Mario, Ocarina of Time, and Donkey Kong 64 with sound and saves | [docs/n64.md](docs/n64.md) |
 | **PlayStation** | `cores/psx` | R3000A with 32-bit/64-bit ARM dynarec, GTE, threaded software GPU, SPU (XA and CD-DA), MDEC, DualShock, Multitap, memory cards, CHD discs, and a built-in BIOS | [docs/psx.md](docs/psx.md) |
 | **PICO-8** | `cores/pico8` | Compatible console with its own P8 Lua compiler, register VM, coroutines, metatables, GC, 4-channel synth, and pause menu; 200 of 200 test carts run and replay from save state | [docs/pico8.md](docs/pico8.md) |
+| **PC Engine / TurboGrafx-16** | `cores/pce` | HuC6280 with every bus cycle in the chip's own order, VDC with per-line sprite limits, raster interrupts and VRAM DMA, six-channel PSG at 48 kHz; passes all 640,000 HuC6280 SingleStepTests cases and the console-measured VDC timing tests; HuCards first — the SuperGrafx and CD-ROM² are still to come | [docs/pce.md](docs/pce.md) |
 
 Common infrastructure lives in `shared/`:
 - `shared/savestate` for deterministic save states across cores

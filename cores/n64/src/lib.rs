@@ -211,6 +211,7 @@ impl N64 {
     /// The cycles to the next event, as many as a word holds: what blocks
     /// linked to are charged against (context word LEFT), from where the
     /// cycles were last counted.
+    #[cfg(any(target_arch = "arm", target_arch = "aarch64", test))]
     pub(crate) fn cycles_left(&self) -> u32 {
         self.next_event.saturating_sub(self.cycles).min(u64::from(u32::MAX)) as u32
     }

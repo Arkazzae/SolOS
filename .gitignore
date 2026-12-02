@@ -8,3 +8,6 @@
 # solsim is its own workspace (solui/sim), so it keeps a target of its own.
 /solui/sim/target/
 /solui/sim/Cargo.lock
+
+# Python scratch (the tools are plain scripts, no package).
+__pycache__/

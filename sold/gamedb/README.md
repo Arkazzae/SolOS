@@ -11,8 +11,8 @@ applies to them.
 
 | File | Content |
 |---|---|
-| `<console>.tsv` | one row per dump of a game that was sold: `name` (a No-Intro, Redump or FBNeo name), the recognition key (`crc` of a cartridge, `serial` of a disc or a DS card, `zip` of an arcade game) and what the database knows about it: `year`, `developer`, `publisher`, `genre` (in Polish), `players` |
-| `<console>.about.tsv` | descriptions in English by game title (`game`); `wikipedia` is the title of the article the description comes from, and an empty field means the description comes from libretro-database (today the PS1's, part of the PS2's and the homebrew games' on seven consoles) |
+| `<console>.tsv` | one row per dump of a game that was sold: `name` (a No-Intro or Redump name), the recognition key (`crc` of a cartridge, `serial` of a disc) and what the database knows about it: `year`, `developer`, `publisher`, `genre` (in Polish), `players` |
+| `<console>.about.tsv` | descriptions in English by game title (`game`); `wikipedia` is the title of the article the description comes from, and an empty field means the description comes from libretro-database (today the PS1's and the homebrew games' on seven consoles) |
 
 Lines starting with `#` are comments. The first other line names the columns, and columns are separated by
 a tab. Each table has only the columns that have values for that console.
@@ -32,7 +32,7 @@ below, because it is not the retail version of a game:
 
 - pre-release, trial and demo versions: Beta, Proto, Prototype, Demo, Sample, Kiosk, Taikenban, Debug, Test,
   Competition, `(Program)`;
-- pirate copies, hacks and homebrew: Pirate, Hack, bootleg (also the publisher "bootleg" in arcade games),
+- pirate copies, hacks and homebrew: Pirate, Hack, bootleg (also the publisher "bootleg"),
   Aftermarket, Homebrew, HB;
 - BIOS files (`[BIOS]`).
 

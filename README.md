@@ -75,8 +75,11 @@ Every system lives in `cores/` as an independent library crate:
 Common infrastructure lives in `shared/`:
 - `shared/savestate` for deterministic save states across cores
 - `shared/disc` for CHD disc images (PlayStation)
+- `shared/archive` for reading a cartridge kept inside a `.zip`, `.rar` or `.7z`
 - `shared/z80` shared between Master System, Game Gear, and Mega Drive
 - `shared/netplay` shared room synchronization logic used by both Compose and the Cloudflare Worker
+
+Achievements live in the top-level `cheevos/` crate, a Rust port of rcheevos: a dump's RetroAchievements hash, a set judged over emulated memory, and the Connect API's requests — everything but the network itself.
 
 ---
 

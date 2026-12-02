@@ -1,0 +1,16 @@
+[package]
+name = "archive"
+version = "0.1.0"
+edition = "2024"
+description = "Games in archives for Sol OS: the cartridge inside a .zip, .rar or .7z, read whole into memory"
+license = "MIT"
+publish = false
+
+# All pure Rust, as everything in Sol: the optional codecs and encryption of the two crates below stay off.
+[dependencies]
+crc32fast = "1"
+# Deflate, for .zip; the container is read here (zip.rs).
+miniz_oxide = "0.9"
+rars = { version = "0.12", default-features = false }
+# Not newer: later ones need a newer Rust than the boards' toolchain has.
+sevenz-rust2 = { version = "0.20", default-features = false }

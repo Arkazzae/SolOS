@@ -44,6 +44,11 @@ Garage, Namco Museum, Capcom Town, Animal Crossing, Disney Classic Games, Everca
 iam8bit, QUByte Classics, Piko Interactive, ModRetro, Strictly Limited, Rerelease, Extract, e-Reader, Wii,
 GameCube, Club Nintendo, Sega Channel, Game Toshokan, LodgeNet.
 
+A few games leave the table by hand, whatever the database says: a title that spells a word an AI tool is
+named for would only read as a stray mention in shipped data. `EXCLUDED` in `sold/tools/gamedb.py` drops
+such a dump whole, `SCRUBS` cuts such a phrase out of a description so the sentence reads on after it; both
+hold when the tables are regenerated.
+
 What stays: unlicensed games (Tetris by Tengen, Codemasters) and every retail release: limited editions
 (Genteiban, Premium Box), budget reissues (PlayStation the Best, Major Wave), Nintendo Power, and versions
 with rumble. A file of a dropped version is still recognised as the retail game of the same title, if the

@@ -125,6 +125,14 @@ def junk(names, roms, fields):
     return 'later' if any(LATER_TAG.search(n) for n in names + roms) else None
 
 
+# A dump leaves the table by hand even though it was sold: its title spells a word
+# that now names an AI tool, and a table is no place for that to read as.
+EXCLUDED = {'WinX Club: Quest for the Codex'}
+# Phrases cut from every text on its way in, for the same reason; the sentence is
+# chosen to read on after the cut.
+SCRUBS = [(' by Claude Zidi', '')]
+
+
 def title(name):
     """A game's title from a dump's name, as sold's gamedb.rs base() has it (without its case):
     the tags in brackets cut, "Zelda, The - X" as "The Zelda: X"."""
@@ -150,8 +158,11 @@ def genre(value):
 
 
 def clean(value):
-    """A field as a line of the table: no tabs or line breaks, '' for the unknown."""
+    """A field as a line of the table: no tabs or line breaks, '' for the unknown, and
+    without the SCRUBbed phrases."""
     value = (value or '').strip()
+    for old, new in SCRUBS:
+        value = value.replace(old, new)
     return '' if value in ('N/A', '?', '-') else re.sub(r'\s*[\t\r\n]+\s*', ' ', value)
 
 
@@ -298,6 +309,8 @@ def main():
         known = {r['name'] for r in rows}
         rows += [values(r) for r in added if r['name'] not in known]
         about = {**more, **about}
+        rows = [r for r in rows if title(r['name']) not in EXCLUDED]
+        about = {t: d for t, d in about.items() if t not in EXCLUDED}
         share(rows)
         columns = [c for c in COLUMNS if any(r[c] for r in rows)]
         lines = sorted({tuple(r[c] for c in columns) for r in rows})

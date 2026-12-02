@@ -1,8 +1,7 @@
 'use strict';
 
-/* Every console Sol knows, in one place: what the mockup's pages and this panel read, what the
-   sheet konsole.html shows, and what solui's model.rs and sold's games.rs mirror (tools/consoles_check.mjs
-   says when they drift). The order is the game host's (host/src/core.rs CONSOLES).
+/* Every console Sol knows, in one place: what this panel reads and what solui's model.rs and
+   sold's games.rs mirror. The order is the game host's (host/src/core.rs CONSOLES).
 
      id        the console's folder on the card and its key in every table
      folders   the folder names sold accepts for it (the first is the one it makes); exts: its games'
@@ -13,7 +12,7 @@
      hue       the console's colour: a colour of content, not of the brand (docs/brand/02-system.md), so it
                lives outside the palette. On the TV it is the wave and the card behind the console in
                focus, the ground of a drawn cover and of the console chip; on the web the card's block.
-               Beside the console's name the web shows the console itself (img/platforms). The tones the
+               Beside the console's name the panel shows the console itself (img/ID.webp, 120×80). The tones the
                TV mixes from it are in TONES below. The hues are one set (2026-11-09): OKLCH lightness
                0.50 and chroma 0.105 for all (the teal and the blue as much as sRGB holds, PlayStation a
                slate at a third of it), only the hue angle differing, spread round the wheel with the
@@ -21,18 +20,17 @@
                white reads on every one (5.4-6.1:1).
                ink (derived): a label printed on the hue is near-black where white would fall under
                4.5:1; with this set none does.
-     logo      img/console-logos/ID.webp, 640×240, the brand's own colours made for a dark ground: the TV's
-               library header and the wall of logos. mark: img/console-marks/ID.webp, the logo in one
-               colour, white, cut to what reads in a chip, drawn at mark[0]×mark[1] (the file is twice
-               that; tools/console_marks.py, model.rs MARKS). The mark and the logo are the TV's only; the web
-               says a console by its picture and its name, and by its hue on the card's bar.
+     mark      the size the TV draws the console's white mark at (solui's marks: its logo in
+               one colour, cut to what reads in a chip; the file is twice that, and model.rs's
+               MARKS keeps them). The mark is the TV's only; the panel says a console by its
+               picture and its name, and by its hue on the card's bar.
      res       a game's frame when it has no screenshot of its own; tile: a grid tile's height at 216
                wide, the shape of the console's boxes (288 portrait, 216 square, 152 landscape; PICO-8's
                cartridge label 276)
      status    active: the host runs its games. development: a core exists, no game plays yet, so the
                console is shown nowhere and has no folder (sold's IN_DEVELOPMENT). planned: a core is
-               early or only its art is made; no identity is decided (no hue, epic or tagline), so the
-               sheet lists it as still to decide and nothing else lists it at all.
+               early or only its art is made; no identity is decided (no hue, epic or tagline), so
+                nothing lists it yet beyond its name.
      partial   only part of its games run on the Zero 2 W. tables: its games are in libretro's tables, so
                one can be matched by hand (PICO-8's are not: a cartridge's name and picture are its own). */
 
@@ -61,8 +59,8 @@ const CONSOLES = [
     epic: 'Fantazyjna Konsola', tagline: '128 na 128 pikseli i szesnaście kolorów.', hue: '#8f4869', mark: [78, 14], res: [128, 128], tile: 276, status: 'active', tables: false },
   { id: 'nds', folders: ['nds'], exts: ['nds'], name: 'Nintendo DS', short: 'DS',
     epic: 'Podwójny Ekran', tagline: 'Dwa ekrany, rysik i dotyk.', hue: '#844b80', mark: [61, 26], res: [256, 384], tile: 216, status: 'development' },
-  // Cores that are early (docs/status.md) with their art made (img/console-logos, console-marks, platforms)
-  // but no identity decided, so nothing here but the name and the art; the GameCube has no art yet either.
+  // Cores that are early, with art made elsewhere but no identity decided: nothing here
+  // but the name, and the panel lists none of them.
   { id: 'psp', name: 'PSP', short: 'PSP', mark: [82, 14], status: 'planned' },
   { id: 'ps2', name: 'PlayStation 2', short: 'PS2', mark: [78, 14], status: 'planned' },
   { id: 'gc', name: 'GameCube', short: 'GC', status: 'planned', art: false },
@@ -94,5 +92,4 @@ const mixHex = (hue, pct, other) => '#' + hexRgb(hue).map((c, i) => Math.round(c
 
 for (const c of CONSOLES) {
   if (c.hue) c.ink = contrast(c.hue, '#fafaf8') < 4.5;
-  if (c.art !== false) { c.logo = `img/console-logos/${c.id}.webp`; c.markFile = `img/console-marks/${c.id}.webp`; }
 }

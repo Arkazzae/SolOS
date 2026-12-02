@@ -40,8 +40,8 @@ directory for scripts.
 - **games** recognizes what is on the card from the tables in `sold/gamedb` — a trimmed copy
   of [libretro-database](https://github.com/libretro/libretro-database) (CC BY-SA 4.0, see the
   folder's README; `tools/gamedb.py` regenerates them from a pinned commit). A game is what
-  the player said it is, else its CRC (N64 in any byte order), DS game code, PlayStation
-  serial or arcade zip name, else its name without the dump tags; the findings go to the
+  the player said it is, else its CRC (N64 in any byte order) or its PlayStation disc's serial,
+  else its name without the dump tags; the findings go to the
   console folder's `media/games.tsv`, which the front and the host then read. **covers**
   fetches box art and frames from libretro-thumbnails. The description tables cite the
   Wikipedia article each text came from; richer packs the owner's account can reach stay

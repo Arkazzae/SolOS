@@ -2,8 +2,8 @@
 """The consoles' game tables for sold games (sold/src/gamedb.rs), from libretro-database.
 
 Writes sold/gamedb/<console>.tsv, which the image keeps in /usr/share/sol/gamedb. Each line is
-one dump of a game that was sold: its No-Intro, Redump or FBNeo name, what the console recognises
-it by (the CRCs of a cartridge's dumps, a disc's serial, an arcade set's zip), and its year,
+one dump of a game that was sold: its No-Intro or Redump name, what the console recognises
+it by (the CRCs of a cartridge's dumps, a disc's serial), and its year,
 studio, publisher, genre (in Polish), players, series, release date, ESRB rating and whether it
 rumbles or takes analog sticks. Prototypes, demos, pirate copies, hacks and homebrew are left out
 (JUNK, README.md), and so are dumps taken from later re-releases and services while the game has
@@ -27,8 +27,8 @@ COMMIT = '77f15a815241163fe4af9631ebce4c3adc954eac'
 DB = f'https://raw.githubusercontent.com/libretro/libretro-database/{COMMIT}/metadat'
 UA = {'User-Agent': 'SolOS-gamedb/0.1 (+https://github.com/Arkazzae/SolOS)'}
 
-# The consoles the game host runs (host/src/core.rs). arcade() reads FBNeo's sets for when an arcade
-# core comes ('arcade': 'FBNeo - Arcade Games').
+# The consoles whose tables ship: the ones sold scans (sold/src/games.rs). --only writes one
+# console's table alone, for when a console comes; a new one is an entry here.
 SYSTEMS = {
     'nes': 'Nintendo - Nintendo Entertainment System',
     'snes': 'Nintendo - Super Nintendo Entertainment System',
@@ -38,22 +38,15 @@ SYSTEMS = {
     'gb': 'Nintendo - Game Boy',
     'gbc': 'Nintendo - Game Boy Color',
     'gba': 'Nintendo - Game Boy Advance',
-    'nds': 'Nintendo - Nintendo DS',
     'ps1': 'Sony - PlayStation',
     'n64': 'Nintendo - Nintendo 64',
-    'psp': 'Sony - PlayStation Portable',
-    'ps2': 'Sony - PlayStation 2',
-    'gamecube': 'Nintendo - GameCube',
-    'xbox': 'Microsoft - Xbox',
-    'dreamcast': 'Sega - Dreamcast',
 }
 # The consoles whose games are Redump's discs, known by their serials.
-DISCS = {'ps1', 'psp', 'ps2', 'gamecube', 'xbox', 'dreamcast'}
+DISCS = {'ps1'}
 
 # A dump is left out when a tag of its name or of its file's (No-Intro puts Aftermarket and Unl on
 # the file only) has one of these words: not a game as it was sold. Unlicensed games stay (Tengen's
-# Tetris, Codemasters). "(Program)" is a test cartridge, while an arcade set's "(... sound program)"
-# is the game.
+# Tetris, Codemasters). "(Program)" is a test cartridge.
 JUNK = ['Beta', 'Proto', 'Prototype', 'Demo', 'Sample', 'Kiosk', 'Taikenban', 'Pirate', 'Hack', 'Debug', 'Test',
         'Competition', 'Aftermarket', 'Homebrew', 'HB', 'bootleg']
 # A dump with one of these is the game taken from a later re-release or a service: left out while
@@ -87,7 +80,7 @@ GENRES = {
 NOT_GENRES = {'Various', 'Data', 'Demo', 'N/A', 'Browser'}
 
 # A table's columns, in this order; each console's has those it has values for.
-COLUMNS = ['name', 'crc', 'serial', 'zip', 'year', 'developer', 'publisher', 'genre', 'players', 'franchise', 'released',
+COLUMNS = ['name', 'crc', 'serial', 'year', 'developer', 'publisher', 'genre', 'players', 'franchise', 'released',
            'esrb', 'rumble', 'analog']
 
 # The DATs a dump's metadata comes from, by its CRC or (the PlayStation's) its serial.
@@ -172,18 +165,13 @@ def studio(value):
 
 def cartridges(cache, system):
     """No-Intro dumps, the metadata of each by its CRC (every regional name of a dump finds it)
-    and by its name. NES lists a dump twice, with its iNES header and without: one line, both CRCs.
-    A DS card's dump keeps its game code too (BKAJ), which its header has: a dump trimmed or of
-    another size is known by it."""
+    and by its name. NES lists a dump twice, with its iNES header and without: one line, both CRCs."""
     rows = {}
     for names, fields, crcs, serials, roms in blocks(dat(cache, 'no-intro', system)):
         if (left := junk(names, roms, fields)) == 'junk':
             continue
         row = rows.setdefault(names[0], {'name': names[0], 'crc': [], 'serial': [], 'later': left == 'later'})
         row['crc'] += [c for c in crcs if c not in row['crc']]
-        if system == SYSTEMS['nds']:
-            codes = [s for s in serials if re.fullmatch(r'[A-Z0-9]{4}', s)]
-            row['serial'] = list(dict.fromkeys(row['serial'] + codes))
     by_crc, by_name = {}, {}
     for folder in META:
         for names, fields, crcs, _, _ in blocks(dat(cache, folder, system)):
@@ -242,17 +230,6 @@ def extras(cache, system, disc, sold_crcs):
     return rows, about, clashes
 
 
-def arcade(cache, system):
-    """FBNeo sets, by their zip's name: an arcade game's file is its set."""
-    rows = []
-    for names, fields, _, _, roms in blocks(dat(cache, 'fbneo-split', system)):
-        if (left := junk(names, [], fields)) == 'junk':
-            continue
-        zips = [r[:-4] for r in roms if r.lower().endswith('.zip')]
-        rows.append({**fields, 'name': names[0], 'zip': zips[:1], 'later': left == 'later'})
-    return rows, {}
-
-
 def values(row):
     users = row.get('users') or row.get('maxusers') or ''
     year = row.get('releaseyear', '')
@@ -262,7 +239,6 @@ def values(row):
         'name': clean(row['name']),
         'crc': keys('crc'),
         'serial': keys('serial'),
-        'zip': keys('zip'),
         'year': year if re.fullmatch(r'(19|20)\d\d', year) else '',
         'developer': studio(row.get('developer')),
         'publisher': studio(row.get('publisher')),
@@ -313,7 +289,7 @@ def main():
     for sid, system in SYSTEMS.items():
         if args.only and sid not in args.only:
             continue
-        read = arcade if sid == 'arcade' else discs if sid in DISCS else cartridges
+        read = discs if sid in DISCS else cartridges
         rows, about = read(args.cache, system)
         sold = {title(r['name']).lower() for r in rows if not r['later']}
         rows = [values(r) for r in rows if not r['later'] or title(r['name']).lower() not in sold]

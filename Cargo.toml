@@ -11,6 +11,7 @@ members = [
     "cores/pico8",
     "cores/psx",
     "cores/sms",
+    "cores/snes",
     "netplay/server",
     "netplay/relay",
     "shared/netplay",

@@ -1,0 +1,10 @@
+[package]
+name = "snes"
+version = "0.1.0"
+edition = "2024"
+description = "Super Nintendo emulation core for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+savestate = { path = "../../shared/savestate" }

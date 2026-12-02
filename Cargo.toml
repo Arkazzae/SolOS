@@ -4,8 +4,7 @@
 [workspace]
 members = [
     "cheevos",
-    "cores/gb",
-    "cores/gba",
+    "cores/gb",    "cores/gba",
     "cores/md",
     "cores/n64",
     "cores/nes",
@@ -21,6 +20,7 @@ members = [
     "shared/disc",
     "shared/savestate",
     "shared/z80",
+    "solui",
     "web/core",
 ]
 resolver = "3"

@@ -1,0 +1,16 @@
+# solui's sounds, cut by tools/sounds.py from what the sound generator made (src/, as it
+# came): name, source, from, fade, to (ms in the source), peak (dBFS). Each comes out as 48 kHz
+# 16-bit mono WAV (HDMI runs at 48 kHz, so nothing resamples), starting at the sound's onset
+# (silence before it would be latency after a press), high-passed at 80 Hz (TV speakers),
+# faded out from fade to to, at the peak of its tier: navigation -20, actions -15, transitions
+# and notifications -12, boot, launch and achievement -9. Above each, the prompt that made it.
+
+# A tiny, very soft UI tick for moving focus in a TV game console menu, like a fingertip lightly
+# tapping thick glass, warm and muted, rounded attack, extremely short, no tail, dry, isolated, no music
+# (the source taps twice; the second, at 125 ms, is cut off)
+focus focus.wav 47 65 95 -20
+
+# A soft warm glassy pluck confirming a menu selection, two quick notes rising a fifth, like a muted
+# crystal bell, rounded attack, short decay, clean modern game console UI sound, isolated, no music
+# (G5 then D6, a fourth up to the tonic of D major, the key of the menu's music)
+select select.wav 32 230 430 -15

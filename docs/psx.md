@@ -355,7 +355,7 @@ spent 60% in one loop (4-bit textured Gouraud triangles) and 15% in semi-transpa
 
 ## On the console
 
-The console's game host (not published yet) reads CHD discs by sector, uses the core's own BIOS (so the
+The console's game host (`host/`) reads CHD discs by sector, uses the core's own BIOS (so the
 UI does not require a BIOS file), stores the memory card as the game's save, maps buttons as on a PS pad
 (Xbox A is cross), and shows a 4:3 picture in every video mode.
 

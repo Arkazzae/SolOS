@@ -89,7 +89,7 @@ for bit.
 
 ## On the console
 
-The game host (not published yet) runs NES games.
+The game host (`host/`) runs NES games.
 
 - **Picture:** 240×224, with no overscan. CRT televisions hid a few pixels at each edge, and games keep things
   there that were never meant to be seen (tiles about to be scrolled in; in SMB3 a column of wrong colours at

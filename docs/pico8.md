@@ -7,7 +7,7 @@ each frame, and takes the picture, the sound and the 256 bytes of saved data.
 
 Status (2026-10-31): all 200 test carts start and run 400 frames with button presses, and a save state taken
 in the middle replays the frames after it bit for bit. On the Zero 2 W most games run several times faster than
-they need (see Speed). The console's game host (not published yet) runs cartridges with sound,
+they need (see Speed). The console's game host (`host/`) runs cartridges with sound,
 cartdata saves and Quick Resume; not yet checked on a TV.
 
 ## How it works

@@ -417,7 +417,7 @@ mod tests {
         s.values[c][o] = 1;
         store.keep(&s);
         assert!(fs::read_to_string(dir.join("settings")).unwrap().contains("video.resolution=720p\n"));
-        fs::write(dir.join("cloud/config"), "url=https://sol-cloud.konto.workers.dev\ntoken=x\n").unwrap();
+        fs::write(dir.join("cloud/config"), "url=https://sol.example.workers.dev\ntoken=x\n").unwrap();
         let mut again = State::daily();
         Store::open(&dir, &mut again);
         assert_eq!(again.values[c][o], 1);

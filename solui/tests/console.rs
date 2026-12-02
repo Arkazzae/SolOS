@@ -47,7 +47,7 @@ fn card(dir: &Path) {
     encoder.set_color(png::ColorType::Rgb);
     encoder.write_header().unwrap().write_image_data(&[255; 12]).unwrap();
     put("games/snes/media/boxart/Chrono Trigger (USA).png", &png);
-    put("data/cloud/config", b"url=https://sol-cloud.example.workers.dev\ntoken=x\nconsole=c\n");
+    put("data/cloud/config", b"url=https://sol.example.workers.dev\ntoken=x\nconsole=c\n");
     put("sold", SOLD.as_bytes());
     fs::set_permissions(dir.join("sold"), fs::Permissions::from_mode(0o755)).unwrap();
 }

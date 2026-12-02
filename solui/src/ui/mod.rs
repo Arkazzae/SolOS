@@ -1,4 +1,4 @@
-//! The UI as the mockup builds it (docs/ux/makieta): a tree of boxes styled
+//! The UI as the mockup builds it: a tree of boxes styled
 //! like its CSS, laid out as a browser lays the mockup out (flexbox, grid and
 //! blocks, by taffy), and painted into a Batch (paint.rs). A screen builds
 //! its tree from the state whenever the state changes, as the mockup's html()

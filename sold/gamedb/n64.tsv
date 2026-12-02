@@ -1,0 +1,993 @@
+# Nintendo - Nintendo 64: libretro-database 77f15a8 (CC BY-SA 4.0), by sold/tools/gamedb.py.
+name	crc	year	developer	publisher	genre	players	franchise	released	esrb
+007 - The World Is Not Enough (Europe) (En,Fr,De)	002C3B2A 7F030D3A	2000	Eurocom Entertainment Software	Electronic Arts	Akcja	4	James Bond 007	2000-12	
+007 - The World Is Not Enough (USA)	26360987 34F0EE5B	2000	Eurocom Entertainment Software	Electronic Arts	Akcja	4	James Bond 007	2000-11	
+1080 Snowboarding (Europe) (En,Ja,Fr,De)	75A21679 B0256101	1998	Nintendo EAD	Nintendo	Sport	2	1080 Snowboarding	1998-10	
+1080 Snowboarding (Japan, USA) (En,Ja)	08FE81C7 D1744951	1998	Nintendo EAD	Nintendo	Sport	2	1080 Snowboarding		
+40 Winks (Europe) (En,Fr,Es) (Piko Interactive)	93C57D0B 39AB592A	1999	Eurocom Entertainment Software	Piko Interactive	Platformówka	2			
+40 Winks (USA) (Piko Interactive)	31C19633 15A0118F	1999	Eurocom Entertainment Software	Piko Interactive	Platformówka	2		1999-11	
+64 Hanafuda - Tenshi no Yakusoku (Japan)	60A680E7 2B43006C	1999	Altron	Altron	Planszowa	2		1999-11	
+64 Oozumou (Japan)	742E31FB A6DBF8AE	1997	Bottom Up	Bottom Up Interactive	Sport	2		1997-11	
+64 Oozumou 2 (Japan)	C1BC6FD8 3CD5E271	1999	Bottom Up	Bottom Up Interactive	Sport	2		1999-03	
+64 Trump Collection - Alice no Wakuwaku Trump World (Japan)	DCA7F4EB 34BBB95D	1998	Bottom Up	Bottom Up Interactive	Hazardowa	4		1998-08	
+64 de Hakken!! Tamagotchi - Minna de Tamagotchi World (Japan)	67A789E5 C6400938	1997	AI	Bandai	Symulacja	4	Tamagotchi	1997-12	
+77a (World) (Presence of Mind '98)	EF6D1CA6 75AA6C84								
+77a Special Edition (World) (Summer64)	0C84AF76 0F864070								
+AI Shougi 3 (Japan)	86DF90E6 43022243	1998	i4	ASCII Corporation	Planszowa	2		1998-12	
+Action Replay Pro 64 (Europe) (v3.0)	C992DFB4								
+Action Replay Pro 64 (Europe) (v3.3)	9FBABFDA								
+AeroFighters Assault (Europe) (En,Fr,De)	6A2B08DA E493E46C	1998	Paradigm Entertainment	Video System	Strzelanka	2	Aero Fighters / Sonic Wings	1998-04	
+AeroFighters Assault (USA)	4370D7E3 B08EF0B9	1997	Paradigm Entertainment	Video System	Strzelanka	2	Aero Fighters / Sonic Wings	1997-10	
+AeroGauge (Europe) (En,Fr,De)	040B0046 D8CA6C8E	1998	Locomotive	ASCII Corporation	Wyścigi	2		1998-05	
+AeroGauge (Japan) (Rev 1)	F322B641 1A5F6C19	1997	Locomotive	ASCII Corporation	Wyścigi	2		1997-12	
+AeroGauge (USA)	198B9E0E 04038CB8	1998	Locomotive	ASCII Corporation	Wyścigi	2		1998-04	
+Aidyn Chronicles - The First Mage (Europe)	BE7E230D 9DC07FC0	2001	H2O Interactive	THQ	RPG	1		2001-08	
+Aidyn Chronicles - The First Mage (USA)	B1F18186 8DA62304	2001	H2O Interactive	THQ	RPG	1		2001-03	
+Aidyn Chronicles - The First Mage (USA) (Rev 1)	D5051096 276178DF	2001	H2O Interactive	THQ	RPG	1		2001-03	
+Air Boarder 64 (Japan)	58FCB771 79F2DF14	1998	Human Entertainment	Gaga	Sport	2		1998-03	
+Airboarder 64 (Europe)	C14D45AC 92659837	1998	Human Entertainment	Gaga	Sport	2		1998-11	
+Akumajou Dracula Mokushiroku - Real Action Adventure (Japan)	E349CFEC CA79D5A0	1999	Konami Computer Entertainment Kobe	Konami	Platformówka	1	Castlevania	1999-03	
+Akumajou Dracula Mokushiroku Gaiden - Legend of Cornell (Japan)	FF009C21 420CE37B	1999	Konami Computer Entertainment Kobe	Konami	Platformówka	1	Castlevania	1999-12	
+All Star Tennis '99 (Europe) (En,Fr,De,Es,It)	996E845F E718347D	1999	Smart Dog	Ubisoft	Sport	4		1999-06	
+All Star Tennis 99 (USA)	A7DCF638 7326E6C9	1999	Smart Dog	Ubisoft	Sport	4		1999-08	
+All-Star Baseball 2000 (Europe)	D3C29AA4 15F18CAE	1999	Iguana Entertainment	Acclaim	Sport	4	All-Star Baseball	1999-05	
+All-Star Baseball 2000 (USA)	69E88471 15063EAC	1999	Iguana Entertainment	Acclaim	Sport	4	All-Star Baseball	1999-03	
+All-Star Baseball 2001 (USA)	4D659E85 3E8BE0E0	2000	High Voltage Software	Acclaim	Sport	4	All-Star Baseball	2000-02	
+All-Star Baseball 99 (Europe)	D0DE3584 CECD29A6	1998	Iguana Entertainment	Acclaim	Sport	4	All-Star Baseball	1998-08	
+All-Star Baseball 99 (USA)	6D25B36F 82B7E47D	1998	Iguana Entertainment	Acclaim	Sport	4	All-Star Baseball	1998-04	
+Armorines - Project S.W.A.R.M. (Europe)	600BC49E 33332C57	1999	Acclaim Studios London	Acclaim	Strzelanka	4		1999-12	
+Armorines - Project S.W.A.R.M. (Germany)	5BAB9100 43A6829D	1999	Acclaim Studios London	Acclaim	Strzelanka	4			
+Armorines - Project S.W.A.R.M. (USA)	630A19E2 950985F6	1999	Acclaim Studios London	Acclaim	Strzelanka	4		1999-11	
+Army Men - Air Combat (USA)	1952CC87 2355E4F3	2000	The 3DO Company	The 3DO Company	Strzelanka	4	Army Men	2000-07	
+Army Men - Sarge's Heroes (Europe) (En,Fr,De)	E79048E2 B2B54CC1	2000	The 3DO Company	The 3DO Company	Strzelanka	4	Army Men	2000-04	
+Army Men - Sarge's Heroes (USA)	2FE786F6 97BF6DB2	1999	The 3DO Company	The 3DO Company	Strzelanka	4	Army Men	1999-09	
+Army Men - Sarge's Heroes 2 (USA)	79A71608 3E9D1C51	2000	The 3DO Company	The 3DO Company	Strzelanka	4	Army Men	2000-09	
+Asteroids Hyper 64 (USA)	F5CE3D91 FB982B44	1999	Syrox Developments	Crave Entertainment	Akcja	2	Asteroids	1999-12	
+Ataxx 64 (World)	53976AC5 F9FBA914								
+Automobili Lamborghini (Europe)	3BAF58D5 210F594E	1997	Titus Interactive	Titus	Wyścigi	2	Lamborghini Racing	1997-12	
+Automobili Lamborghini (USA)	A4374EAC 17932C62	1997	Titus Interactive	Titus	Wyścigi	2	Lamborghini Racing	1997-11	
+Baku Bomberman (Japan)	22F54A52 B9FAA3E4	1997	Hudson Soft	Nintendo	Akcja	4	Bomberman	1997-09	
+Baku Bomberman 2 (Japan)	86BBC278 850675CC	1999	Hudson Soft	Vatical Entertainment	Akcja	4	Bomberman	1999-12	
+Bakuretsu Muteki Bangaioh (Japan)	6AB7FEC6 2A8CE2E1	1999	Treasure	Entertainment Software Publishing	Akcja	1	Bangai-O	1999-09	
+Bakushou Jinsei 64 - Mezase! Resort Ou (Japan)	EF8C2F34 5FD42464	1998	Taito	Taito	Planszowa	4		1998-12	
+Banjo to Kazooie no Daibouken (Japan)	8F7C9324 11AD432C	1998	Rare	Nintendo	Platformówka	1	Banjo-Kazooie	1998-12	
+Banjo to Kazooie no Daibouken 2 (Japan)	258C58D0 8A3D8792	2000	Rare	Nintendo	Platformówka	4	Banjo-Kazooie	2000-11	
+Banjo-Kazooie (Europe) (En,Fr,De)	525899C9 4AF7C16B	1998	Rare	Nintendo	Platformówka	1	Banjo-Kazooie	1998-07	
+Banjo-Kazooie (USA)	AD429961 4FD43199	1998	Rare	Nintendo	Platformówka	1	Banjo-Kazooie	1998-06	
+Banjo-Kazooie (USA) (Rev 1)	FB7FFB10 90B38651	1998	Rare	Nintendo	Platformówka	1	Banjo-Kazooie	1998-06	
+Banjo-Tooie (Australia)	2736266A 38EC4A6E	2000	Rare	Nintendo	Platformówka	4	Banjo-Kazooie		
+Banjo-Tooie (Europe) (En,Fr,De,Es)	1EC12F5A 5EE620FB	2001	Rare	Nintendo	Platformówka	4	Banjo-Kazooie	2001-04	
+Banjo-Tooie (USA)	BAB803EF 0E0DC5A5	2000	Rare	Nintendo	Platformówka	4	Banjo-Kazooie	2000-11	
+Bass Rush - ECOGEAR PowerWorm Championship (Japan)	383B86EF 0E388FAE	2000	Visco	Visco	Łowiectwo i wędkarstwo	1		2000-04	
+Bassmasters 2000 (USA)	6B09092E 8B7BD07E	1999	Mass Media	THQ	Łowiectwo i wędkarstwo	2		1999-12	
+Batman Beyond - Return of the Joker (USA)	35299F9C D64E0A7B	2000	Unknown	Ubisoft	Bijatyka chodzona	1	Batman	2000-12	
+Batman of the Future - Return of the Joker (Europe) (En,Fr,De)	82A4BB8A 86AA921C	2001	Unknown	Ubisoft	Bijatyka chodzona	1	Batman	2001-01	
+BattleTanx (USA)	6C230765 66123C8B	1998	The 3DO Company	The 3DO Company	Akcja	4	Battle Tanx	1998-12	
+BattleTanx - Global Assault (Europe) (En,Fr,De)	C99C6030 EC02C5AD	2000	The 3DO Company	The 3DO Company	Akcja	4	Battle Tanx	2000-04	
+BattleTanx - Global Assault (USA)	31BEB053 5819D423	1999	The 3DO Company	The 3DO Company	Akcja	4	Battle Tanx	1999-08	
+Battlezone - Rise of the Black Dogs (USA)	736F9D5C 18CCCCFD	2000	Climax Group	Crave Entertainment	Strategia	4	Battlezone	2000-03	
+Beetle Adventure Racing! (Europe) (En,Fr,De)	5B6C6E4C E6F43F48	1999	Paradigm Entertainment	Electronic Arts	Wyścigi	4		1999-09	
+Beetle Adventure Racing! (Japan)	49E75825 4246ACD8	1999	Paradigm Entertainment	Electronic Arts	Wyścigi	4		1999-11	
+Beetle Adventure Racing! (USA) (En,Fr,De)	F4A97C73 E3517FD8	1999	Paradigm Entertainment	Electronic Arts	Wyścigi	4		1999-02	
+Big Mountain 2000 (USA)	3AC924BC FF44020C	2000	Natsume	Southpeak Interactive	Sport	4		2000-10	
+Bio F.R.E.A.K.S. (Europe)	2C4EB906 3EC67AD8	1998	Saffire	Midway	Bijatyka	2		1998-09	
+Bio F.R.E.A.K.S. (USA)	DFBF448C 52283865	1998	Saffire	Midway	Bijatyka	2		1998-05	
+Biohazard 2 (Japan)	4F9D569F 31A3B913	2000	Angel Studios	Virgin Interactive	Przygodowa	1	Resident Evil	2000-01	
+Blast Corps (Europe) (En,De)	4C820695 2FF810CF	1997	Rare	Nintendo	Logiczna	1		1997-09	
+Blast Corps (USA)	767A95E7 22CA221D	1997	Rare	Nintendo	Logiczna	1		1997-03	
+Blast Corps (USA) (Rev 1)	9CBBCCF1 23D415F8	1997	Rare	Nintendo	Logiczna	1		1997-03	
+Blastdozer (Japan)	081A3641 4605759E	1997	Rare	Nintendo	Logiczna	1		1997-03	
+Blues Brothers 2000 (Europe) (En,Fr,De,Es,It,Nl)	8FB41658 56507793	2000	Player 1	Titus	Muzyczna	2	Blues Brothers	2000-10	
+Blues Brothers 2000 (USA)	C6F49764 109907B5	2000	Player 1	Titus	Muzyczna	2	Blues Brothers	2000-11	
+Body Harvest (Europe) (En,Fr,De)	6A04CDAE 2761BDAE	1998	DMA Design	Gremlin Interactive	Akcja	1		1998-11	
+Body Harvest (USA)	FABBDF02 7B878C56	1998	DMA Design	Gremlin Interactive	Akcja	1		1998-10	
+Bokujou Monogatari 2 (Japan)	F97237C7 0837B349	1999	Victor Interactive	Natsume	Symulacja	1	Harvest Moon	1999-02	
+Bokujou Monogatari 2 (Japan) (Rev 1)	20FD2939 BCFC0724	1999	Victor Interactive	Natsume	Symulacja	1	Harvest Moon	1999-02	
+Bokujou Monogatari 2 (Japan) (Rev 2)	9181C1B7 36A97D01	1999	Victor Interactive	Natsume	Symulacja	1	Harvest Moon	1999-02	
+Bomberman 64 (Europe)	525339C5 D3657C19	1997	Hudson Soft	Nintendo	Akcja	4	Bomberman	1997-11	
+Bomberman 64 (Japan)	CB9BD3F5 1457008A	2001	Racjin	Hudson	Akcja	4	Bomberman	2001-12	
+Bomberman 64 (USA)	3ED0E0DC 50A98BDF	1997	Hudson Soft	Nintendo	Akcja	4	Bomberman	1997-11	
+Bomberman 64 - The Second Attack! (USA)	57550007 302B3135	2000	Hudson Soft	Vatical Entertainment	Akcja	4	Bomberman	2000-05	
+Bomberman Hero (Europe)	59E39947 28DAD01B	1998	AI	Nintendo	Platformówka	1	Bomberman	1998-10	
+Bomberman Hero (USA)	2CC2E634 3E73AF1A	1998	AI	Nintendo	Platformówka	1	Bomberman	1998-09	
+Bomberman Hero - Mirian Oujo o Sukue! (Japan)	69CEABCC F3A50116	1998	AI	Nintendo	Platformówka	1	Bomberman	1998-04	
+Bottom of the 9th (USA)	1844C8CA 0F016E17	1999	Konami Computer Entertainment Chicago	Konami	Sport	2	Bottom of the 9th	1999-04	
+Brunswick Circuit Pro Bowling (USA)	80D70173 3AC1BBAE	1999	Point of View	THQ	Sport	4		1999-12	
+Buck Bumble (Europe) (En,Fr,De,Es,It)	E26192AB 08433E0D	1998	Argonaut Software	Ubisoft	Strzelanka	2		1998-12	
+Buck Bumble (Japan)	2ED81A65 24D1A591	1998	Argonaut Software	Ubisoft	Strzelanka	2		1998-12	
+Buck Bumble (USA)	8EC937DB DA2ACD5E	1998	Argonaut Software	Ubisoft	Strzelanka	2		1998-09	
+Bug's Life, A (Europe)	791881D4 0D101756	1999	Traveller's Tales	Activision	Akcja	1	A Bug's Life	1999-01	
+Bug's Life, A (France)	E5429094 2420C6FD	1999	Traveller's Tales	Activision	Akcja	1	A Bug's Life		
+Bug's Life, A (Germany)	15A32836 DE6CE3EF	1999	Traveller's Tales	Activision	Akcja	1	A Bug's Life		
+Bug's Life, A (Italy)	2D118764 04244AAC	1999	Traveller's Tales	Activision	Akcja	1	A Bug's Life		
+Bug's Life, A (USA)	CF2EA0B6 7C2F610D	1999	Traveller's Tales	Activision	Akcja	1	A Bug's Life	1999-04	
+Bust-A-Move '99 (USA)	C285FC69 2A95290F	1999	Distinctive Developments	Acclaim	Strategia	4	Bust-A-Move / Puzzle Bobble	1999-04	
+Bust-A-Move 2 - Arcade Edition (Europe)	04731BAB 14F2CBE9	1998	Probe Entertainment	Acclaim	Akcja	2	Bust-A-Move / Puzzle Bobble	1998-04	
+Bust-A-Move 2 - Arcade Edition (USA)	9F54CD2D 47511877	1998	Probe Entertainment	Acclaim	Akcja	2	Bust-A-Move / Puzzle Bobble	1998-04	
+Bust-A-Move 3 DX (Europe)	95595889 9F3F484B	1998	Distinctive Developments	Acclaim	Strategia	4	Bust-A-Move / Puzzle Bobble	1998-11	
+California Speed (USA)	6F6262CB 387B0C4C	1999	Midway	Midway	Wyścigi	2		1999-02	
+Carmageddon 64 (Europe) (En,Fr,De,Es)	8569F1A0 D8D87DCA	2000	Software Creations	SCi Games	Wyścigi	2	Carmageddon	2000-02	
+Carmageddon 64 (Europe) (En,Fr,Es,It)	8036F999 17B07602	2000	Software Creations	SCi Games	Wyścigi	2	Carmageddon	2000-02	
+Carmageddon 64 (USA)	10C6A0A1 E78DEBB6	1999	Software Creations	SCi Games	Wyścigi	2	Carmageddon	1999-12	
+Castlevania (Europe) (En,Fr,De)	D9D76235 D1D4D306	1999	Konami Computer Entertainment Kobe	Konami	Platformówka	1	Castlevania	1999-05	
+Castlevania (USA)	8B0D3C00 84E815F3	1999	Konami Computer Entertainment Kobe	Konami	Platformówka	1	Castlevania	1999-01	
+Castlevania (USA) (Rev 1)	274D3493 BF911B10	1999	Konami Computer Entertainment Kobe	Konami	Platformówka	1	Castlevania	1999-01	
+Castlevania (USA) (Rev 2)	83032D97 7F50E637	1999	Konami Computer Entertainment Kobe	Konami	Platformówka	1	Castlevania	1999-01	
+Castlevania - Legacy of Darkness (Europe) (En,Fr,De)	12AB9B45 A12BF3DE	2000	Konami Computer Entertainment Kobe	Konami	Platformówka	1	Castlevania	2000-03	
+Castlevania - Legacy of Darkness (USA)	AB13028C 1F147376	1999	Konami Computer Entertainment Kobe	Konami	Platformówka	1	Castlevania	1999-11	
+Centre Court Tennis (Europe)	B1D26F39 2573171A	1999	Hudson Soft	Gaga	Sport	4			
+Chameleon Twist (Europe)	587DD983 2AF50883	1997	Japan System Supply	Sunsoft	Platformówka	4		1997-12	
+Chameleon Twist (Japan)	6395C475 A2DCF689	1997	Japan System Supply	Sunsoft	Platformówka	4		1997-12	
+Chameleon Twist (USA)	7FE024C9 4246EE14	1997	Japan System Supply	Sunsoft	Platformówka	4		1997-11	
+Chameleon Twist (USA) (Rev 1)	7FF42FD0 C0345565	1997	Japan System Supply	Sunsoft	Platformówka	4		1997-11	
+Chameleon Twist 2 (Europe)	3B53519F 35958F55	1999	Japan System Supply	Sunsoft	Platformówka	1		1999-05	
+Chameleon Twist 2 (Japan)	08287CC8 F42BB75F	1998	Japan System Supply	Sunsoft	Platformówka	1		1998-12	
+Chameleon Twist 2 (USA)	CDF26D67 356736C7	1999	Japan System Supply	Sunsoft	Platformówka	1		1999-03	
+Characters collection - Bomberman (Japan)	870A5489								
+Characters collection - Sylvanian Families (Japan)	F4635008								
+Characters collection - Yoshi's Story (Japan)	2BEBD362								
+Charlie Blast's Territory (Europe)	82C1D9E1 831C5A55	1999	Realtime Associates	Kemco	Strategia	4		1999-06	
+Charlie Blast's Territory (USA)	531F98B5 28153F07	1999	Realtime Associates	Kemco	Strategia	4		1999-04	
+Chopper Attack (Europe)	C1DCD7AB 30CA7DBE	1998	Seta	GT Interactive	Strzelanka	1		1998-09	
+Chopper Attack (USA)	AA5D76A9 2C22147D	1998	Seta	GT Interactive	Strzelanka	1		1998-06	
+Choro Q 64 (Japan)	231F9284 C5722B49	1998	Locomotive Corporation	THQ	Wyścigi	4	Choro Q/Penny Racers	1998-07	
+Choro Q 64 2 - Hacha Mecha Grand Prix Race (Japan)	5C565AD6 42AE9174	1999	Locomotive	Takara	Wyścigi	4	Choro Q/Penny Racers	1999-12	
+Chou Kuukan Nighter Pro Yakyuu King (Japan)	5F75634E C73E336C	1996	Genki	Imagineer	Sport	2		1996-12	
+Chou Kuukan Nighter Pro Yakyuu King 2 (Japan)	479643E2 C0FC82C0	1999	Genki	Imagineer	Sport	2		1999-03	
+Chou Snobo Kids (Japan)	DD4E84E4 AB53586B	1999	Racdym	Atlus	Sport	2	Snowboard Kids	1999-02	
+City-Tour GP - Zen-Nihon GT Senshuken (Japan)	E272BDF6 7A59354B	1998	Imagineer	Ocean	Wyścigi	2		1998-10	
+Clay Fighter - Sculptor's Cut (USA)	434DE656 F59FD73E	1998	Interplay Productions	Interplay	Bijatyka	2	ClayFighter	1998-05	
+Clay Fighter 63 1-3 (Europe)	82263E5D DCCCB22F	1997	Interplay Productions	Interplay	Bijatyka	4	ClayFighter	1997-11	
+Clay Fighter 63 1-3 (USA)	3FA647DD E7C70F25	1997	Interplay Productions	Interplay	Bijatyka	4	ClayFighter	1997-10	
+Command & Conquer (Europe) (En,Fr)	F3DA8A26 CE383B3E	1999	Looking Glass Studios	Nintendo	Strategia	1	Command & Conquer	1999-07	
+Command & Conquer (Germany)	6CD0FC99 B312E838	1999	Looking Glass Studios	Nintendo	Strategia	1	Command & Conquer		
+Command & Conquer (USA)	3E9069EF 8D23BA95	1999	Looking Glass Studios	Nintendo	Strategia	1	Command & Conquer	1999-05	
+Conker's Bad Fur Day (Europe)	4667CFE9 96DBA949	2001	Rare	Rareware	Platformówka	4	Conker	2001-04	
+Conker's Bad Fur Day (USA)	CE8CC172 6ACDB3FC	2001	Rare	Rareware	Platformówka	4	Conker	2001-03	
+Cruis'n Exotica (USA)	867A2CED 20E7DBD7	2000	Gratuitous Games	Midway	Wyścigi	4	Cruis'n	2000-10	
+Cruis'n USA (Europe)	8935A8D9 6767ECA4	1998	Leland Interactive Media	Nintendo	Wyścigi	2	Cruis'n	1998-04	
+Cruis'n USA (USA)	5238B727 EE925406	1996	Leland Interactive Media	Nintendo	Wyścigi	2	Cruis'n	1996-12	
+Cruis'n USA (USA) (Rev 1)	4655BA2D 615AC9BC	1996	Leland Interactive Media	Nintendo	Wyścigi	2	Cruis'n	1996-12	
+Cruis'n USA (USA) (Rev 2)	C3B52701 E466C124	1996	Leland Interactive Media	Nintendo	Wyścigi	2	Cruis'n	1996-12	
+Cruis'n World (Europe)	E46CE079 2A8B3094	1998	Eurocom Entertainment Software	Nintendo	Wyścigi	4	Cruis'n	1998-06	
+Cruis'n World (Europe) (Rev 1)	EBAED1F9 E962672D	1998	Eurocom Entertainment Software	Nintendo	Wyścigi	4	Cruis'n	1998-06	
+Cruis'n World (USA)	A123769F 41877D7D	1998	Eurocom Entertainment Software	Nintendo	Wyścigi	4	Cruis'n	1998-09	
+Custom Robo (Japan)	F2FAE693 30C84F36	1999	Noise	Nintendo	Akcja	2	Custom Robo	1999-12	
+Custom Robo (Japan) [T-En by Star Trinket]	004E7C90	1999	Noise	Nintendo	Akcja	2	Custom Robo		
+Custom Robo (Japan) [T-En by Star Trinket]	889B5295	1999	Noise	Nintendo	Akcja	2	Custom Robo		
+Custom Robo (Japan) [T-En by Star Trinket]	FCE6CDBC	1999	Noise	Nintendo	Akcja	2	Custom Robo		
+Custom Robo V2 (Japan)	C8201454 7BEF9ECC	2000	Noise	Nintendo	RPG	4	Custom Robo	2000-11	
+CyberTiger (Europe)	7319D9AF BCF1071F	2000	Saffire	Electronic Arts	Sport	2	PGA Tour Golf	2000-05	
+CyberTiger (USA)	10CC5F15 F0F89BB9	2000	Saffire	Electronic Arts	Sport	2	PGA Tour Golf	2000-02	
+Daffy Duck Starring as Duck Dodgers (Europe) (En,Fr,De,Es,It,Nl)	C61F6BB9 6CB4B600	2000	Paradigm Entertainment	Infogrames	Logiczna	1	Daffy Duck	2000-10	
+Dance Dance Revolution - Disney Dancing Museum (Japan)	43EE0117 E085AFA0	2000	Konami Computer Entertainment Kobe	Konami	Muzyczna	2	Dance Dance Revolution	2000-11	
+Dark Rift (Europe)	D2A19C71 375D8FFE	1997	Kronos Digital Entertainment	Vic Tokai	Akcja	2		1997-07	
+Dark Rift (USA)	83FD222F 2AFAB93C	1997	Kronos Digital Entertainment	Vic Tokai	Akcja	2		1997-07	
+Deadly Arts (USA)	3DB8130E B4AFBF51	1998	Konami Computer Entertainment Osaka	Konami	Bijatyka	2		1998-10	
+Defi au Tetris Magique (France)	E7EF60E8 EB304709		Capcom	Activision	Logiczna	2	Mickey Mouse		
+Densha de Go! 64 (Japan)	7BFC71E0 8F63474F	1999	AI	Taito	Symulacja	1	Densha de Go	1999-07	
+Derby Stallion 64 (Japan)	A9417994 922506AD	2001	Parity Bit	Media Factory	Sport	2	Derby Stallion	2001-08	
+Destruction Derby 64 (Europe) (En,Fr,De)	7AD9E429 212A8000	1999	Looking Glass Studios	THQ	Wyścigi	4	Destruction Derby	1999-10	
+Destruction Derby 64 (USA)	38F1B5D9 EF680F71	1999	Looking Glass Studios	THQ	Wyścigi	4	Destruction Derby	1999-09	
+Dexanoid (World)	244E6D59 22FC2A40								
+Dezaemon 3D (Japan)	9E978488 8CE25C68	1998	Athena	Athena	Akcja	1	Dezaemon	1998-06	
+Diddy Kong Racing (Europe) (En,Fr,De)	4A13323C 883DF1EA	1997	Rare	Rareware	Przygodowa	4	Donkey Kong	1997-11	
+Diddy Kong Racing (Europe) (En,Fr,De) (Rev 1)	B1E87639 F05D414F	1997	Rare	Rareware	Przygodowa	4	Donkey Kong	1997-11	
+Diddy Kong Racing (Japan)	B566FB94 95931356	1997	Rare	Rareware	Przygodowa	4	Donkey Kong	1997-11	
+Diddy Kong Racing (USA) (En,Fr)	EB759206 9D2935A1	1997	Rare	Rareware	Przygodowa	4	Donkey Kong	1997-11	
+Diddy Kong Racing (USA) (En,Fr) (Rev 1)	5ACCA298 96C32BB6	1997	Rare	Rareware	Przygodowa	4	Donkey Kong	1997-11	
+Donald Duck - Goin' Quackers (USA) (En,Fr,De,Es,It)	0075D32B EDEFC39B	2000		Ubisoft	Przygodowa	1	Donald Duck	2000-12	
+Donald Duck - Quack Attack (Europe) (En,Fr,De,Es,It)	E6220482 725758EE	2000		Ubisoft	Przygodowa	1	Donald Duck	2000-12	
+Dongwu Senlin (China) (v8)	4703C2DD								
+Donkey Kong 64 (Europe) (En,Fr,De,Es)	A28C71C6 FC37B06A	1999	Rare	Nintendo	Platformówka	4	Donkey Kong	1999-12	
+Donkey Kong 64 (Japan)	919F7E74 FBD001B9	1999	Rare	Nintendo	Platformówka	4	Donkey Kong	1999-12	
+Donkey Kong 64 (USA)	D44B4FC6 96972D67	1999	Rare	Nintendo	Platformówka	4	Donkey Kong	1999-11	
+Doom 64 (Europe)	D985C356 0227DB4B	1997	Midway Studios San Diego	Midway	Strzelanka	1	Doom	1997-12	
+Doom 64 (Japan)	C8F3AF5B 95526F13	1997	Midway Studios San Diego	Midway	Strzelanka	1	Doom	1997-08	
+Doom 64 (USA)	5CC1ADE6 4DFB7CB6	1997	Midway Studios San Diego	Midway	Strzelanka	1	Doom	1997-03	
+Doom 64 (USA) (Rev 1)	1D3A17B5 0F080D06	1997	Midway Studios San Diego	Midway	Strzelanka	1	Doom	1997-03	
+Doraemon - Nobita to 3tsu no Seireiseki (Japan)	154E8B33 CAD0A2C2	1997	Epoch	Epoch	Platformówka	1	Doraemon	1997-03	
+Doraemon 2 - Nobita to Hikari no Shinden (Japan)	0C1A0C38 2DE1A873	1998	Epoch	Epoch	Platformówka	1	Doraemon	1998-12	
+Doraemon 3 - Nobita no Machi SOS! (Japan)	D3B68BE4 0B3AD913	2000	AI	Epoch	Platformówka	1	Doraemon	2000-07	
+Doubutsu no Mori (Japan)	9503E3F1 B9FCD0A6	2001	Nintendo EAD	Nintendo	RPG	1	Animal Crossing	2001-04	
+Dr. Mario 64 (USA)	A4701927 F7C44B5B	2001	Nintendo R&D1	Nintendo	Logiczna	4	Dr. Mario	2001-04	
+Dual Heroes (Europe)	5A7E226B 04064347	1998	Produce!	Gaga	Akcja	2		1998-04	
+Dual Heroes (Japan)	20F23DDE A3565FFC	1997	Produce!	Gaga	Akcja	2		1997-12	
+Dual Heroes (USA)	D09F4DA8 8968D989	1998	Produce!	Gaga	Akcja	2		1998-10	
+Duck Dodgers Starring Daffy Duck (USA) (En,Fr,Es)	3177A905 B67BBC15	2000	Paradigm Entertainment	Infogrames	Logiczna	1	Daffy Duck	2000-09	
+Duke Nukem - Zero Hour (Europe)	EA82F037 C2B3DF4D	1999	Eurocom Entertainment Software	GT Interactive	Strzelanka	4	Duke Nukem	1999-09	
+Duke Nukem - Zero Hour (France)	7ECDFB28 8FBF7447	1999	Eurocom Entertainment Software	GT Interactive	Strzelanka	4	Duke Nukem	1999-09	
+Duke Nukem - Zero Hour (USA)	9A3258D7 912F576F	1999	Eurocom Entertainment Software	GT Interactive	Strzelanka	4	Duke Nukem	1999-08	
+Duke Nukem 64 (Europe)	3275ADB0 9817B026	1997	Eurocom Entertainment Software	3D Realms	Strzelanka	4	Duke Nukem	1997-11	
+Duke Nukem 64 (France)	B9C9F07A CBE8C78A	1997	Eurocom Entertainment Software	3D Realms	Strzelanka	4	Duke Nukem		
+Duke Nukem 64 (USA)	DBFD5A53 1BF948C3	1997	Eurocom Entertainment Software	3D Realms	Strzelanka	4	Duke Nukem	1997-10	
+ECW Hardcore Revolution (Europe)	BE8FEEAD 2FAC2C41	2000	Acclaim Studios Salt Lake City	Acclaim	Sport	4		2000-03	
+ECW Hardcore Revolution (Germany)	E9CF3D9F 61503331	2000	Acclaim Studios Salt Lake City	Acclaim	Sport	4			
+ECW Hardcore Revolution (USA)	36D368EF 4BA40079	2000	Acclaim Studios Salt Lake City	Acclaim	Sport	4		2000-01	
+EEPROM & SRAM Erase Program (USA) (v1.2) (LodgeNet)	2D5BC167 75929EA8								
+Earthworm Jim 3D (Europe) (En,Fr,De,Es,It)	61A56330 20C3ADAB	1999	VIS Entertainment	Interplay	Platformówka	1	Earthworm Jim	1999-12	
+Earthworm Jim 3D (USA)	9E6579C5 1017BE14	1999	VIS Entertainment	Interplay	Platformówka	1	Earthworm Jim	1999-10	
+Eikou no Saint Andrews (Japan)	1699D2D6 CE55BB19	1996	Seta	SETA Corporation	Sport	4		1996-11	
+Eltale Monsters (Japan)	24D937BF 3541C4BB	1999	Imagineer	Konami	RPG	1		1999-07	
+Excitebike 64 (Europe)	0B881E60 8FEEDE6F	2001	Left Field Productions	Nintendo	Wyścigi	4	Excitebike	2001-06	
+Excitebike 64 (Japan)	03BFD065 9DFEB099	2000	Left Field Productions	Nintendo	Wyścigi	4	Excitebike	2000-06	
+Excitebike 64 (USA)	FC459192 EF78ED7E	2000	Left Field Productions	Nintendo	Wyścigi	4	Excitebike	2000-04	
+Excitebike 64 (USA) (Rev 1)	143926CE 820A12DB	2000	Left Field Productions	Nintendo	Wyścigi	4	Excitebike	2000-04	
+Extreme-G (Europe) (En,Fr,De,Es,It)	0B71B1EA 1BE8E42B	1997	Probe Entertainment	Acclaim	Wyścigi	4	Extreme G Racing	1997-12	
+Extreme-G (Japan)	750DC9A7 856227BB	1998	Probe Entertainment	Acclaim	Wyścigi	4	Extreme G Racing	1998-05	
+Extreme-G (USA)	04CB74EC A43A0B17	1997	Probe Entertainment	Acclaim	Wyścigi	4	Extreme G Racing	1997-09	
+Extreme-G XG2 (Europe) (En,Fr,De,Es,It)	1A57F416 32FC980C	1998	Probe Software	Acclaim	Wyścigi	4	Extreme G Racing	1998-12	
+Extreme-G XG2 (Japan)	7C8A36DA 62202D15	1999	Probe Software	Acclaim	Wyścigi	4	Extreme G Racing	1999-09	
+Extreme-G XG2 (USA)	81A4C28B 849C18CE	1998	Probe Software	Acclaim	Wyścigi	4	Extreme G Racing	1998-11	
+F-1 World Grand Prix (Europe)	1F4E651A 8C08A7A8	1998	Paradigm Entertainment	Nintendo	Wyścigi	2	F1 World Grand Prix	1998-09	
+F-1 World Grand Prix (France)	57CD299D 02E9695D	1999	Paradigm Entertainment	Nintendo	Wyścigi	2	F1 World Grand Prix	1999-07	
+F-1 World Grand Prix (Germany)	0F1984DC 7D8DDEFB	1998	Paradigm Entertainment	Nintendo	Wyścigi	2	F1 World Grand Prix		
+F-1 World Grand Prix (Japan)	F7BACBC3 386E127D	1998	Paradigm Entertainment	Nintendo	Wyścigi	2	F1 World Grand Prix	1998-12	
+F-1 World Grand Prix (USA)	7DC9EF2C 4D203242	1998	Paradigm Entertainment	Nintendo	Wyścigi	2	F1 World Grand Prix	1998-07	
+F-1 World Grand Prix II (Europe) (En,Fr,De,Es)	803D33DF 484C801D	1999	Paradigm Entertainment	Nintendo	Wyścigi	2	F1 World Grand Prix	1999-09	
+F-Zero X (Europe)	2D6F7E8B 3D95DF80	1998	Nintendo EAD	Nintendo	Wyścigi	4	F-Zero	1998-11	
+F-Zero X (Japan)	6B1CEF83 927387B6	1998	Nintendo EAD	Nintendo	Wyścigi	4	F-Zero	1998-07	
+F-Zero X (USA)	0B561FBA 9408C2C1	1998	Nintendo EAD	Nintendo	Wyścigi	4	F-Zero	1998-10	
+F-Zero X Weilai Saiche (China) (v2) (Manual)	88331AD2								
+F-Zero X Weilai Saiche (China) (v3)	3D30385A								
+F-Zero X Weilai Saiche (China) (v4) (Manual)	E602FFD3								
+F1 Pole Position 64 (Europe) (En,Fr,De)	ED750623 EC8B6DB6	1997	Human Entertainment	Ubisoft	Wyścigi	1		1997-10	
+F1 Pole Position 64 (USA) (En,Fr,De)	30A24D89 873BC45A	1997	Human Entertainment	Ubisoft	Wyścigi	1		1997-09	
+F1 Racing Championship (Brazil) (En,Fr)	C05B9184 7AD98002	2000	Ubi Soft Shanghai	Ubisoft	Wyścigi	2			
+F1 Racing Championship (Europe) (En,Fr,De,Es,It)	2DA744F5 0605E5AC	2000	Ubi Soft Shanghai	Ubisoft	Wyścigi	2		2000-12	
+FIFA - Road to World Cup 98 (Europe) (En,Fr,De,Es,It,Nl,Sv)	137CB3CC 2D49F99A	1997	EA Canada	Electronic Arts	Sport	4	FIFA Soccer	1997-12	
+FIFA - Road to World Cup 98 (USA) (En,Fr,De,Es,It,Nl,Sv)	28B1221C 9504B3DF	1997	EA Canada	Electronic Arts	Sport	4	FIFA Soccer	1997-11	
+FIFA - Road to World Cup 98 - World Cup e no Michi (Japan)	AE346DF6 6AE6B8ED	1998	EA Canada	Electronic Arts	Sport	4	FIFA Soccer	1998-04	
+FIFA 64 (Europe) (En,Fr,De)	AE2583FB 26F52456	1997	EA Canada	EA Sports	Sport	4	FIFA Soccer	1997-03	
+FIFA 99 (Europe) (En,Fr,De,Es,It,Nl,Pt,Sv)	6EAE1E6E CE258860	1998	EA Canada	Electronic Arts	Sport	4	FIFA Soccer	1998-12	
+FIFA 99 (USA) (En,Fr,De,Es,It,Nl,Pt,Sv)	6B2473A9 D69DD3D1	1998	EA Canada	Electronic Arts	Sport	4	FIFA Soccer	1998-11	
+FIFA Soccer 64 (USA) (En,Fr,De)	57DE7CAB 3B22F9F2	1997	EA Canada	EA Sports	Sport	4	FIFA Soccer	1997-02	
+Famista 64 (Japan)	9FB0E6C9 51E0B88A	1997	Namco	Namco	Sport	4	Famista	1997-11	
+Fighter Destiny 2 (USA)	BB2563C6 7FC19103	2000	Imagineer	Southpeak Interactive	Bijatyka	2		2000-07	
+Fighters Destiny (Europe)	C9225511 83F9299E	1998	Opus	Ocean	Akcja	2		1998-03	
+Fighters Destiny (France)	B3A034D6 BE7EBB32	1998	Opus	Ocean	Akcja	2			
+Fighters Destiny (Germany)	5052168C 0A89CA02	1998	Opus	Ocean	Akcja	2			
+Fighters Destiny (USA)	F45EA789 A625973F	1998	Opus	Ocean	Akcja	2		1998-01	
+Fighting Cup (Japan)	8A1C261E A9740235	1998	Opus	Ocean	Akcja	2		1998-12	
+Fighting Force 64 (Europe)	4052C176 8D0CB2FF	1999	Core Design	Crave Entertainment	Bijatyka chodzona	2	Fighting Force	1999-12	
+Fighting Force 64 (USA)	8456841E ADE7DCA4	1999	Core Design	Crave Entertainment	Bijatyka chodzona	2	Fighting Force	1999-04	
+Flying Dragon (Europe)	C3066E59 00FFF973	1999	Culture Brain	Natsume	Bijatyka	4	Hiryu no Ken	1999-07	
+Flying Dragon (USA)	91BC9AEB 87E4E352	1998	Culture Brain	Natsume	Bijatyka	4	Hiryu no Ken	1998-07	
+Forsaken (Europe) (En,Fr,Es,It)	5ED736D9 6C65EF7A	1998	Iguana UK	Acclaim	Strzelanka	4	Forsaken	1998-05	
+Forsaken (Germany)	9793ABC2 C3FA1B8E	1998	Iguana UK	Acclaim	Strzelanka	4	Forsaken		
+Forsaken 64 (USA)	76C4333D F970E4A4	1998	Iguana UK	Acclaim	Strzelanka	4	Forsaken	1998-04	
+Fox Sports College Hoops '99 (USA)	67EAF0F3 FEDE3EF8	1998	Z-Axis	Fox Interactive	Sport	4		1998-10	
+Fushigi no Dungeon - Fuurai no Shiren 2 - Oni Shuurai! Shiren Jou! (Japan)	2AA6D2A1 AF0A22EF	2000	Chunsoft	Nintendo	RPG	1	Mystery Dungeon: Shiren the Wanderer	2000-09	
+G.A.S.P!! Fighters' NEXTream (Europe)	5AA63B04 B0D256B8	1998	Konami Computer Entertainment Osaka	Konami	Bijatyka	2		1998-09	
+G.A.S.P!! Fighters' NEXTream (Japan)	6EAD2D89 0E05EA3A	1998	Konami Computer Entertainment Osaka	Konami	Bijatyka	2		1998-03	
+GT 64 - Championship Edition (Europe) (En,Fr,De)	6DFB4747 B06D0D85	1998	Imagineer	Ocean	Wyścigi	2		1998-04	
+GT 64 - Championship Edition (USA)	BC627DA7 B6DC4CFD	1998	Imagineer	Ocean	Wyścigi	2		1998-08	
+GameBooster 64 (Europe) (v1.1)	35B99BD9								
+GameShark Pro (USA) (v2.0)	EF9EDF87								
+GameShark Pro (USA) (v3.3)	7CC07BBC								
+Ganbare Goemon - Dero Dero Douchuu Obake Tenkomori (Japan)	08C41E0E 163C3C51	1998	Konami Computer Entertainment Osaka	Konami	Platformówka	2	Goemon / Mystical Ninja	1998-12	
+Ganbare Goemon - Neo Momoyama Bakufu no Odori (Japan)	2E91EFC9 69964858	1997	Konami Computer Entertainment Osaka	Konami	Akcja	1	Goemon / Mystical Ninja	1997-08	
+Ganbare Goemon - Neo Momoyama Bakufu no Odori (Japan) (Rev 1)	A3D70CBE 6932628B	1997	Konami Computer Entertainment Osaka	Konami	Akcja	1	Goemon / Mystical Ninja		
+Ganbare! Nippon! Olympics 2000 (Japan)	73133CD2 1C7E5D6E	2000	Konami Computer Entertainment Osaka	Konami	Sport	4	Olympics	2000-07	
+Gauntlet Legends (Europe)	B7B3A489 D9F765AD	1999	Atari Games	Midway	RPG	4	Gauntlet	1999-12	
+Gauntlet Legends (Japan)	8D133DB0 1F3A1912	2000	Atari Games	Midway	RPG	4	Gauntlet	2000-04	
+Gauntlet Legends (USA)	64765E82 7E90C0A8	1999	Atari Games	Midway	RPG	4	Gauntlet	1999-08	
+Getter Love!! - Cho Renai Party Game Tanjou (Japan)	724ECAE7 BBD2AE37	1998	Hudson Soft	Hudson	Symulacja	4		1998-12	
+Gex 3 - Deep Cover Gecko (Europe) (En,Es,It)	6BC4A056 1110CC22	2000	Gratuitous Games	Crave Entertainment	Platformówka	1	Gex	2000-07	
+Gex 3 - Deep Cover Gecko (Europe) (Fr,De)	A43CB8E4 D169E9F8	2000	Gratuitous Games	Crave Entertainment	Platformówka	1	Gex	2000-07	
+Gex 3 - Deep Cover Gecko (USA)	87A7D099 3571F3BD	1999	Gratuitous Games	Crave Entertainment	Platformówka	1	Gex	1999-09	
+Gex 64 - Enter the Gecko (Europe)	A7C92BEA 3E20EAFD	1999	Realtime Associates	GT Interactive	Platformówka	1	Gex	1999-02	
+Gex 64 - Enter the Gecko (USA)	C545CE80 3F90E7C2	1998	Realtime Associates	GT Interactive	Platformówka	1	Gex	1998-08	
+Glover (Europe) (En,Fr,De)	90ECEB4A 93DAE2A0	1998	Interactive Studios	Nintendo	Platformówka	1		1998-11	
+Glover (USA)	F874571C D024893A	1998	Interactive Studios	Nintendo	Platformówka	1		1998-10	
+Goemon - Mononoke Sugoroku (Japan)	965C4575 F6BACBAC	1999	Konami Computer Entertainment Kobe	Konami	Planszowa	4	Goemon / Mystical Ninja	1999-12	
+Goemon's Great Adventure (USA)	52D418E1 E3C7A184	1999	Konami Computer Entertainment Osaka	Konami	Platformówka	2	Goemon / Mystical Ninja	1999-09	
+Golden Nugget 64 (USA)	70594D3C 05A0DB83	1998	Westwood Studios	Electronic Arts	Hazardowa	4	Golden Nugget	1998-12	
+GoldenEye 007 (Europe)	9EC14AEB 7425AE2D	1997	Rare	Nintendo	Strzelanka	4	James Bond 007	1997-08	T
+GoldenEye 007 (Japan)	A6BE19DD C26FED78	1997	Rare	Nintendo	Strzelanka	4	James Bond 007	1997-08	
+GoldenEye 007 (USA)	B6330846 8B70CB5B	1997	Rare	Nintendo	Strzelanka	4	James Bond 007	1997-08	
+HSV Adventure Racing! (Australia)	C0BA9440 FB1294C3	1999	Paradigm Entertainment	Electronic Arts	Wyścigi	4		1999-09	
+Hamster Monogatari 64 (Japan)	C1D98B78 689191C6	2001	Culture Brain	Culture Brain	Symulacja	1		2001-04	
+Harukanaru Augusta - Masters '98 (Japan)	51228F0C AD4720E2	1997	T&E Soft	T&E Soft	Sport	4		1997-12	
+Harvest Moon 64 (USA)	DECDC0AD D2EE315F	1999	Victor Interactive	Natsume	Symulacja	1	Harvest Moon	1999-12	
+Heiwa Pachinko World 64 (Japan)	99A427FA 3ACB817E	1997	Shouei	Amtex	Hazardowa	1	Heiwa Pachinko World	1997-11	
+Hercules - The Legendary Journeys (Europe) (En,Fr,De,Es,It,Nl)	B1954B08 65517307	2000	Player 1	Titus	Akcja	1		2000-10	
+Hercules - The Legendary Journeys (USA)	4948892B CF90BC4A	2000	Player 1	Titus	Akcja	1		2000-11	
+Hexen (Europe)	5369EFB4 ED939F94	1997	Raven Software	GT Interactive	Strzelanka	4	Heretic / Hexen	1997-12	
+Hexen (France)	E373FA31 4B3DC7FE	1997	Raven Software	GT Interactive	Strzelanka	4	Heretic / Hexen		
+Hexen (Germany)	E4821C4B 176C6242	1997	Raven Software	GT Interactive	Strzelanka	4	Heretic / Hexen		
+Hexen (Japan)	571DA09A 3D157140	1997	Raven Software	GT Interactive	Strzelanka	4	Heretic / Hexen	1997-12	
+Hexen (USA)	1D35E110 D2B22343	1997	Raven Software	GT Interactive	Strzelanka	4	Heretic / Hexen	1997-05	
+Hey You, Pikachu! (USA)	B18B2734 0149E9F6	2000	Ambrella	Nintendo	Symulacja	1	Pokemon	2000-11	
+Hiryuu no Ken Twin (Japan)	BA6A687E 4A07511C	1997	Culture Brain	Natsume	Bijatyka	4	Hiryu no Ken	1997-12	
+Holy Magic Century (Europe)	84FF9890 2F886030	1998	Imagineer	Konami	RPG	1		1998-09	
+Holy Magic Century (France)	284170ED CEFC98AA	1998	Imagineer	Konami	RPG	1		1998-11	
+Holy Magic Century (Germany)	D1934CF6 40796997	1998	Imagineer	Konami	RPG	1			
+Hoshi no Kirby 64 (Japan)	AE7CB69D FCACBE90	2000	HAL Laboratory	Nintendo	Platformówka	4	Kirby	2000-03	
+Hoshi no Kirby 64 (Japan) (Rev 1)	A263C1B9 E2FAB230	2000	HAL Laboratory	Nintendo	Platformówka	4	Kirby	2000-03	
+Hoshi no Kirby 64 (Japan) (Rev 2)	F4589AA8 32D2D11E	2000	HAL Laboratory	Nintendo	Platformówka	4	Kirby	2000-03	
+Hoshi no Kirby 64 (Japan) (Rev 3)	6D5E1332 3DEC34A5	2000	HAL Laboratory	Nintendo	Platformówka	4	Kirby	2000-03	
+Hot Wheels - Turbo Racing (Europe) (En,Fr,De)	850633A7 EF63C780	1999	Stormfront Studios	Electronic Arts	Wyścigi	2	Hot Wheels	1999-05	
+Hot Wheels - Turbo Racing (USA)	A5C92148 525E8F8F	1999	Stormfront Studios	Electronic Arts	Wyścigi	2	Hot Wheels	1999-08	
+Human Grand Prix - The New Generation (Japan)	31E102E3 A3FC9AEA	1997	Human Entertainment	Ubisoft	Wyścigi	1		1997-03	
+Hybrid Heaven (Europe) (En,Fr,De)	E76627FF 8696B2A2	1999	Konami Computer Entertainment Osaka	Konami	RPG	2		1999-09	
+Hybrid Heaven (Japan)	E769DE96 42E44701	1999	Konami Computer Entertainment Osaka	Konami	RPG	2		1999-08	
+Hybrid Heaven (USA)	15B57EF8 7CE3EA39	1999	Konami Computer Entertainment Osaka	Konami	RPG	2		1999-08	
+Hydro Thunder (Europe)	863AB8F3 B75696AE	2000	Eurocom Entertainment Software	Midway	Wyścigi	4	Hyrdo Thunder	2000-05	
+Hydro Thunder (France)	010F6242 C8CD9B5D	2000	Eurocom Entertainment Software	Midway	Wyścigi	4	Hyrdo Thunder	2000-05	
+Hydro Thunder (USA)	E744456F 6B78C2C8	2000	Eurocom Entertainment Software	Midway	Wyścigi	4	Hyrdo Thunder	2000-02	
+Hyper Olympics in Nagano 64 (Japan)	C1EA5D33 F7C2BB67	1997	Konami Computer Entertainment Osaka	Konami	Sport	4		1997-12	
+Ide Yosuke no Mahjong Juku (Japan)	DBD96DEB 32003C85	2000	Seta	SETA Corporation	Planszowa	2	Ide Yosuke Mahjong	2000-04	
+Iggy's Reckin' Balls (Europe)	9BF26065 76530405	1998	Iguana Entertainment	Acclaim	Przygodowa	4		1998-08	
+Iggy's Reckin' Balls (USA)	6A6FBD5D 5953567E	1998	Iguana Entertainment	Acclaim	Przygodowa	4		1998-07	
+Iggy-kun no Bura Bura Poyon (Japan)	26CC1266 E133064B	1998	Iguana Entertainment	Acclaim	Przygodowa	4		1998-08	
+Illustrations - Funny accessories 1 (Japan)	E309E5B6								
+Illustrations - Postal cards 1 (Japan)	F0357615								
+In-Fisherman - Bass Hunter 64 (Europe)	00DA3704 930E6F44	1999	GearHead Entertainment	Take 2 Interactive	Łowiectwo i wędkarstwo	2		1999-10	
+In-Fisherman - Bass Hunter 64 (USA)	D8EB5E6E 88279F19	1999	GearHead Entertainment	Take 2 Interactive	Łowiectwo i wędkarstwo	2		1999-06	
+Indiana Jones and the Infernal Machine (USA)	4978EB57 A8F86EB6	2000	Factor 5	LucasArts	Akcja	1	Indiana Jones	2000-12	
+Indy Racing 2000 (USA)	A5163F29 1C622354	2000	Paradigm Entertainment	Infogrames	Wyścigi	2	Indy Racing	2000-06	
+International Superstar Soccer '98 (Europe)	BF23945D 463FE8B7	1998	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	1998-09	
+International Superstar Soccer '98 (USA)	B85FA721 D685F2EC	1998	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	1998-09	
+International Superstar Soccer 2000 (Europe) (En,De)	69572558 61799242	2000	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	2000-09	
+International Superstar Soccer 2000 (Europe) (Fr,It)	8A16A6A9 7D7DCD46	2000	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	2000-09	
+International Superstar Soccer 2000 (USA) (En,Es)	DCD0538F BB1824B8	2000	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	2000-08	
+International Superstar Soccer 2000 (USA) (En,Es) (Rev 1)	4C433FDD 8B73672C	2000	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	2000-08	
+International Superstar Soccer 64 (Europe)	8C839268 662DA098	1997	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	1997-06	
+International Superstar Soccer 64 (USA)	0EA249B9 91CB6803	1997	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	1997-07	
+International Track & Field - Summer Games (Europe) (En,Fr,De)	B3181EE0 73073EC2	2000	Konami Computer Entertainment Osaka	Konami	Sport	4	Olympics	2000-09	
+International Track & Field 2000 (USA)	DA443F0B F93868A3	2000	Konami Computer Entertainment Osaka	Konami	Sport	4	Olympics	2000-06	
+Itoi Shigesato no Bass Tsuri No. 1 Kettei Ban! (Japan)	576915D4 5E9C3E4B	2000	Dice	Nintendo	Łowiectwo i wędkarstwo	1		2000-03	
+J.League Dynamite Soccer 64 (Japan)	DC0B2C8F 67EC5F38	1997	A-Max	Imagineer	Sport	2		1997-09	
+J.League Eleven Beat 1997 (Japan)	7D0EED6A B2D77747	1997	Hudson Soft	Hudson	Sport	2		1997-10	
+J.League Live 64 (Japan)	4C536DD7 8A48DE94	1997	EA Canada	Electronic Arts	Sport	2		1997-03	
+J.League Tactics Soccer (Japan)	976A2D12 0B6C70EA	1999	Unknown	ASCII Corporation	Symulacja	1		1999-01	
+J.League Tactics Soccer (Japan) (Rev 1)	156E705E 71FA1D4D	1999	Unknown	ASCII Corporation	Symulacja	1		1999-01	
+Jangou Simulation Mahjong Dou 64 (Japan)	D1C1681E 27E9853C	1997	Art	Video System	Planszowa	2	Jangou	1997-07	
+Jeopardy! (USA)	E739947C 82B2AB69	1998	GameTek	GameTek	Quiz	4	Jeopardy!	1998-02	
+Jeremy McGrath Supercross 2000 (Europe)	5BF42EC4 EFE0B465	2000	Acclaim Studios	Acclaim	Wyścigi	2	Jeremy McGrath Supercross	2000-09	
+Jeremy McGrath Supercross 2000 (USA)	2A5C9A06 67BF293B	2000	Acclaim Studios	Acclaim	Wyścigi	2	Jeremy McGrath Supercross	2000-02	
+Jet Force Gemini (Europe) (En,Fr,De,Es)	CFBED88C FEC297EF	1999	Rare	Rareware	Akcja	4		1999-11	
+Jet Force Gemini (USA)	6753D5A3 B5932174	1999	Rare	Rareware	Akcja	4		1999-10	
+Jikkyou G1 Stable (Japan)	0A796C3E 97669431	1999	Konami Computer Entertainment	Konami	Sport	1		1999-04	
+Jikkyou G1 Stable (Japan) (Rev 1)	6FC0A31B 142072BF	1999	Konami Computer Entertainment	Konami	Sport	1		1999-04	
+Jikkyou J.League 1999 - Perfect Striker 2 (Japan)	2EF647D3 8E2F8322	1999	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	1999-07	
+Jikkyou J.League 1999 - Perfect Striker 2 (Japan) (Rev 1)	F96C2BE1 B4131606	1999	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	1999-07	
+Jikkyou J.League Perfect Striker (Japan)	8ED60DEA 97E1BCE2	1996	Konami Computer Entertainment Osaka	Konami	Sport	2		1996-12	
+Jikkyou Powerful Pro Yakyuu - Basic Ban 2001 (Japan)	6A9E24D7 4E102917	2001	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	2001-03	
+Jikkyou Powerful Pro Yakyuu - Basic Ban 2001 (Japan) (Rev 1)	BC7EF5C1 68D57DF2	2001	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	2001-03	
+Jikkyou Powerful Pro Yakyuu 2000 (Japan)	351CDE48 45E04C78	2000	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	2000-04	
+Jikkyou Powerful Pro Yakyuu 2000 (Japan) (Rev 1)	753706EF 4E6FAA43	2000	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	2000-04	
+Jikkyou Powerful Pro Yakyuu 4 (Japan)	480B953E 8D2540F1	1997	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	1997-03	
+Jikkyou Powerful Pro Yakyuu 4 (Japan) (Rev 1)	40E3AC61 435126AE	1997	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	1997-03	
+Jikkyou Powerful Pro Yakyuu 5 (Japan)	FEEC34F6 94FA55FF	1998	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	1998-03	
+Jikkyou Powerful Pro Yakyuu 5 (Japan) (Rev 1)	7994C2FE A25D1427	1998	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	1998-03	
+Jikkyou Powerful Pro Yakyuu 5 (Japan) (Rev 2)	C02FD9BE 5B39C8B2	1998	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	1998-03	
+Jikkyou Powerful Pro Yakyuu 6 (Japan)	1E53A7BA A54E4397	1999	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	1999-03	
+Jikkyou Powerful Pro Yakyuu 6 (Japan) (Rev 1)	7AB7EBF4 5B6351F1	1999	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	1999-03	
+Jikkyou Powerful Pro Yakyuu 6 (Japan) (Rev 2)	FCC10356 E8D4A365	1999	Diamond Head	Konami	Sport	2	Powerful Pro Baseball	1999-03	
+Jikkyou World Soccer - World Cup France '98 (Japan)	5C721850 970A3C24	1998	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	1998-06	
+Jikkyou World Soccer - World Cup France '98 (Japan) (Rev 1)	68DBCC04 7576897D	1998	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	1998-06	
+Jikkyou World Soccer - World Cup France '98 (Japan) (Rev 2)	F63F9A5E 55551947	1998	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	1998-06	
+Jikkyou World Soccer 3 (Japan)	3BA9E644 8755DE1F	1997	Konami Computer Entertainment Osaka	Konami	Sport	4	International Superstar Soccer	1997-09	
+Jikuu Senshi Turok (Japan)	E6BD65D5 C3230021	1997	Iguana Entertainment	Acclaim	Strzelanka	1	Turok	1997-05	
+Jinsei Game 64 (Japan)	67A1A22C 888B4265	1999	Takara	Takara	Planszowa	4		1999-03	
+John Romero's Daikatana (Europe) (En,Fr,De)	F88AC3CE 48F3E888	2000	Ion Storm	Kemco	Strzelanka	4		2000-05	
+John Romero's Daikatana (Japan)	44B80FD7 BEFB1434	2000	Ion Storm	Kemco	Strzelanka	4		2000-04	
+John Romero's Daikatana (USA)	494950C6 CB126EA9	2000	Ion Storm	Kemco	Strzelanka	4		2000-07	
+Kakutou Denshou - F-Cup Maniax (Japan)	DB40A155 1E967AC0	1999	Imagineer	Southpeak Interactive	Bijatyka	2		1999-08	
+Ken Griffey Jr.'s Slugfest (USA)	12D8F3E9 42D1ED42	1999	Angel Studios	Nintendo	Sport	4	Ken Griffey Jr. Baseball	1999-05	
+Killer Instinct Gold (Europe)	5D0EE5D2 19421CA7	1997	Rare	Nintendo	Bijatyka	2	Killer Instinct	1997-07	
+Killer Instinct Gold (USA)	31C76BE7 B279E4B2	1996	Rare	Nintendo	Bijatyka	2	Killer Instinct	1996-11	
+Killer Instinct Gold (USA) (Rev 1)	49EF8F2B 24AC459C	1996	Rare	Nintendo	Bijatyka	2	Killer Instinct	1996-11	
+Killer Instinct Gold (USA) (Rev 2)	0B5B5DF8 8E1DB3C2	1996	Rare	Nintendo	Bijatyka	2	Killer Instinct	1996-11	
+King Hill 64 - Extreme Snowboarding (Japan)	F120CC52 BC5F8666	1998	Boss Game Studios	Kemco	Sport	2		1998-12	
+Kiratto Kaiketsu! 64 Tanteidan (Japan)	7FDC3784 9FC8A30C	1998	Pandora Box	Imagineer	Rodzinna	4		1998-10	
+Kirby 64 - The Crystal Shards (Europe)	5B8B89EF F1EB0F93	2000	HAL Laboratory	Nintendo	Platformówka	4	Kirby		
+Kirby 64 - The Crystal Shards (USA)	20A1C120 8EB3565B	2000	HAL Laboratory	Nintendo	Platformówka	4	Kirby		
+Knife Edge - Nose Gunner (Europe)	B77783BE 35B61293	1998	Unknown	Kemco	Strzelanka	4			
+Knife Edge - Nose Gunner (Japan)	3BC93017 2FF68ED9	1998	Unknown	Kemco	Strzelanka	4		1998-11	
+Knife Edge - Nose Gunner (USA)	255EE1DD CF204405	1998	Unknown	Kemco	Strzelanka	4			
+Knockout Kings 2000 (Europe)	58CE7D80 3C38BA4A	1999	Black Ops Entertainment	EA Sports	Sport	2	Knockout Kings	1999-10	
+Knockout Kings 2000 (USA)	074690D6 A26533FC	1999	Black Ops Entertainment	EA Sports	Sport	2	Knockout Kings	1999-10	
+Kobe Bryant in NBA Courtside (Europe)	1355A826 5ADEF1C7	1998	Left Field Productions	Nintendo	Sport	4	NBA Courtside Basketball	1998-06	
+Kobe Bryant in NBA Courtside (USA)	86360BFB 0FF8C439	1998	Left Field Productions	Nintendo	Sport	4	NBA Courtside Basketball	1998-04	
+LEGO Racers (Europe) (En,Fr,De,Es,It,Nl,Sv,No,Da,Fi)	C7D9B21C 3D4679E5	1999	High Voltage Software	Lego Media	Wyścigi	2	LEGO		
+LEGO Racers (USA) (En,Fr,De,Es,It,Nl,Sv,No,Da,Fi)	4D1E1897 3339E557	1999	High Voltage Software	Lego Media	Wyścigi	2	LEGO	1999-10	
+Last Legion UX (Japan)	9DB99881 C3DAF1AA	1999	Yuke's	Hudson	Strzelanka	2		1999-05	
+Legend of Zelda, The - Majora's Mask (Europe) (En,Fr,De,Es)	9EAD1608 9267F4BA	2000	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	2000-11	
+Legend of Zelda, The - Majora's Mask (Europe) (En,Fr,De,Es) (Rev 1)	E2E6823D 1D4D50B7	2000	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	2000-11	
+Legend of Zelda, The - Majora's Mask (USA)	B428D8A7 3EE3F2D1	2000	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	2000-10	
+Legend of Zelda, The - Majora's Mask (USA) (GameCube Edition) [GameCube to N64 hack by Aroenai]	3D034499	2000	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda		
+Legend of Zelda, The - Ocarina of Time (Europe) (En,Fr,De)	946FD0F7 9852A62F	1998	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	1998-12	
+Legend of Zelda, The - Ocarina of Time (Europe) (En,Fr,De) (Rev 1)	A108F6E3 AB0FFBAE	1998	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	1998-12	
+Legend of Zelda, The - Ocarina of Time (USA)	CD16C529 EC95702D	1998	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	1998-11	
+Legend of Zelda, The - Ocarina of Time (USA) (GameCube Edition) [GameCube to N64 hack by Aroenai]	48124886	1998	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda		
+Legend of Zelda, The - Ocarina of Time (USA) (Rev 1)	3FD2151E AA07C8BA	1998	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	1998-11	
+Legend of Zelda, The - Ocarina of Time (USA) (Rev 2)	32120C23 3C7DBF5B	1998	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	1998-11	
+Legend of Zelda, The - Ocarina of Time - Master Quest (Europe) (En,Fr,De) (Zelda Collection)	832D6449 177FA73A	2003	Nintendo EAD	Nintendo	Akcja	1	Legend of Zelda	2003-05	
+Legend of Zelda, The - Ocarina of Time - Master Quest (USA) (GameCube Edition) [GameCube to N64 hack by Aroenai]	339FC360	2003	Nintendo EAD	Nintendo	Akcja	1	Legend of Zelda		
+Legend of Zelda, The - Ocarina of Time - Master Quest (USA) (GameCube)	C744C4DB 7B89B13F	2003	Nintendo EAD	Nintendo	Akcja	1	Legend of Zelda	2003-02	
+Let's Smash (Japan)	455A1770 33543946	1998	Hudson Soft	Gaga	Sport	4		1998-10	
+Lode Runner 3-D (Europe) (En,Fr,De,Es,It)	7148251D 78707CEA	1999	Big Bang Software	Infogrames	Logiczna	1	Lode Runner		
+Lode Runner 3-D (Japan)	1D4FB466 8A1AE6A7	1999	Big Bang Software	Infogrames	Logiczna	1	Lode Runner	1999-07	
+Lode Runner 3-D (USA)	4EA07453 5AF38589	1999	Big Bang Software	Infogrames	Logiczna	1	Lode Runner		
+Lylat Wars (Australia) (En,Fr,De)	9A3425DA ED1249A5	1997	Nintendo EAD	Nintendo	Akcja	4	Star Fox		
+Lylatwars (Europe) (En,Fr,De)	50A9C0B1 94A1A16A	1997	Nintendo EAD	Nintendo	Akcja	4	Star Fox	1997-10	
+MRC - Multi-Racing Championship (Europe) (En,Fr,De)	BC966B10 9C7D29EC	1997	Genki	Ocean	Wyścigi	2		1997-10	
+MRC - Multi-Racing Championship (Japan)	BEA43300 4CA898E3	1997	Genki	Ocean	Wyścigi	2		1997-07	
+MRC - Multi-Racing Championship (USA)	1DC1C812 2F30B7FE	1997	Genki	Ocean	Wyścigi	2		1997-08	
+Mace - The Dark Age (Europe)	57DDEDE1 4BDF2D6C	1997	Midway	GT Interactive	Bijatyka	2		1997-12	
+Mace - The Dark Age (USA)	D2A363A6 E49D603A	1997	Midway	GT Interactive	Bijatyka	2		1997-10	
+Madden Football 64 (Europe)	FAB3E50D C39F863D	1997	EA	Electronic Arts	Sport	4	Madden Football	1997-12	
+Madden Football 64 (USA)	42E5FAFA 43B28179	1997	EA	Electronic Arts	Sport	4	Madden Football	1997-10	
+Madden NFL 2000 (USA)	EF5F997B F41B2332	1999	EA	Electronic Arts	Sport	4	Madden Football	1999-08	
+Madden NFL 2001 (USA)	245EAEE8 3B49EC33	2000	EA	Electronic Arts	Sport	4	Madden Football	2000-08	
+Madden NFL 2002 (USA)	F573F107 0C711DFE	2001	Budcat	Electronic Arts	Sport	4	Madden Football	2001-09	
+Madden NFL 99 (Europe)	D0929942 5DCAD836	1999	EA	EA Sports	Sport	4	Madden Football		
+Madden NFL 99 (USA)	2EB64FC2 AC21A5BF	1998	EA	EA Sports	Sport	4	Madden Football	1998-09	
+Madden NFL 99 (USA) (Rev 1)	56769A44 E05B574D	1998	EA	EA Sports	Sport	4	Madden Football	1998-09	
+Magical Tetris Challenge (Europe)	AF3B099E BF53BF3D	1999	Capcom	Activision	Logiczna	2	Mickey Mouse	1999-09	
+Magical Tetris Challenge (Germany)	377F18E9 16995CF8	1999	Capcom	Activision	Logiczna	2	Mickey Mouse		
+Magical Tetris Challenge (USA)	22FE979C 167C60E6	1999	Capcom	Activision	Logiczna	2	Mickey Mouse	1999-01	
+Magical Tetris Challenge featuring Mickey (Japan)	7EFB2F1E 6D3EBA8B	1998	Capcom	Activision	Logiczna	2	Mickey Mouse	1998-11	
+Mahjong 64 (Japan)	DBE7D51A 0FB9138C	1997		Koei	Planszowa	4		1997-04	
+Mahjong Hourouki Classic (Japan)	990A8E54 FD9EA0D5	1997	Alpha Unit	Imagineer	Planszowa	4		1997-08	
+Mahjong Master (Japan)	B68D596F DB0B662A	1996	Konami Computer Entertainment	Konami	Planszowa	4		1996-12	
+Major League Baseball Featuring Ken Griffey Jr. (Australia)	E08F7578 10CC55BA	1998	Angel Studios	Nintendo	Sport	2	Ken Griffey Jr. Baseball		
+Major League Baseball Featuring Ken Griffey Jr. (USA)	2EF1EA20 7542D45D	1998	Angel Studios	Nintendo	Sport	2	Ken Griffey Jr. Baseball	1998-05	
+Maliou Kadingche (China) (v2) (Manual)	1AD7F15B								
+Maliou Kadingche (China) (v4)	EA0813C7								
+Maliou Kadingche (China) (v5)	47E69F28								
+Maliou Kadingche (China) (v6) (Manual)	ABDBF9F4								
+Maliou Yisheng (China) (v2) (Manual)	B862A4FE								
+Maliou Yisheng (China) (v4)	61848015								
+Maliou Yisheng (China) (v4) (Manual)	84A5F66C								
+Manic Miner 64 (World) (Summer64)	02AACC20 B3121B94								
+Mario Golf (Europe)	A5071A77 1CA3E8B6	1999	Camelot Software Planning	Nintendo	Sport	4	Mario Sports	1999-09	
+Mario Golf (USA)	2FC4C216 CEB5B977	1999	Camelot Software Planning	Nintendo	Sport	4	Mario Sports	1999-07	
+Mario Golf 64 (Japan)	BB03A1A6 889091FD	1999	Camelot Software Planning	Nintendo	Sport	4	Mario Sports	1999-06	
+Mario Golf 64 (Japan) (Rev 1)	AD1758AC B2672604	1999	Camelot Software Planning	Nintendo	Sport	4	Mario Sports	1999-06	
+Mario Kart 64 (Europe)	FAA6B083 6787E212	1997	Nintendo EAD	Nintendo	Sport	4	Mario Kart	1997-06	
+Mario Kart 64 (Europe) (Rev 1)	0248F6C3 032625B0	1997	Nintendo EAD	Nintendo	Sport	4	Mario Kart	1997-06	
+Mario Kart 64 (Japan)	5D9696DF 4711A9DC	1996	Nintendo EAD	Nintendo	Sport	4	Mario Kart	1996-12	
+Mario Kart 64 (Japan) (Rev 1)	6CED6472 26450AAB	1996	Nintendo EAD	Nintendo	Sport	4	Mario Kart	1996-12	
+Mario Kart 64 (USA)	434389C1 2BCEE11C	1997	Nintendo EAD	Nintendo	Sport	4	Mario Kart	1997-02	
+Mario Party (Europe) (En,Fr,De)	DA98A5D3 6973373F	1999	Hudson Soft	Nintendo	Planszowa	4	Mario Party	1999-03	
+Mario Party (Japan)	4F1ADC7B 7D387E37	1998	Hudson Soft	Nintendo	Planszowa	4	Mario Party	1998-12	
+Mario Party (USA)	4D60ABE5 4717CD1B	1999	Hudson Soft	Nintendo	Planszowa	4	Mario Party	1999-02	
+Mario Party 2 (Europe) (En,Fr,De,Es,It)	DC00357A 8C0C8BEC	2000	Hudson Soft	Nintendo	Planszowa	4	Mario Party	2000-10	
+Mario Party 2 (Japan)	7457B081 E19BF21C	1999	Hudson Soft	Nintendo	Planszowa	4	Mario Party	1999-12	
+Mario Party 2 (USA)	E58A1955 3BA5471B	2000	Hudson Soft	Nintendo	Planszowa	4	Mario Party	2000-01	
+Mario Party 3 (Europe) (En,Fr,De,Es)	813B13F2 A5D78A36	2001	Hudson Soft	Nintendo	Planszowa	4	Mario Party	2001-11	
+Mario Party 3 (Japan)	3FC04053 703586D1	2000	Hudson Soft	Nintendo	Planszowa	4	Mario Party	2000-12	
+Mario Party 3 (USA)	B7445DDC A1BEE3F8	2001	Hudson Soft	Nintendo	Planszowa	4	Mario Party	2001-05	
+Mario Story (Japan)	BD60CA66 1FB7E59A	2000	Intelligent Systems	Nintendo	RPG	1	Paper Mario	2000-08	
+Mario Tennis (Europe)	29AA5DF4 0F03CA6E	2000	Camelot Software Planning	Nintendo	Sport	4	Mario Sports	2000-11	
+Mario Tennis (USA)	4E9560F6 995C9F24	2000	Camelot Software Planning	Nintendo	Sport	4	Mario Sports	2000-08	
+Mario Tennis 64 (Japan)	C665301D 17C5515B	2000	Camelot Software Planning	Nintendo	Sport	4	Mario Sports	2000-07	
+Mario no Photopie (Japan)	176B3683 49E24AE2	1998	Tokyo Electron	Tokyo Electron		1	Mario	1998-12	
+Mega Man 64 (USA)	1BFC71F0 B57DD0E4	2001	Capcom	Capcom	RPG	1	Mega Man	2001-01	
+Mia Hamm Soccer 64 (USA) (En,Es)	2DB3D3D6 3AA4BFF5	2000	Silicon Dreams Studio	THQ	Sport	2		2000-11	
+Michael Owen's WLS 2000 (Europe)	BB680CBE FAFFEF70	2000	Silicon Dreams Studio	THQ	Sport	2		2000-11	
+Mickey no Racing Challenge USA (Japan)	1AECFC56 915A43EE	2001	Rare	Nintendo	Wyścigi	4	Mickey Mouse	2001-01	
+Mickey's Speedway USA (Europe) (En,Fr,De,Es,It)	0AE51EA5 DDF28F6B	2000	Rare	Nintendo	Wyścigi	4	Mickey Mouse	2000-12	
+Mickey's Speedway USA (USA)	2D4F8F1B 6E589C47	2000	Rare	Nintendo	Wyścigi	4	Mickey Mouse	2000-11	
+Micro Machines 64 Turbo (Europe) (En,Fr,De,Es,It)	10B9FF1F 14030FF5	1999	Codemasters	Codemasters	Wyścigi	8	MicroMachines	1999-04	
+Micro Machines 64 Turbo (USA)	A62A2763 02790693	1999	Codemasters	Codemasters	Wyścigi	8	MicroMachines	1999-03	
+Midway's Greatest Arcade Hits - Volume 1 (USA)	E5C1FEDC 202A2718	2000	Digital Eclipse	Midway	Kompilacja	2		2000-11	
+Mike Piazza's Strike Zone (USA)	CC253CAB 9042CB8E	1998	Devil's Thumb Entertainment	GT Interactive	Sport	2		1998-06	
+Milo's Astro Lanes (Europe)	C08CE624 165D7BC2	1999	Player 1	Crave Entertainment	Sport	4		1999-07	
+Milo's Astro Lanes (USA)	172FCA97 DFF1BA7E	1998	Player 1	Crave Entertainment	Sport	4		1998-11	
+Mischief Makers (Europe)	68A4F072 12529953	1998	Treasure	Nintendo	Przygodowa	1		1998-01	
+Mischief Makers (USA)	7D222D3F AF7B3820	1997	Treasure	Nintendo	Przygodowa	1		1997-10	
+Mischief Makers (USA) (Rev 1)	C3300CEF C454E245	1997	Treasure	Nintendo	Przygodowa	1		1997-10	
+Mission - Impossible (Europe)	2C7131D6 C41A1EBE	1998	Infogrames	Ocean	Akcja	1	Mission Impossible	1998-09	
+Mission - Impossible (France)	282A350D 67895343	1998	Infogrames	Ocean	Akcja	1	Mission Impossible		
+Mission - Impossible (Germany)	67C30A2D 20067768	1998	Infogrames	Ocean	Akcja	1	Mission Impossible		
+Mission - Impossible (Italy)	2D789D98 AC5C1408	1998	Infogrames	Ocean	Akcja	1	Mission Impossible		
+Mission - Impossible (Spain)	EBB060DC E33B52F0	1998	Infogrames	Ocean	Akcja	1	Mission Impossible		
+Mission - Impossible (Spain) (Rev 1)	E1C470FD FFD3F31E	1998	Infogrames	Ocean	Akcja	1	Mission Impossible		
+Mission - Impossible (USA)	3677A8B8 2DBD815D	1998	Infogrames	Ocean	Akcja	1	Mission Impossible	1998-08	
+Monaco Grand Prix (USA)	E2BBEAC1 30079403	1999	Ubi Soft Paris	Ubisoft	Wyścigi	2	Monaco Grand Prix	1999-09	
+Monaco Grand Prix - Racing Simulation 2 (Europe) (En,Fr,Es,It)	3F5E5830 0A54FDF0	1999	Ubi Soft Paris	Ubisoft	Wyścigi	2	Monaco Grand Prix	1999-07	
+Monopoly (USA)	C8CAD8F6 416B1F8F	1999	Mind's Eye Productions	Hasbro Interactive	Planszowa	4	Monopoly	1999-12	
+Monster Truck Madness 64 (Europe) (En,Fr,De,Es,It)	4731DF5C CE6779FB	1999	Edge of Reality	Rockstar North	Wyścigi	4	Monster Truck Madness	1999-10	
+Monster Truck Madness 64 (USA)	3FD0604D B8D03FFB	1999	Edge of Reality	Rockstar North	Wyścigi	4	Monster Truck Madness	1999-07	
+Morita Shougi 64 (Japan)	88C83511 377B7580	1998	Seta	SETA Corporation	Planszowa	4		1998-04	
+Mortal Kombat 4 (Europe)	635ADECA 70B72A07	1998	Eurocom Entertainment Software	GT Interactive	Bijatyka	2	Mortal Kombat	1998-09	
+Mortal Kombat 4 (USA)	B7F46516 AA865B66	1998	Eurocom Entertainment Software	GT Interactive	Bijatyka	2	Mortal Kombat	1998-06	
+Mortal Kombat Mythologies - Sub-Zero (Europe)	EA21015A 1063DA05	1998	Avalanche Software	Midway	RPG	1	Mortal Kombat	1998-02	
+Mortal Kombat Mythologies - Sub-Zero (USA)	51A07FD9 F0F7D9E3	1997	Avalanche Software	Midway	RPG	1	Mortal Kombat	1997-12	
+Mortal Kombat Trilogy (Europe)	BC04C62F 6A805380	1997	Leland Interactive Media	GT Interactive	Bijatyka	2	Mortal Kombat	1997-03	
+Mortal Kombat Trilogy (USA)	50A99D60 58E57C08	1996	Leland Interactive Media	GT Interactive	Bijatyka	2	Mortal Kombat	1996-11	
+Mortal Kombat Trilogy (USA) (Rev 1)	BA64F824 B1C6DF97	1996	Leland Interactive Media	GT Interactive	Bijatyka	2	Mortal Kombat	1996-11	
+Mortal Kombat Trilogy (USA) (Rev 2)	0F323D00 E58597D7	1996	Leland Interactive Media	GT Interactive	Bijatyka	2	Mortal Kombat	1996-11	
+Ms. Pac-Man - Maze Madness (USA)	E34C7060 D5017D76	2000	Unknown	Namco	Logiczna	4	Pac-Man	2000-11	
+Mystical Ninja 2 Starring Goemon (Europe) (En,Fr,De)	3502DBBE 6DF2BDA6	1999	Konami Computer Entertainment	Konami	Platformówka	2	Goemon / Mystical Ninja	1999-06	
+Mystical Ninja Starring Goemon (Europe)	3BD9059A 7DFE2E7A	1998	Konami Computer Entertainment	Konami	Akcja	1	Goemon / Mystical Ninja	1998-04	
+Mystical Ninja Starring Goemon (USA)	4180C296 81C10AD9	1998	Konami Computer Entertainment	Konami	Akcja	1	Goemon / Mystical Ninja	1998-04	
+NASCAR 2000 (USA)	02BF7C2D D07AD471	1999	Stormfront Studios	EA Sports	Wyścigi	2	NASCAR (EA)	1999-09	
+NASCAR 99 (Europe) (En,Fr,De)	76E79CEA 5351ACB5	1998	Stormfront Studios	EA Sports	Symulacja	2	NASCAR (EA)	1998-11	
+NASCAR 99 (USA)	3D8EB950 2D234FB7	1998	Stormfront Studios	EA Sports	Symulacja	2	NASCAR (EA)	1998-09	
+NBA Courtside 2 featuring Kobe Bryant (USA)	A7CC4CE2 7A8FD7D3	1999	Left Field Productions	Nintendo	Sport	4	NBA Courtside Basketball	1999-11	
+NBA Hangtime (Europe)	7E6D00AE BF05FE53	1997	Funcom	GT Interactive	Sport	4		1997-09	
+NBA Hangtime (USA)	714CF532 72E2ACA9	1997	Funcom	GT Interactive	Sport	4		1997-01	
+NBA Jam 2000 (Europe)	9F95485E 84DEB3BD	2000	Acclaim Studios	Acclaim	Sport	4	NBA Jam	2000-01	
+NBA Jam 2000 (USA)	163DADF9 65A3BD1C	1999	Acclaim Studios	Acclaim	Sport	4	NBA Jam	1999-11	
+NBA Jam 99 (Europe)	90E4275B 8CCE0AE4	1998	Iguana West	Acclaim	Sport	4	NBA Jam	1998-12	
+NBA Jam 99 (USA)	559CD6B1 F40C871A	1998	Iguana West	Acclaim	Sport	4	NBA Jam	1998-12	
+NBA Live 2000 (Europe) (En,Fr,De,Es)	0E4B944C 4C7282D6	1999	NuFX	EA Sports	Sport	4	NBA Live	1999-12	
+NBA Live 2000 (USA) (En,Fr,De,Es)	7C3BC95E 94FC12D3	1999	NuFX	EA Sports	Sport	4	NBA Live	1999-10	
+NBA Live 99 (Europe) (En,Fr,De,Es,It)	A316DF37 086E322E	1998	NuFX	EA Sports	Sport	4	NBA Live	1998-12	
+NBA Live 99 (USA) (En,Fr,De,Es,It)	9BE0A7AC 74BC96BE	1998	NuFX	EA Sports	Sport	4	NBA Live	1998-11	
+NBA Pro 98 (Europe)	04B75CCC 7FABF1EA	1998	Konami Computer Entertainment	Konami	Sport	4			
+NBA Pro 99 (Europe)	588E60E8 6EA32E08	1999	Konami Computer Entertainment	Konami	Sport	4			
+NBA Showtime - NBA on NBC (USA)	A4E378F4 A9302DEE	1999	Eurocom Entertainment Software	Midway	Sport	4	NBA Jam	1999-10	
+NBA in the Zone '98 (Japan)	AED2700A 58B2150D	1998	Konami Computer Entertainment	Konami	Sport	4		1998-01	
+NBA in the Zone '98 (USA)	A245D737 2BB83C0E	1998	Konami Computer Entertainment	Konami	Sport	4		1998-02	
+NBA in the Zone '99 (USA)	EAB083B8 C15AFC69	1999	Konami Computer Entertainment	Konami	Sport	4		1999-04	
+NBA in the Zone 2 (Japan)	41093B73 F736D01A	1999	Konami Computer Entertainment	Konami	Sport	4		1999-06	
+NBA in the Zone 2000 (Europe)	A4973197 AD6CD2AE	2000	Konami Computer Entertainment	Konami	Sport	4		2000-05	
+NBA in the Zone 2000 (USA)	CBB4B730 D850CFA3	2000	Konami Computer Entertainment	Konami	Sport	4		2000-02	
+NFL Blitz (USA)	9BCD670F 5FA3455D	1997	Midway	Midway	Sport	2	NFL Blitz	1997-09	
+NFL Blitz - Special Edition (USA)	5D1907F7 3DD3EB64	2001	Point of View	Midway	Sport	4	NFL Blitz	2001-11	
+NFL Blitz 2000 (USA)	7F471773 E4B42E6A	1999	Midway	Midway	Sport	4	NFL Blitz	1999-07	
+NFL Blitz 2000 (USA) (Rev 1)	B591CFEA F77108C0	1999	Midway	Midway	Sport	4	NFL Blitz	1999-07	
+NFL Blitz 2001 (USA)	18EEB41B E18211E5	2000	Midway	Midway	Sport	4	NFL Blitz	2000-09	
+NFL QB Club 2001 (USA)	6D849E17 2C0D748B	2000	High Voltage Software	Acclaim	Sport	4	NFL Quarterback Club	2000-08	
+NFL Quarterback Club 2000 (Europe)	CEEF5C29 11225980	1999	Acclaim Studios Austin	Acclaim	Sport	4	NFL Quarterback Club	1999-10	
+NFL Quarterback Club 2000 (USA)	8F54F999 B61D114A	1999	Acclaim Studios Austin	Acclaim	Sport	4	NFL Quarterback Club	1999-08	
+NFL Quarterback Club 98 (Europe)	34A21417 129928ED	1997	Iguana Entertainment	Acclaim	Sport	4	NFL Quarterback Club	1997-12	
+NFL Quarterback Club 98 (USA)	ABF0E8F2 94368DB1	1997	Iguana Entertainment	Acclaim	Sport	4	NFL Quarterback Club	1997-10	
+NFL Quarterback Club 99 (Europe)	F688BDF3 8D95305F	1998	Iguana Entertainment	Acclaim	Sport	4	NFL Quarterback Club	1998-12	
+NFL Quarterback Club 99 (USA)	44496B26 CE525BC5	1998	Iguana Entertainment	Acclaim	Sport	4	NFL Quarterback Club	1998-11	
+NHL 99 (Europe) (En,De,Sv,Fi)	F3B2AA4D 5CAABE5A	1998	MBL Research	EA Sports	Sport	4	NHL Hockey	1998-11	
+NHL 99 (USA)	E5DF2AFE 50F81F73	1998	MBL Research	EA Sports	Sport	4	NHL Hockey	1998-10	
+NHL Blades of Steel '99 (USA)	1EE678FE 5EF28CFB	1999	Konami Computer Entertainment	Konami	Sport	4	Blades of Steel	1999-04	
+NHL Breakaway 98 (Europe)	8C0C9669 30B28491	1998	Sculptured Software	Acclaim	Sport	4		1998-02	
+NHL Breakaway 98 (USA)	49D86C00 F59B082F	1998	Sculptured Software	Acclaim	Sport	4		1998-02	
+NHL Breakaway 99 (Europe)	572060E0 B7E1618A	1998	Iguana West	Acclaim	Sport	2		1998-12	
+NHL Breakaway 99 (USA)	75F75B9D 9F774781	1998	Iguana West	Acclaim	Sport	2		1998-11	
+NHL Pro 99 (Europe)	E272867E 36696571	1999	Konami Computer Entertainment	Konami	Sport	4	Blades of Steel	1999-09	
+Nagano Winter Olympics '98 (Europe)	C44DE11C 36D43F29	1998	Konami Computer Entertainment	Konami	Sport	4		1998-02	
+Nagano Winter Olympics '98 (USA)	EE8288D4 1F8D21FB	1998	Konami Computer Entertainment	Konami	Sport	4		1998-01	
+Namco Museum 64 (USA)	CE361F92 03776764	1999	Mass Media	Namco	Kompilacja	2	Namco Museum	1999-10	
+Neon Genesis Evangelion (Japan)	A10A86AF 4B8B23DC	1999	BEC	Bandai	Akcja	1	Evangelion	1999-06	
+New Tetris, The (Europe)	983263D7 88B774C4	1999	H2O Interactive	Nintendo	Logiczna	4	Tetris	1999-10	
+New Tetris, The (USA)	528A07FA 82A76DC9	1999	H2O Interactive	Nintendo	Logiczna	4	Tetris	1999-07	
+Nightmare Creatures (USA)	6A1EB795 134C09DA	1998	Kalisto Entertainment	Activision	Akcja	1		1998-11	
+Nintama Rantarou 64 Game Gallery (Japan)	8C7C2DCA 2D96C091	2000	Culture Brain	Culture Brain	Logiczna	4	Nintama Rantaro	2000-04	
+Nintendo 64 Modem (Japan) (Add-on)	77D7B7E3 8D5FB2F3								
+Nintendo All-Star! Dairantou Smash Brothers (Japan)	04C9D3B1 A2D1D0D1	1999	HAL Laboratory	Nintendo	Bijatyka	4	Smash Bros.	1999-01	
+Nuclear Strike 64 (Europe) (En,Fr)	9AFBFCAF 575FBFE5	2000	Pacific Coast Power & Light	THQ	Strzelanka	1	Desert Strike	2000-03	
+Nuclear Strike 64 (Germany)	D175397B D7200CC0	1999	Pacific Coast Power & Light	THQ	Strzelanka	1	Desert Strike		
+Nuclear Strike 64 (USA)	D7467294 1A70D11A	1999	Pacific Coast Power & Light	THQ	Strzelanka	1	Desert Strike	1999-12	
+Nushi Zuri 64 (Japan)	A6800EC0 02FF4DF5	1998	Pack In Video	Pack In Video	Łowiectwo i wędkarstwo	1	Legend of the River King	1998-11	
+Nushi Zuri 64 (Japan) (Rev 1)	16414AE4 DF59E5F2	1998	Pack In Video	Pack In Video	Łowiectwo i wędkarstwo	1	Legend of the River King	1998-11	
+Nushi Zuri 64 - Shiokaze ni Notte (Japan)	F0BCD1CE 6A81744D	2000	Pack-In-Video	VIS Entertainment	Łowiectwo i wędkarstwo	1	Legend of the River King	2000-05	
+Off Road Challenge (Europe)	D9FE9EE7 E1938232	1998	Avalanche Software	Midway	Wyścigi	2		1998-09	
+Off Road Challenge (USA)	1A45C5AB 129BADCC	1998	Avalanche Software	Midway	Wyścigi	2		1998-06	
+Ogre Battle 64 - Person of Lordly Caliber (Japan) (Rev 1)	845B8711 D52F01FD	1999	Quest	Atlus	Strategia	1	Ogre Battle	1999-07	
+Ogre Battle 64 - Person of Lordly Caliber (USA)	A05AEA85 C650BE3C	2000	Quest	Atlus	Strategia	1	Ogre Battle	2000-10	
+Ogre Battle 64 - Person of Lordly Caliber (USA) (Rev 1)	410F6510 50C78D4C	2000	Quest	Atlus	Strategia	1	Ogre Battle	2000-10	
+Olympic Hockey 98 (Europe) (En,Fr,De,Es)	5A805C2E 1C7B9ED5	1998	Treyarch	GT Interactive	Sport	4	Olympics	1998-04	
+Olympic Hockey 98 (Japan)	9E98FCE8 436CC625	1998	Treyarch	GT Interactive	Sport	4	Olympics	1998-07	
+Olympic Hockey 98 (USA)	2D777652 C57C7643	1998	Treyarch	GT Interactive	Sport	4	Olympics	1998-02	
+Onegai Monsters (Japan)	AC72A1C7 FF03EC8A	1999	Bottom Up	Bottom Up Interactive	RPG	1		1999-04	
+Operation WinBack (Europe) (En,Fr,De,Es,It)	FB96F166 15F1C325	2000	OMEGA Force	Virgin Interactive	Strzelanka	4	Winback	2000-07	
+PD Ultraman Battle Collection 64 (Japan)	86CC80B5 AB901B83	1999	Bandai	Bandai	RPG	1	Ultraman	1999-07	
+PGA European Tour (USA)	7CDFCDAA 2B07F591	2000	Infogrames	Infogrames	Sport	4		2000-06	
+PGA European Tour Golf (Europe) (En,Fr,De,Es,It)	6B5FF959 07B0271E	2000	Infogrames	Infogrames	Sport	4		2000-05	
+Pachinko 365 Nichi (Japan)	42D06E32 41363874	1998	Seta	SETA Corporation	Hazardowa	1		1998-05	
+Paper Mario (Europe) (En,Fr,De,Es)	9FC00CE3 406CE874	2001	Intelligent Systems	Nintendo	RPG	1	Paper Mario	2001-10	
+Paper Mario (USA)	A7F5CD7E D56D1C89	2001	Intelligent Systems	Nintendo	RPG	1	Paper Mario	2001-02	
+Paperboy (Europe)	F00C5053 D98C3F8B	2000	High Voltage Software	Midway	Sport	1	Paperboy	2000-03	
+Paperboy (USA)	F27114E6 2FCEEFF6	1999	High Voltage Software	Midway	Sport	1	Paperboy	1999-10	
+Parlor! Pro 64 - Pachinko Jikki Simulation Game (Japan)	C5DC4795 4061BB82	1999		Telenet	Hazardowa	1	Parlor! Pro	1999-01	
+Penny Racers (Europe)	A1D6EB5B DECD5D16	1999	Locomotive Corporation	THQ	Wyścigi	4	Choro Q/Penny Racers	1999-03	
+Penny Racers (USA)	C1E57337 06BEEA3F	1999	Locomotive Corporation	THQ	Wyścigi	4	Choro Q/Penny Racers	1999-02	
+Perfect Dark (Europe) (En,Fr,De,Es,It)	7718A714 C4639ED6	2000	Rare	Rareware	Strzelanka	4	Perfect Dark	2000-06	
+Perfect Dark (Japan)	639C0DA9 D76471DB	2000	Rare	Rareware	Strzelanka	4	Perfect Dark	2000-10	
+Perfect Dark (USA)	68446AD4 F0FE18F0	2000	Rare	Rareware	Strzelanka	4	Perfect Dark	2000-05	
+Perfect Dark (USA) (Rev 1)	4C1677F7 F85A16F1	2000	Rare	Rareware	Strzelanka	4	Perfect Dark	2000-05	
+Pikachuu Genki de Chuu (Japan)	3F6245AE 2AE884CD	1998	Ambrella	Nintendo	Symulacja	1	Pokemon	1998-12	
+Pilotwings 64 (Europe) (En,Fr,De)	C902E57C 334E88BF	1997	Nintendo EAD, Nintendo R&D3, Paradigm Simulation	Nintendo	Symulacja	1	Pilotwings	1997-03	
+Pilotwings 64 (Japan)	3D3A84A9 001EE45B	1996	Nintendo EAD, Nintendo R&D3, Paradigm Simulation	Nintendo	Symulacja	1	Pilotwings	1996-06	
+Pilotwings 64 (USA)	728807E7 C445F7E3	1996	Nintendo EAD, Nintendo R&D3, Paradigm Simulation	Nintendo	Symulacja	1	Pilotwings	1996-09	
+Pokemon Puzzle League (Europe)	75839254 443B309A	2001	Nintendo Software Technology, Intelligent Systems	Nintendo	Logiczna	4	Pokemon	2001-03	
+Pokemon Puzzle League (France)	C3AA0074 EE080CCD	2000	Nintendo Software Technology, Intelligent Systems	Nintendo	Logiczna	4	Pokemon		
+Pokemon Puzzle League (Germany)	AC543150 7D4C9859	2000	Nintendo Software Technology, Intelligent Systems	Nintendo	Logiczna	4	Pokemon		
+Pokemon Puzzle League (USA)	8B9C598F 281AFB0D	2000	Nintendo Software Technology, Intelligent Systems	Nintendo	Logiczna	4	Pokemon	2000-09	
+Pokemon Snap (Australia)	CDEA6D4C 8A8F6D5F	2000	HAL Laboratory	Nintendo	Symulacja	1	Pokemon	2000-03	
+Pokemon Snap (Europe)	F824A057 E9100906	2000	HAL Laboratory	Nintendo	Symulacja	1	Pokemon	2000-09	
+Pokemon Snap (France)	EC843586 116B2CAC	1999	HAL Laboratory	Nintendo	Symulacja	1	Pokemon		
+Pokemon Snap (Germany)	10C27B3C 482A6D8D	1999	HAL Laboratory	Nintendo	Symulacja	1	Pokemon		
+Pokemon Snap (Italy)	DF56E922 15C1AFB5	1999	HAL Laboratory	Nintendo	Symulacja	1	Pokemon		
+Pokemon Snap (Japan)	A091BD56 100AACC0	1999	HAL Laboratory	Nintendo	Symulacja	1	Pokemon	1999-03	
+Pokemon Snap (Spain)	371B787F 426A1919	1999	HAL Laboratory	Nintendo	Symulacja	1	Pokemon		
+Pokemon Snap (USA)	86A69756 DF387848	1999	HAL Laboratory	Nintendo	Symulacja	1	Pokemon	1999-06	
+Pokemon Stadium (Europe)	DC57508D 7A8BF040	2000	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon	2000-04	
+Pokemon Stadium (Europe) (Rev 1)	DA889668 60F6BE65	2000	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon	2000-04	
+Pokemon Stadium (France)	5DD92D4C 476848F6	2000	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon		
+Pokemon Stadium (Germany)	9F22A945 3243A2A7	2000	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon		
+Pokemon Stadium (Italy)	F155C465 77A59419	2000	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon		
+Pokemon Stadium (Japan)	3139189C 3B2A3F7A	1998	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon	1998-08	
+Pokemon Stadium (Spain)	F02CD5EB 7ADFB7E0	2000	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon		
+Pokemon Stadium (USA)	72F66F05 3003E90C	2000	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon	2000-02	
+Pokemon Stadium (USA) (Rev 1)	4B1BC2AC 7BB7489F	2000	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon	2000-02	
+Pokemon Stadium (USA) (Rev 2)	235B1842 D2E2EC6D	2000	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon	2000-02	
+Pokemon Stadium 2 (Europe)	6B3096C4 85F53D6C	2001	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon	2001-10	
+Pokemon Stadium 2 (France)	E2A78066 A72C55AF	2001	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon		
+Pokemon Stadium 2 (Germany)	1146A43A B0A291FC	2001	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon		
+Pokemon Stadium 2 (Italy)	9FA5C095 C849C481	2001	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon		
+Pokemon Stadium 2 (Japan)	40AA4874 C876BE9C	2000	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon	2000-12	
+Pokemon Stadium 2 (Spain)	283E7641 391119B5	2001	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon		
+Pokemon Stadium 2 (USA)	A9998E09 FBFF058A	2001	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon	2001-03	
+Pokemon Stadium Kin Gin (Japan)	CBC3B935 16701567	1999	HAL Laboratory	Nintendo	Bijatyka	4	Pokemon	1999-04	
+Polaris SnoCross (USA)	8DD735EF BA3EC852	2000	Vicarious Vision	Vatical Entertainment	Wyścigi	4		2000-12	
+Power League 64 (Japan)	AEC21C28 BC7E2494	1997	Hudson Soft	Hudson	Sport	2	Power League	1997-08	
+Power Rangers - Lightspeed Rescue (Europe)	36EE5CA8 88250AB1	2000	Mass Media	THQ	Bijatyka chodzona	2	Power Rangers	2000-12	
+Power Rangers - Lightspeed Rescue (USA)	A5033311 EB8CE95B	2000	Mass Media	THQ	Bijatyka chodzona	2	Power Rangers	2000-09	
+Powerpuff Girls, The - Chemical X-Traction (USA)	9514DA0A 4EE7CD7E	2001	VIS Entertainment	Bam Entertainment	Bijatyka chodzona	2	Powerpuff Girls	2001-10	
+Premier Manager 64 (Europe)	81CDA888 74A0C415	1999	Gremlin Interactive	Gremlin Interactive	Sport	1	Premier Manager	1999-09	
+Pro Mahjong Kiwame 64 (Japan)	1F5907F9 01E83335	1997	Athena	Athena	Planszowa	1		1997-11	
+Pro Mahjong Kiwame 64 (Japan) (Rev 1)	B9BE7B90 FB5FCD97	1997	Athena	Athena	Planszowa	1		1997-11	
+Pro Mahjong Tsuwamono 64 - Jansou Battle ni Chousen (Japan)	35461699 388DA567	1999	Culture Brain	Culture Brain	Planszowa	1		1999-11	
+Puyo Puyo Sun 64 (Japan)	355FF9DE C256544C	1997	Compile	Compile	Logiczna	1	Puyo Puyo	1997-10	
+Puyo Puyoon Party (Japan)	D59D2794 9C32ADEB	1999	Compile	Compile	Kompilacja	4	Puyo Puyo	1999-12	
+Puzzle Bobble 64 (Japan)	EA837423 30238199	1999	Distinctive Developments	Acclaim	Strategia	4	Bust-A-Move / Puzzle Bobble	1999-03	
+Puzzle Master 64 (World)	8CEF5822 4CE1D334								
+Quake (Europe)	28C10844 6F79B0EB	1998	Midway	GT Interactive	Strzelanka	2	Quake	1998-05	
+Quake (USA)	761F39D1 06D5CDBB	1998	Midway	GT Interactive	Strzelanka	2	Quake	1998-04	
+Quake II (Europe)	82BECA21 7098DF97	1999	Raster Productions	Activision	Strzelanka	4	Quake	1999-05	
+Quake II (USA)	E6B34387 5D880E55	1999	Raster Productions	Activision	Strzelanka	4	Quake	1999-05	
+Quest 64 (USA)	D75B45C6 E90856E8	1998	Imagineer	Konami	RPG	1		1998-06	
+RR64 - Ridge Racer 64 (Europe)	DD9AE3A8 170F63B2	2000	Nintendo Software Technology	Nintendo	Wyścigi	4	Ridge Racer	2000-07	
+RR64 - Ridge Racer 64 (USA)	3C2C2D1C 7CCB9749	2000	Nintendo Software Technology	Nintendo	Wyścigi	4	Ridge Racer	2000-02	
+RTL World League Soccer 2000 (Germany)	0A17DA7B 4E3C9433		Konami Computer Entertainment Osaka	Konami	Sport	4			
+Racing Simulation 2 (Germany)	BA73A7E4 D660A56F		Ubi Soft	Ubisoft	Wyścigi	2	Monaco Grand Prix		
+Rakugakids (Europe)	483129AA 2146409A	1998	Konami Computer Entertainment Kobe	Konami	Bijatyka	2		1998-12	
+Rakugakids (Japan)	B9E53B06 4C07C266	1998	Konami Computer Entertainment Kobe	Konami	Bijatyka	2		1998-07	
+Rally '99 (Japan)	99F25365 CD45A55A	1999	Genki	Southpeak Interactive	Wyścigi	4		1999-08	
+Rally Challenge 2000 (USA)	3EDEC7B0 FAF5C3B6	2000	Genki	Southpeak Interactive	Wyścigi	4		2000-06	
+Rampage - World Tour (Europe)	CDC458EC DFBA19D6	1998	Saffire	GT Interactive	Logiczna	3	Rampage	1998-06	
+Rampage - World Tour (USA)	211119DD 6FE4DA23	1998	Saffire	GT Interactive	Logiczna	3	Rampage	1998-03	
+Rampage 2 - Universal Tour (Europe)	FA6E097B 0D4654A8	1999	Avalanche Software	GT Interactive	Akcja	4	Rampage	1999-05	
+Rampage 2 - Universal Tour (USA)	7614EE0D 75E8C2AD	1999	Avalanche Software	GT Interactive	Akcja	4	Rampage	1999-03	
+Rat Attack (Europe) (En,Fr,De,Es,It,Nl)	DD4FA798 C3909721	2000	Pure Entertainment	Mindscape	Logiczna	4		2000-04	
+Rat Attack! (USA)	2315FEA7 78F6FFA2	2000	Pure Entertainment	Mindscape	Logiczna	4		2000-09	
+Rayman 2 - The Great Escape (Europe) (En,Fr,De,Es,It)	169A5037 B7E10177	1999	Ubi Pictures	Ubisoft	Akcja	1	Rayman	1999-10	
+Rayman 2 - The Great Escape (USA) (En,Fr,De,Es,It)	02BB4409 72EE54B2	1999	Ubi Pictures	Ubisoft	Akcja	1	Rayman	1999-11	
+Razmoket, Les - La Chasse aux Tresors (France)	66766469 D6C8D961		Realtime Associates	THQ	Planszowa	4	Rugrats		
+Razor Freestyle Scooter (USA)	927CE621 208350C5	2001	Titanium Studios	Crave Entertainment	Sport	2		2001-11	
+Re-Volt (Europe) (En,Fr,De,Es)	81D13A11 194BB8A1	1999	Acclaim Studios London	Acclaim	Wyścigi	4		1999-03	
+Re-Volt (USA)	FC0C86D0 9366C53C	1999	Acclaim Studios London	Acclaim	Wyścigi	4		1999-07	
+Ready 2 Rumble Boxing (Europe) (En,Fr,De)	A69DF7B3 F2FE85AD	1999	Point of View	Midway	Sport	2	Ready 2 Rumble	1999-12	
+Ready 2 Rumble Boxing (USA)	2A554048 E8D926F3	1999	Point of View	Midway	Sport	2	Ready 2 Rumble	1999-10	
+Ready 2 Rumble Boxing - Round 2 (USA)	052A0E04 A64FDF28	2000	Point of View	Midway	Sport	2	Ready 2 Rumble	2000-11	
+Rentiantang Mingxing Daluan Dou (China) (Manual)	007F3759								
+Rentiantang Mingxing Daluan Dou (China) (v5)	D86E2EDF								
+Resident Evil 2 (Europe) (En,Fr)	7C8EE011 A9936CEC	2000	Angel Studios	Virgin Interactive	Przygodowa	1	Resident Evil	2000-02	
+Resident Evil 2 (USA)	832EA1DA D890979F	1999	Angel Studios	Virgin Interactive	Przygodowa	1	Resident Evil	1999-10	
+Resident Evil 2 (USA) (Rev 1)	848FBC0D 6A0D64BB	1999	Angel Studios	Virgin Interactive	Przygodowa	1	Resident Evil	1999-10	
+Road Rash 64 (Europe)	3C664A7B E3BC7725	1999	Pacific Coast Power & Light	THQ	Wyścigi	4	Road Rash	1999-12	
+Road Rash 64 (USA)	600B3988 2DA44585	1999	Pacific Coast Power & Light	THQ	Wyścigi	4	Road Rash	1999-08	
+Roadsters (Europe) (En,Fr,De,Es,It,Nl)	997ED5AF C2D2F16B	1999	Titus Interactive	Titus	Wyścigi	4		1999-12	
+Roadsters (USA) (En,Fr,Es)	E4337B92 F68D139E	1999	Titus Interactive	Titus	Wyścigi	4		1999-11	
+Robot Poncots 64 - 7tsu no Umi no Caramel (Japan)	3B0F8061 49BB7DDE	1999	Red Company	Hudson	RPG	1	Robopon	1999-12	
+Robotron 64 (Europe)	23BF4956 862ACD20	1998	Player 1	GT Interactive	Strzelanka	1	Robotron	1998-06	
+Robotron 64 (USA)	3C95E84C 18C2AD70	1998	Player 1	GT Interactive	Strzelanka	1	Robotron	1998-01	
+Rocket - Robot on Wheels (Europe) (En,Fr,De)	7DE5D20D 2960FF8B	1999	Sucker Punch Productions	Ubisoft	Platformówka	1		1999-12	
+Rocket - Robot on Wheels (USA)	E0399F23 B0F36D79	1999	Sucker Punch Productions	Ubisoft	Platformówka	1		1999-10	
+Rockman Dash - Hagane no Boukenshin (Japan)	61EAEE83 E1919C66	2000	Capcom	Capcom	RPG	1	Mega Man	2000-11	
+Rugrats - Die grosse Schatzsuche (Germany)	23AED3A2 E1D7919F		Realtime Associates	THQ	Planszowa	4	Rugrats		
+Rugrats - Scavenger Hunt (USA)	A87FAF82 EA79AD0A	1999	Realtime Associates	THQ	Planszowa	4	Rugrats	1999-08	
+Rugrats - Treasure Hunt (Europe)	3338B7C8 65EDE901	1999	Realtime Associates	THQ	Planszowa	4	Rugrats		
+Rugrats in Paris - The Movie (Europe)	CD74B07E 17BD7518	2000	Avalanche Software	THQ	Platformówka	4	Rugrats		
+Rugrats in Paris - The Movie (USA)	A9CC2419 8F09AF37	2000	Avalanche Software	THQ	Platformówka	4	Rugrats	2000-11	
+Rush 2 - Extreme Racing USA (Europe) (En,Fr,De,Es,It,Nl)	30F21F89 9B364DF7	1999	Midway	Midway	Wyścigi	2		1999-02	
+Rush 2 - Extreme Racing USA (USA)	9EB14EA8 5412916B	1998	Midway	Midway	Wyścigi	2		1998-11	
+S.C.A.R.S. (Europe) (En,Fr,De)	4E37B6F2 DA47D3C9	1999	Vivid Image	Ubisoft	Wyścigi	2		1999-01	
+S.C.A.R.S. (USA)	22916735 6594B593	1998	Vivid Image	Ubisoft	Wyścigi	2		1998-12	
+SD Hiryuu no Ken Densetsu (Japan)	CC083E34 ADF81B90	1999	Culture Brain	Culture Brain	Bijatyka	4	Hiryu no Ken	1999-01	
+Saierda Chuanshuo - Shiguang zhi Di (China) (v2) (Manual)	F8D9250D								
+Saierda Chuanshuo - Shiguang zhi Di (China) (v4)	F45C5532								
+Saierda Chuanshuo - Shiguang zhi Di (China) (v4) (Manual)	07E6C6E6								
+Saikyou Habu Shougi (Japan)	01794D62 E8D0810B	1996	Seta	SETA Corporation	Planszowa	1		1996-06	
+San Francisco Rush - Extreme Racing (Europe) (En,Fr,De)	E064962A 78CD03C9	1997	Midway	GT Interactive	Wyścigi	2	San Francisco Rush	1997-12	
+San Francisco Rush - Extreme Racing (USA) (En,Fr,De)	3E20070B 32E250BA	1997	Midway	GT Interactive	Wyścigi	2	San Francisco Rush	1997-11	
+San Francisco Rush - Extreme Racing (USA) (En,Fr,De) (Rev 1)	886C5753 BA05B83F	1997	Midway	GT Interactive	Wyścigi	2	San Francisco Rush	1997-11	
+San Francisco Rush 2049 (Europe) (En,Fr,De,Es,It,Nl)	E63B86C5 DF85FDC3	2000	Midway	Midway	Wyścigi	4	San Francisco Rush	2000-11	
+San Francisco Rush 2049 (USA)	10941439 1A03B9DE	2000	Midway	Midway	Wyścigi	4	San Francisco Rush	2000-09	
+Scooby-Doo! - Classic Creep Capers (Europe)	0D737E6F 81CDD595	2001	Terraglyph Interactive Studios	THQ	Platformówka	1	Scooby-Doo!	2001-03	
+Scooby-Doo! - Classic Creep Capers (USA)	39068228 E3A2F1E7	2000	Terraglyph Interactive Studios	THQ	Platformówka	1	Scooby-Doo!	2000-11	
+Scooby-Doo! - Classic Creep Capers (USA) (Rev 1)	CDF86F5E 91CC1ED6	2000	Terraglyph Interactive Studios	THQ	Platformówka	1	Scooby-Doo!	2000-11	
+Sesame Street - Elmo's Letter Adventure (USA)	92C3BA6F 710011FB	1999	Realtime Associates	NewKidCo	Przygodowa	1	Sesame Street	1999-11	
+Sesame Street - Elmo's Number Journey (USA)	EA3B92D8 B7AD0F05	1999	Realtime Associates	NewKidCo	Edukacyjna	1	Sesame Street	1999-11	
+Shadow Man (Brazil)	61E6642C 679487B0	1999	Acclaim Studios Teesside	Acclaim	Akcja	1	Shadow Man		
+Shadow Man (Europe) (En,Es,It)	8D230306 0CD66C1F	1999	Acclaim Studios Teesside	Acclaim	Akcja	1	Shadow Man	1999-03	
+Shadow Man (France)	6812D3A7 CB221562	1999	Acclaim Studios Teesside	Acclaim	Akcja	1	Shadow Man		
+Shadow Man (Germany)	EAF6ADD1 1F171A3F	1999	Acclaim Studios Teesside	Acclaim	Akcja	1	Shadow Man		
+Shadow Man (USA)	5E20CC63 47E05128	1999	Acclaim Studios Teesside	Acclaim	Akcja	1	Shadow Man	1999-08	
+Shadowgate 64 - Trials of the Four Towers (Europe)	FF7D7DF0 ABB08BC3	1999	Infinite Ventures	Kemco	Logiczna	1	Shadowgate	1999-07	
+Shadowgate 64 - Trials of the Four Towers (Europe) (Es,It)	87F00472 D49B5065	1999	Infinite Ventures	Kemco	Logiczna	1	Shadowgate	1999-07	
+Shadowgate 64 - Trials of the Four Towers (Europe) (Fr,De,Nl)	EEDC0BEA DC3ED03E	1999	Infinite Ventures	Kemco	Logiczna	1	Shadowgate	1999-07	
+Shadowgate 64 - Trials of the Four Towers (Japan)	9F74A58C F2665AFD	1999	Infinite Ventures	Kemco	Logiczna	1	Shadowgate	1999-08	
+Shadowgate 64 - Trials of the Four Towers (USA) (En,Es)	69983CC3 1E9986E5	1999	Infinite Ventures	Kemco	Logiczna	1	Shadowgate	1999-05	
+Shenyou Maliou (China) (v4)	08B48CA1								
+Shenyou Maliou (China) (v6) (Manual)	A5B65A64								
+Shin Nihon Pro Wrestling Toukon Road - Brave Spirits (Japan)	E892ED43 62C99DE2	1998	Yuke's	Hudson	Sport	2		1998-01	
+Shin Nihon Pro Wrestling Toukon Road 2 - The Next Generation (Japan)	DEAC787F BE0FC7E8	1998	Yuke's	Hudson	Sport	2		1998-12	
+Shuishang Motuo (China) (v2) (Manual)	B7547F54								
+Shuishang Motuo (China) (v4)	30F45E87								
+Shuishang Motuo (China) (v4) (Manual)	3EF9368E								
+SimCity 2000 (Japan)	57767E45 F7A96B81	1998	Genki	Imagineer	Symulacja	1	SimCity	1998-01	
+Sin and Punishment: Successor of the Earth (USA) (Wii U Virtual Console)	0D17A138								
+Sin and Punishment: Successor of the Earth (USA) (Wii U Virtual Console)	3FE26CCE								
+Sin and Punishment: Successor of the Earth (USA) (Wii U Virtual Console)	6A19AE94								
+Snobo Kids (Japan)	213BF381 9B691DF4	1997	Atlus	Atlus	Sport	4	Snowboard Kids	1997-12	
+Snow Speeder (Japan)	30EA3FD7 5C98F900	1998	Natsume	Southpeak Interactive	Sport	4		1998-12	
+Snowboard Kids (Europe, Australia)	5619A70D 4F2415F3	1998	Atlus	Atlus	Sport	4	Snowboard Kids	1998-03	
+Snowboard Kids (USA)	020FB906 540C190B	1998	Atlus	Atlus	Sport	4	Snowboard Kids	1998-03	
+Snowboard Kids 2 (Australia)	3A0B6214 43AFB227	1999	Racdym	Atlus	Sport	2	Snowboard Kids	1999-04	
+Snowboard Kids 2 (USA)	D0DC8A8E CA84AACE	1999	Racdym	Atlus	Sport	2	Snowboard Kids	1999-03	
+Sonic Wings Assault (Japan)	FC73FB79 1D8F9D5E	1998	Paradigm Entertainment	Video System	Strzelanka	2	Aero Fighters / Sonic Wings	1998-03	
+South Park (Brazil)	235CAEC6 40AC4211	1998	Iguana Entertainment	Acclaim	Strzelanka	4	South Park		
+South Park (Europe) (En,Fr,Es)	B2C3E123 ACD74F7F	1999	Iguana Entertainment	Acclaim	Strzelanka	4	South Park	1999-05	
+South Park (Germany)	5711E197 3445C078	1998	Iguana Entertainment	Acclaim	Strzelanka	4	South Park		
+South Park (USA)	7D666B9E FAAE9AA3	1998	Iguana Entertainment	Acclaim	Strzelanka	4	South Park	1998-12	
+South Park - Chef's Luv Shack (Europe)	AC1628EB ED36FA49	1999	Acclaim Studios Austin	Acclaim	Rodzinna	4	South Park	1999-10	
+South Park - Chef's Luv Shack (USA)	6B6B1D09 67D38382	1999	Acclaim Studios Austin	Acclaim	Rodzinna	4	South Park	1999-10	
+South Park Rally (Europe)	296E3525 DE023E0A	2000	Tantalus Media	Acclaim	Wyścigi	4	South Park	2000-03	
+South Park Rally (USA)	CCDD322A 2C1F0859	2000	Tantalus Media	Acclaim	Wyścigi	4	South Park	2000-02	
+Space Dynamites (Japan)	8CB4B948 803F78AC	1998	Kronos Digital Entertainment	Vic Tokai	Akcja	2		1998-03	
+Space Invaders (USA)	60F7FF8E 62E6DEFF	1999	Z-Axis	Activision	Strzelanka	2	Space Invaders	1999-11	
+SpaceStation Silicon Valley (Europe) (En,Fr,De,Es,It,Nl,Pt)	63042E36 6148B598	1998	DMA Design	Take 2 Interactive	Platformówka	1		1998-11	
+SpaceStation Silicon Valley (Europe) (En,Fr,De,Es,It,Nl,Pt) [FBM Fix v1.2][oz]	F05C37EA	1998	DMA Design	Take 2 Interactive	Platformówka	1			
+SpaceStation Silicon Valley (Europe) (En,Fr,De,Es,It,Nl,Pt) [Krikzz Fixed]	F05C37EA	1998	DMA Design	Take 2 Interactive	Platformówka	1			
+SpaceStation Silicon Valley (Japan) (Proto) [ExpFBM Fix v1.2][oz]	DD2F7EFC	1998	DMA Design	Take 2 Interactive	Platformówka	1			
+SpaceStation Silicon Valley (Japan) (Proto) [Krikzz Fixed]	DD2F7EFC	1998	DMA Design	Take 2 Interactive	Platformówka	1			
+SpaceStation Silicon Valley (USA)	A606E8AE 76DB1DA1	1998	DMA Design	Take 2 Interactive	Platformówka	1		1998-10	
+SpaceStation Silicon Valley (USA) (Rev 1)	E32D9E7B 0BCF3F2E	1998	DMA Design	Take 2 Interactive	Platformówka	1		1998-10	
+SpaceStation Silicon Valley (USA) (Rev 1) [Krikzz Fixed]	E0F03459	1998	DMA Design	Take 2 Interactive	Platformówka	1			
+SpaceStation Silicon Valley (USA) (Rev A) [FBMLSelect Fix v1.2][oz]	E0F03459	1998	DMA Design	Take 2 Interactive	Platformówka	1			
+SpaceStation Silicon Valley (USA) [ExpFBMLSelect Fix v1.2][oz]	090F3018	1998	DMA Design	Take 2 Interactive	Platformówka	1			
+SpaceStation Silicon Valley (USA) [Krikzz Fixed]	090F3018	1998	DMA Design	Take 2 Interactive	Platformówka	1			
+Spacer (World)	DC0D3F8A 02CFE8AB								
+Spider-Man (USA)	696CC2A4 A2866A6E	2000	Edge of Reality	Activision	Akcja	1	Spider-Man	2000-11	
+Star Fox 64 (Japan)	411142A7 879EDB89	1997	Nintendo EAD	Nintendo	Akcja	4	Star Fox	1997-04	
+Star Fox 64 (USA)	B1FCAA9C 363E7EE8	1997	Nintendo EAD	Nintendo	Akcja	4	Star Fox	1997-06	
+Star Fox 64 (USA) (Rev 1)	B1B5FC46 D71902B0	1997	Nintendo EAD	Nintendo	Akcja	4	Star Fox	1997-06	
+Star Soldier - Vanishing Earth (Japan) (En)	7EE5F51D F51D4C7C	1998	Hudson Soft	Electro Brain Corp.	Strzelanka	1	Star Soldier	1998-07	
+Star Soldier - Vanishing Earth (USA)	EA650DEF 052945E7	1998	Hudson Soft	Electro Brain Corp.	Strzelanka	1	Star Soldier	1998-12	
+Star Twins (Japan)	964506CE C7BFB542	1999	Rare	Rareware	Akcja	4		1999-12	
+Star Wars - Rogue Squadron (Europe) (En,Fr,De)	6289645F 13CC4CA4	1999	Factor 5	Nintendo	Strzelanka	1	Star Wars	1999-01	
+Star Wars - Rogue Squadron (Europe) (En,Fr,De) (Rev 1)	C88E5638 A6E336CE	1999	Factor 5	Nintendo	Strzelanka	1	Star Wars	1999-01	
+Star Wars - Rogue Squadron (USA)	83C225CC 2D6FA165	1998	Factor 5	Nintendo	Strzelanka	1	Star Wars	1998-11	
+Star Wars - Rogue Squadron (USA) (Rev 1)	65A8FBA0 4A479574	1998	Factor 5	Nintendo	Strzelanka	1	Star Wars	1998-11	
+Star Wars - Shadows of the Empire (Europe)	F0A191BF 675D15B2	1997	LucasArts	Nintendo	Strzelanka	1	Star Wars	1997-03	
+Star Wars - Shadows of the Empire (USA)	3C0837B3 02FAE534	1996	LucasArts	Nintendo	Strzelanka	1	Star Wars	1996-12	
+Star Wars - Shadows of the Empire (USA) (Rev 1)	B0540688 B0DBB100	1996	LucasArts	Nintendo	Strzelanka	1	Star Wars	1996-12	
+Star Wars - Shadows of the Empire (USA) (Rev 2)	E8727549 F4E546D1	1996	LucasArts	Nintendo	Strzelanka	1	Star Wars	1996-12	
+Star Wars - Shutsugeki! Rogue Chuutai (Japan)	EE7643B6 DE90ADE4	1999	Factor 5	Nintendo	Strzelanka	1	Star Wars	1999-08	
+Star Wars - Teikoku no Kage (Japan)	7CE71426 54F66BB9	1997	LucasArts	Nintendo	Strzelanka	1	Star Wars	1997-06	
+Star Wars Episode I - Battle for Naboo (Europe)	029104FD F6B20484	2001	Factor 5	THQ	Strzelanka	2	Star Wars	2001-03	
+Star Wars Episode I - Battle for Naboo (USA)	99DEE3C0 97EBBEA8	2000	Factor 5	THQ	Strzelanka	2	Star Wars	2000-12	
+Star Wars Episode I - Racer (Europe) (En,Fr,De)	E0F46629 EDE47E8A	1999	LucasArts	LucasArts	Wyścigi	2	Star Wars	1999-06	
+Star Wars Episode I - Racer (Japan)	97C155C5 794412BF	1999	LucasArts	LucasArts	Wyścigi	2	Star Wars	1999-07	
+Star Wars Episode I - Racer (USA)	C53C1035 494C667A	1999	LucasArts	LucasArts	Wyścigi	2	Star Wars	1999-05	
+StarCraft 64 (Australia)	2639DAE2 D42FCFE1	2001	Mass Media	Nintendo	Strategia	2	Starcraft	2001-05	
+StarCraft 64 (USA)	4E4C7EC9 14C77369	2000	Mass Media	Nintendo	Strategia	2	Starcraft	2000-06	
+Starshot - Space Circus Fever (Europe) (En,Fr,De)	056D2218 171B80E1	1998	Infogrames	Infogrames	Platformówka	1		1998-12	
+Starshot - Space Circus Fever (USA) (En,Fr,Es)	7720E5F3 64370749	1999	Infogrames	Infogrames	Platformówka	1		1999-06	
+Stunt Racer 64 (USA)	3438B1AF F60613DE	2000	Boss Game Studios	Midway	Wyścigi	4		2000-10	
+Super B-Daman - Battle Phoenix 64 (Japan)	5006DC88 0BE4F736	1998	Hudson Soft	Hudson		4	B-Daman	1998-07	
+Super Bowling (Japan)	BA2D8B2E BE01964B	1999	Athena	UFO Interactive	Sport	4		1999-03	
+Super Bowling (USA)	F6CCD04A E651CBAA	2001	Athena	UFO Interactive	Sport	4		2001-01	
+Super Mario 64 (Europe) (En,Fr,De)	03048DE6 11FB579B	1997	Nintendo EAD	Nintendo	Platformówka	1	Mario	1997-03	
+Super Mario 64 (Japan)	DD801954 5CF7952A	1996	Nintendo EAD	Nintendo	Platformówka	1	Mario	1996-06	
+Super Mario 64 (Japan) (Rev 3) (Shindou Edition)	A1E15117 BC9FF5F2	1997	Nintendo EAD	Nintendo	Platformówka	1	Mario	1997-07	
+Super Mario 64 (USA)	3CE60709 42C43204	1996	Nintendo EAD	Nintendo	Platformówka	1	Mario	1996-09	
+Super Mario 64 - Last Impact [Hack by Kaze Emanuar]	0C693CED								
+Super Mario 64 Reduced Lag (USA) [Hack by Nintendo 64 Wizard]	FB6FB9FE								
+Super Mario Star Road [Hack by Skelux Core]	2BD94DD7								
+Super Mario Star Road [Hack by Skelux Core]	646E8FFF								
+Super Mario Star Road [Hack by Skelux Core]	E40C674E								
+Super Robot Spirits (Japan)	8C9216C1 DAB52B89	1998	Vertex	Banpresto	Bijatyka	1		1998-07	
+Super Robot Taisen 64 (Japan)	85DF2771 70FBC3B8	1999	AI	Banpresto	Strategia	1	Super Robot Wars	1999-10	
+Super Smash Bros. (Australia)	E96779FA B2F04090	1999	HAL Laboratory	Nintendo	Bijatyka	4	Smash Bros.		
+Super Smash Bros. (Europe) (En,Fr,De)	45A91CB1 7976248C	1999	HAL Laboratory	Nintendo	Bijatyka	4	Smash Bros.	1999-11	
+Super Smash Bros. (USA)	EB97929E DD2DF6D9	1999	HAL Laboratory	Nintendo	Bijatyka	4	Smash Bros.	1999-04	
+Super Speed Race 64 (Japan)	0F879A70 D96B76C3	1998	Titus Interactive	Titus	Wyścigi	2	Lamborghini Racing	1998-05	
+Supercross 2000 (Europe) (En,Fr,De)	CB5482EC 0A6377EE	2000	MBL Research	EA Sports	Wyścigi	2	Supercross	2000-02	
+Supercross 2000 (USA)	094E2A48 5A8A721D	1999	MBL Research	EA Sports	Wyścigi	2	Supercross	1999-10	
+Superman (Europe) (En,Fr,De,Es,It,Nl)	BCA4FF8C 9CEF1753	1999	Titus Interactive	Titus	Akcja	4	Superman	1999-07	
+Superman - The New Superman Aventures (USA) (En,Fr,Es)	437E3677 F10D66F0	1999	Titus Interactive	Titus	Akcja	4	Superman	1999-05	
+Susume! Taisen Puzzle Dama - Toukon! Marutama Chou (Japan)	4CD21372 DC83BCD3	1998	Konami Computer Entertainment Kobe	Konami	Logiczna	2	Taisen Puzzle Dama	1998-03	
+TG Rally 2 (Europe)	135C8EB0 B5E8A1DF	2000	Saffire	Kemco	Wyścigi	4	Top Gear	2000-02	
+Tarzan (Europe)	7737ED9E 5FA14035	2000	Eurocom Entertainment Software	Activision	Platformówka	1	Disney's Tarzan	2000-04	
+Tarzan (France)	99C7649D C1176831	2000	Eurocom Entertainment Software	Activision	Platformówka	1	Disney's Tarzan		
+Tarzan (Germany)	0B0954C5 67DBEC0B	2000	Eurocom Entertainment Software	Activision	Platformówka	1	Disney's Tarzan		
+Tarzan (USA)	C38CA641 2B59490B	2000	Eurocom Entertainment Software	Activision	Platformówka	1	Disney's Tarzan	2000-01	
+Taz Express (Europe) (En,Fr,De,Es,It,Nl)	0712C306 85382541	2000	Zed Two	Infogrames	Platformówka	1	Looney Tunes	2000-08	
+Telefoot Soccer 2000 (France)	7BD20931 FAD893EA		Silicon Dreams Studio	THQ	Sport	2			
+Tetris 64 (Japan) (En)	F128CD17 08B4CA1B	1998	Amtex	SETA Corporation	Logiczna	4	Tetris	1998-11	
+Tetrisphere (Europe)	7CB31B0F 2E953131	1998	H2O Interactive	Nintendo	Logiczna	2	Tetris	1998-02	
+Tetrisphere (USA)	70A3A5CE 5DB18578	1997	H2O Interactive	Nintendo	Logiczna	2	Tetris	1997-08	
+Tigger's Honey Hunt (Europe) (En,Fr,De,Es,It,Nl,Da)	D82D5736 CF7AA5EF	2000	Doki Denki Studio	Ubisoft	Przygodowa	2	Winnie the Pooh	2000-12	
+Tigger's Honey Hunt (USA)	68C2AC8F 79F8BF3B	2000	Doki Denki Studio	Ubisoft	Przygodowa	2	Winnie the Pooh	2000-11	
+Tom Clancy's Rainbow Six (Europe)	4B71E083 B430BA47	1999	Saffire	Red Storm Entertainment, Inc.	Strzelanka	2	Tom Clancy's Rainbow Six	1999-12	
+Tom Clancy's Rainbow Six (France)	BBF7B6A8 31BC7B49	1999	Saffire	Red Storm Entertainment, Inc.	Strzelanka	2	Tom Clancy's Rainbow Six		
+Tom Clancy's Rainbow Six (Germany)	5D73E788 1F872C4A	1999	Saffire	Red Storm Entertainment, Inc.	Strzelanka	2	Tom Clancy's Rainbow Six		
+Tom Clancy's Rainbow Six (USA)	53B0CC13 67F3D120	1999	Saffire	Red Storm Entertainment, Inc.	Strzelanka	2	Tom Clancy's Rainbow Six	1999-11	
+Tom and Jerry in Fists of Furry (Europe) (En,Fr,De,Es,It,Nl)	9EA8A3B8 B030A574	2000	VIS Entertainment	Ubisoft	Bijatyka	2	Tom & Jerry	2000-08	
+Tom and Jerry in Fists of Furry (USA)	6D685B83 F0BFC6AB	2000	VIS Entertainment	Ubisoft	Bijatyka	2	Tom & Jerry	2000-11	
+Tonic Trouble (Europe) (En,Fr,De,Es,It)	B4322403 A10B0009	1999	Ubi Soft Montreal	Ubisoft	Akcja	1		1999-10	
+Tonic Trouble (USA) (Rev 1)	1C04BA12 0ECD289A	1999	Ubi Soft Montreal	Ubisoft	Akcja	1		1999-08	
+Tony Hawk's Pro Skater (USA)	F5C1B64F EE2C9008	2000	Edge of Reality	Activision	Sport	2	Tony Hawk Skateboarding	2000-02	
+Tony Hawk's Pro Skater (USA) (Rev 1)	6182A092 1BE278C1	2000	Edge of Reality	Activision	Sport	2	Tony Hawk Skateboarding	2000-02	
+Tony Hawk's Pro Skater 2 (Europe)	A1207132 DC703B1E	2001	Edge of Reality	Activision	Sport	2	Tony Hawk Skateboarding	2001-10	
+Tony Hawk's Pro Skater 2 (USA)	80AA83F3 6DF2D58E	2001	Edge of Reality	Activision	Sport	2	Tony Hawk Skateboarding	2001-08	
+Tony Hawk's Pro Skater 3 (USA)	62A8CE7D ED73272E	2002	Edge of Reality	Activision	Sport	2	Tony Hawk Skateboarding	2002-08	
+Tony Hawk's Skateboarding (Europe)	39E4F766 93A26129	2001	Edge of Reality	Activision	Sport	2	Tony Hawk Skateboarding	2001-12	
+Top Gear Hyper Bike (Europe)	BAE57EA7 DC687AD1	2000	Snowblind Studios	Kemco	Wyścigi	2	Top Gear		
+Top Gear Hyper Bike (Japan)	09B2CDA1 D9AF869C	2000	Snowblind Studios	Kemco	Wyścigi	2	Top Gear	2000-03	
+Top Gear Hyper-Bike (USA)	6EEBC26A 3E9CE2AF	2000	Snowblind Studios	Kemco	Wyścigi	2	Top Gear	2000-03	
+Top Gear Overdrive (Europe)	0CC70580 52D39097	1998	Snowblind Studios	Kemco	Wyścigi	4	Top Gear	1998-12	
+Top Gear Overdrive (Japan)	81AAFC2B E680B138	1999	Snowblind Studios	Kemco	Wyścigi	4	Top Gear	1999-03	
+Top Gear Overdrive (USA)	F3E0FF21 B5B23053	1998	Snowblind Studios	Kemco	Wyścigi	4	Top Gear	1998-11	
+Top Gear Rally (Asia) (En)	C4BC4DF8 C85372CF	1997	Boss Game Studios	Kemco	Wyścigi	2	Top Gear		
+Top Gear Rally (Europe)	40B3BB21 83B04584	1997	Boss Game Studios	Kemco	Wyścigi	2	Top Gear	1997-11	
+Top Gear Rally (Japan)	C6707CD6 D8E793F5	1997	Boss Game Studios	Kemco	Wyścigi	2	Top Gear	1997-12	
+Top Gear Rally (USA)	137287F5 A04F1CC0	1997	Boss Game Studios	Kemco	Wyścigi	2	Top Gear	1997-10	
+Top Gear Rally 2 (Europe)	CB294D39 88C8A6EA	2000	Saffire	Kemco	Wyścigi	4	Top Gear	2000-02	
+Top Gear Rally 2 (Japan)	AA136E07 CCD50A05	2000	Saffire	Kemco	Wyścigi	4	Top Gear	2000-02	
+Top Gear Rally 2 (USA)	914CF9C4 7E4E181C	1999	Saffire	Kemco	Wyścigi	4	Top Gear	1999-12	
+Toy Story 2 - Buzz Lightyear to the Rescue! (Europe)	59574CB9 C1C5B460	2000	Traveller's Tales	Activision	Platformówka	1	Toy Story	2000-02	
+Toy Story 2 - Buzz Lightyear to the Rescue! (USA)	B9570841 F7A72276	1999	Traveller's Tales	Activision	Platformówka	1	Toy Story	1999-11	
+Toy Story 2 - Buzz Lightyear to the Rescue! (USA) (Rev 1)	C81F3321 A11F0F8E	1999	Traveller's Tales	Activision	Platformówka	1	Toy Story	1999-11	
+Toy Story 2 - Buzz l'Eclair a la Rescousse! (France)	FB4BEA9A 2AF45190		Traveller's Tales	Activision	Platformówka	1	Toy Story		
+Toy Story 2 - Captain Buzz Lightyear auf Rettungsmission! (Germany)	C5E4C89F 33FD1561		Traveller's Tales	Activision	Platformówka	1	Toy Story		
+Toy Story 2 - Captain Buzz Lightyear auf Rettungsmission! (Germany) (Rev 1)	D1906DE4 1878086F		Traveller's Tales	Activision	Platformówka	1	Toy Story		
+Transformers - Beast Wars Metals 64 (Japan)	338F1D45 5E972B7D	1999	Locomotive Corporation	Bam Entertainment	Bijatyka	2	Beast Wars	1999-10	
+Transformers - Beast Wars Transmetals (USA)	85138B5A 14C6B5E3	2000	Locomotive Corporation	Bam Entertainment	Bijatyka	2	Beast Wars	2000-11	
+Triple Play 2000 (USA)	785DD0F8 BFB124FC	1999	Treyarch	EA Sports	Sport	2	Triple Play / MVP Baseball	1999-03	
+Tsumi to Batsu - Hoshi no Keishousha (Japan)	CA2E5E49 C0891399	2000	Treasure	Nintendo	Strzelanka	2		2000-11	
+Turok - Dinosaur Hunter (Europe)	E8525687 019A0C30	1997	Iguana Entertainment	Acclaim	Strzelanka	1	Turok	1997-03	
+Turok - Dinosaur Hunter (Europe) (Rev 1)	C2353283 5ED8AB71	1997	Iguana Entertainment	Acclaim	Strzelanka	1	Turok	1997-03	
+Turok - Dinosaur Hunter (Europe) (Rev 2)	312AF877 03D8CA48	1997	Iguana Entertainment	Acclaim	Strzelanka	1	Turok	1997-03	
+Turok - Dinosaur Hunter (Germany)	64631FF9 70398790	1997	Iguana Entertainment	Acclaim	Strzelanka	1	Turok		
+Turok - Dinosaur Hunter (Germany) (Rev 1)	2765DD8F 5A345522	1997	Iguana Entertainment	Acclaim	Strzelanka	1	Turok		
+Turok - Dinosaur Hunter (Germany) (Rev 2)	72CA307A 01F632F6	1997	Iguana Entertainment	Acclaim	Strzelanka	1	Turok		
+Turok - Dinosaur Hunter (USA)	26C4F597 777D75E6	1997	Iguana Entertainment	Acclaim	Strzelanka	1	Turok	1997-03	
+Turok - Dinosaur Hunter (USA) (Rev 1)	7F2476F4 F26EC081	1997	Iguana Entertainment	Acclaim	Strzelanka	1	Turok	1997-03	
+Turok - Dinosaur Hunter (USA) (Rev 2)	8C3BBC00 AF6EA1B8	1997	Iguana Entertainment	Acclaim	Strzelanka	1	Turok	1997-03	
+Turok - Legenden des Verlorenen Landes (Germany)	B937874F A2754CA4		Acclaim Studios Austin	Acclaim	Strzelanka	4	Turok		
+Turok - Rage Wars (Europe)	82B1E116 6C391585	1999	Acclaim Studios Austin	Acclaim	Strzelanka	4	Turok	1999-12	
+Turok - Rage Wars (Europe) (En,Fr,It)	F4A2862B 6331B573	1999	Acclaim Studios Austin	Acclaim	Strzelanka	4	Turok	1999-12	
+Turok - Rage Wars (USA)	422872A2 416474D8	1999	Acclaim Studios Austin	Acclaim	Strzelanka	4	Turok	1999-10	
+Turok - Rage Wars (USA) (Rev 1)	E28756F4 282319A0	1999	Acclaim Studios Austin	Acclaim	Strzelanka	4	Turok	1999-10	
+Turok 2 - Seeds of Evil (Europe)	E2D34BFE 9791B9CF	1998	Iguana Entertainment	Acclaim	Strzelanka	4	Turok	1998-12	
+Turok 2 - Seeds of Evil (Europe) (En,Fr,Es,It)	1FEBDE32 A309D9D3	1998	Iguana Entertainment	Acclaim	Strzelanka	4	Turok	1998-12	
+Turok 2 - Seeds of Evil (Germany)	C07877B6 FBE927CC	1998	Iguana Entertainment	Acclaim	Strzelanka	4	Turok		
+Turok 2 - Seeds of Evil (USA)	FF5E7636 FE3527AE	1998	Iguana Entertainment	Acclaim	Strzelanka	4	Turok	1998-10	
+Turok 2 - Seeds of Evil (USA) (Rev 1)	57F1FBF5 ADEC745F	1998	Iguana Entertainment	Acclaim	Strzelanka	4	Turok	1998-10	
+Turok 3 - Shadow of Oblivion (Europe)	98D3114C 3113283E	2000	Acclaim Studios Austin	Acclaim	Strzelanka	4	Turok	2000-09	
+Turok 3 - Shadow of Oblivion (USA)	CB297224 E0D0D902	2000	Acclaim Studios Austin	Acclaim	Strzelanka	4	Turok	2000-09	
+Twisted Edge - Extreme Snowboarding (USA)	BFBCC038 3A572B23	1998	Boss Game Studios	Kemco	Sport	2		1998-11	
+Twisted Edge - Snowboarding (Europe)	BF0C1291 394BDD25	1999	Boss Game Studios	Kemco	Sport	2		1999-03	
+Utchan Nanchan no Hono no Challenger - Denryuu Ira Ira Bou (Japan)	50CBE8A6 CB8C642B	1997	Yuke's	Hudson	Logiczna	4		1997-12	
+V-Rally Edition 99 (Europe) (En,Fr,De)	0735D7A2 D200F779	1998	Eden Studios	Infogrames	Wyścigi	2	V-Rally	1998-12	
+V-Rally Edition 99 (Japan)	02475A01 7AAB7E2A	1999	Eden Studios	Infogrames	Wyścigi	2	V-Rally	1999-10	
+V-Rally Edition 99 (USA)	4803075E BFEF13E9	1999	Eden Studios	Infogrames	Wyścigi	2	V-Rally	1999-08	
+Vigilante 8 (Europe)	0E9BB6D6 959ECCE7	1999	Luxoflux	Activision	Wyścigi	4	Interstate '76 / Vigilante 8	1999-03	
+Vigilante 8 (France)	11D23AB3 C178EA87	1999	Luxoflux	Activision	Wyścigi	4	Interstate '76 / Vigilante 8		
+Vigilante 8 (Germany)	17F63C3F 179EEC29	1999	Luxoflux	Activision	Wyścigi	4	Interstate '76 / Vigilante 8		
+Vigilante 8 (USA)	330B73E6 B445EDCD	1999	Luxoflux	Activision	Wyścigi	4	Interstate '76 / Vigilante 8	1999-03	
+Vigilante 8 - 2nd Offense (Europe)	691AA971 763D501E	2000	Luxoflux	Activision	Wyścigi	4	Interstate '76 / Vigilante 8	2000-02	
+Vigilante 8 - 2nd Offense (USA)	0293203F 764ABDB3	2000	Luxoflux	Activision	Wyścigi	4	Interstate '76 / Vigilante 8	2000-02	
+Violence Killer - Turok New Generation (Japan)	097F139F 65785622	1999	Iguana Entertainment	Acclaim	Strzelanka	4	Turok	1999-06	
+Virtual Chess 64 (Europe) (En,Fr,De,Es,It,Nl)	AAE15243 D20F855C	1998	Titus Interactive	Titus	Planszowa	4		1998-07	
+Virtual Chess 64 (USA) (En,Fr,Es)	620DE0B7 3CD894C4	1998	Titus Interactive	Titus	Planszowa	4		1998-06	
+Virtual Pool 64 (Europe)	9A6FB0BC F8498BD2	1999	Celeris	Crave Entertainment	Sport	2	Virtual Pool	1999-02	
+Virtual Pool 64 (USA)	AD628DED 584B2A5F	1998	Celeris	Crave Entertainment	Sport	2	Virtual Pool	1998-12	
+Virtual Pro Wrestling 2 - Oudou Keishou (Japan)	F620835D 8E33C3AF	2000	Asmik	AKI Corporation	Sport	4	Virtual Pro Wrestling	2000-01	
+Virtual Pro Wrestling 64 (Japan)	E6651803 2B4B9BEF	1997	Asmik	AKI Corporation	Sport	4	Virtual Pro Wrestling	1997-12	
+WCW Backstage Assault (USA)	5DCC2E4E D3A9F234	2000	Kodiak Interactive	Electronic Arts	Bijatyka	2	WCW	2000-12	
+WCW Mayhem (Europe)	864E066E E56874EE	1999	Kodiak Interactive	Electronic Arts	Sport	4	WCW	1999-09	
+WCW Mayhem (USA)	F1F9B6EB A1911368	1999	Kodiak Interactive	Electronic Arts	Sport	4	WCW	1999-09	
+WCW Nitro (USA)	455B0830 AC1909A9	1999	Inland Productions	THQ	Sport	4	WCW	1999-02	
+WCW vs. nWo - World Tour (Europe)	37F358EB B3A472A3	1998	AKI Corporation	THQ	Sport	4	WCW	1998-02	
+WCW vs. nWo - World Tour (USA)	DFBFC61F AD6FE55F	1997	AKI Corporation	THQ	Sport	4	WCW	1997-11	
+WCW vs. nWo - World Tour (USA) (Rev 1)	A74DA07A 85E0C097	1997	AKI Corporation	THQ	Sport	4	WCW	1997-11	
+WCW-nWo Revenge (Europe)	8AF0F964 0ABBE702	1998	AKI Corporation	THQ	Sport	4	WCW	1998-11	
+WCW-nWo Revenge (USA)	54CBAAA8 2257FD02	1998	AKI Corporation	THQ	Sport	4	WCW	1998-10	
+WWF Attitude (Europe)	804FE494 69CF2FE6	1999	Acclaim Studios Salt Lake City	Acclaim	Sport	4	WWE / WWF	1999-08	
+WWF Attitude (Germany)	EA5D8359 F1F22E20	1999	Acclaim Studios Salt Lake City	Acclaim	Sport	4	WWE / WWF		
+WWF Attitude (USA)	7A4B3686 F694DB1E	1999	Acclaim Studios Salt Lake City	Acclaim	Sport	4	WWE / WWF	1999-07	
+WWF No Mercy (Europe)	E88D7E16 EEB166B4	2000	AKI Corporation	THQ	Sport	4	WWE / WWF	2000-12	
+WWF No Mercy (Europe) (Rev 1)	43BA9E7E 1A6F82E4	2000	AKI Corporation	THQ	Sport	4	WWE / WWF	2000-12	
+WWF No Mercy (USA)	B33F44F0 EE8C16C1	2000	AKI Corporation	THQ	Sport	4	WWE / WWF	2000-11	
+WWF No Mercy (USA) (Rev 1)	BACEEA13 AFBC514E	2000	AKI Corporation	THQ	Sport	4	WWE / WWF	2000-11	
+WWF War Zone (Europe)	90A0B609 58062C02	1998	Iguana West	Acclaim	Sport	4	WWE / WWF	1998-08	
+WWF War Zone (USA)	2FBB5507 6CFE13A8	1998	Iguana West	Acclaim	Sport	4	WWE / WWF	1998-08	
+WWF WrestleMania 2000 (Europe)	09D710C7 ACB7BA1B	1999	AKI Corporation	THQ	Sport	4	Wrestlemania	1999-10	
+WWF WrestleMania 2000 (Japan)	C2034D24 E4E3B9A3	2000	AKI Corporation	THQ	Sport	4	Wrestlemania	2000-09	
+WWF WrestleMania 2000 (USA)	0B50B4C6 D514E83C	1999	AKI Corporation	THQ	Sport	4	Wrestlemania	1999-10	
+Waialae Country Club - True Golf Classics (Europe)	6858759A 8E6F987B	1998	T&E Soft	Nintendo	Sport	4		1998-08	
+Waialae Country Club - True Golf Classics (Europe) (Rev 1)	6CB097B3 53A68628	1998	T&E Soft	Nintendo	Sport	4		1998-08	
+Waialae Country Club - True Golf Classics (USA)	CCAB08D7 CB760261	1998	T&E Soft	Nintendo	Sport	4		1998-07	
+Waialae Country Club - True Golf Classics (USA) (Rev 1)	C65EE122 76EBDB18	1998	T&E Soft	Nintendo	Sport	4		1998-07	
+War Gods (Europe)	C73010C8 FD10AAA6	1997	Eurocom Entertainment Software	Midway	Bijatyka	2		1997-11	
+War Gods (USA)	FFACF993 10635B27	1997	Eurocom Entertainment Software	Midway	Bijatyka	2		1997-05	
+Wave Race 64 - Kawasaki Jet Ski (Europe) (En,De)	FB289893 D74117B0	1997	Nintendo EAD	Nintendo	Wyścigi	4	Wave Race	1997-04	
+Wave Race 64 - Kawasaki Jet Ski (Japan)	6C93FF83 0580EEE7	1996	Nintendo EAD	Nintendo	Wyścigi	4	Wave Race	1996-09	
+Wave Race 64 - Kawasaki Jet Ski (Japan) (Rev 1)	54D190A8 A977CC81	1996	Nintendo EAD	Nintendo	Wyścigi	4	Wave Race	1996-09	
+Wave Race 64 - Kawasaki Jet Ski (Japan) (Rev 2) (Shindou Edition)	90044C4B D3610A02	1996	Nintendo EAD	Nintendo	Wyścigi	4	Wave Race	1996-09	
+Wave Race 64 - Kawasaki Jet Ski (USA)	74A7B725 9EF814CD	1996	Nintendo EAD	Nintendo	Wyścigi	4	Wave Race	1996-11	
+Wave Race 64 - Kawasaki Jet Ski (USA) (Rev 1)	394948C4 DD2BB7B6	1996	Nintendo EAD	Nintendo	Wyścigi	4	Wave Race	1996-11	
+Wayne Gretzky's 3D Hockey '98 (Europe) (En,Fr,De,Es)	6F6DC53D 53751331	1998	Software Creations	Midway	Sport	4	Wayne Gretzky	1998-06	
+Wayne Gretzky's 3D Hockey '98 (USA)	355FB089 5C593E2E	1997	Software Creations	Midway	Sport	4	Wayne Gretzky	1997-12	
+Wayne Gretzky's 3D Hockey (Europe) (En,Fr,De,Es)	442A4F5F 0EFF3F94	1997	Midway	GT Interactive	Sport	4	Wayne Gretzky	1997-03	
+Wayne Gretzky's 3D Hockey (Japan)	485275ED 694B3B0B	1998	Midway	GT Interactive	Sport	4	Wayne Gretzky	1998-02	
+Wayne Gretzky's 3D Hockey (USA)	9781F88D 2462389E	1996	Midway	GT Interactive	Sport	4	Wayne Gretzky	1996-11	
+Wayne Gretzky's 3D Hockey (USA) (Rev 1)	C2678971 6E5A30ED	1996	Midway	GT Interactive	Sport	4	Wayne Gretzky	1996-11	
+Wetrix (Europe) (En,Fr,De,Es,It,Nl)	EDDC5B06 E26CFF31	1998	Zed Two	Ocean	Logiczna	2		1998-06	
+Wetrix (Japan)	BAD08218 AEBAFD6D	1998	Zed Two	Ocean	Logiczna	2		1998-11	
+Wetrix (USA) (En,Fr,De,Es,It,Nl)	50CD1F71 4EDA94C1	1998	Zed Two	Ocean	Logiczna	2		1998-06	
+Wheel of Fortune (USA)	8D3EFA8D C2571693	1997	GameTek	GameTek	Quiz	3	Wheel of Fortune	1997-12	
+Wide-Boy64 AGB (World) (v0.02c)	47A12D39 D962B426								
+Wide-Boy64 AGB (World) (v0.04c)	2F681410 342C5656								
+Wide-Boy64 CGB (World) (v1.02)	AB9F83DE 06AD40FD								
+Wild Choppers (Japan)	D6136DC5 FED21F49	1997	Seta	GT Interactive	Strzelanka	1		1997-11	
+WinBack (Japan)	D35360B0 A5364D80	1999	OMEGA Force	Virgin Interactive	Strzelanka	4	Winback	1999-09	
+WinBack (Japan) (Rev 1)	927383BB 9FBD5973	1999	OMEGA Force	Virgin Interactive	Strzelanka	4	Winback	1999-09	
+WinBack - Covert Operations (USA)	64C817C5 1A6334D0	1999	OMEGA Force	Virgin Interactive	Strzelanka	4	Winback	1999-09	
+Wipeout 64 (Europe)	38111048 0C3497E4	1999	Psygnosis	Midway	Wyścigi	4	Wipeout	1999-05	
+Wipeout 64 (USA)	4888D0FE 3E8CCE96	1998	Psygnosis	Midway	Wyścigi	4	Wipeout	1998-11	
+Wonder Project J2 - Koruro no Mori no Jozet (Japan)	5E8FC436 8AAF74A3	1996	Givro	Enix	Symulacja	1		1996-11	
+Wonder Project J2 - Koruro no Mori no Jozet (Japan) [T-En by Ryu]	38401DDB	1996	Givro	Enix	Symulacja	1			
+Wonder Project J2 - Koruro no Mori no Jozet (Japan) [T-En by Ryu]	E1094E29	1996	Givro	Enix	Symulacja	1			
+World Cup 98 (Europe) (En,Fr,De,Es,It,Nl,Sv,Da)	79F483F7 163481D0	1998	EA	EA Sports	Sport	4	FIFA Soccer	1998-05	
+World Cup 98 (USA) (En,Fr,De,Es,It,Nl,Sv,Da)	13930C26 B875CD94	1998	EA	EA Sports	Sport	4	FIFA Soccer	1998-05	
+World Driver Championship (Europe) (En,Fr,De,Es,It)	76151DF6 74FAD5AA	1999	Boss Game Studios	Midway	Wyścigi	2		1999-11	
+World Driver Championship (USA)	5E4ACBFA DCD9D2D2	1999	Boss Game Studios	Midway	Wyścigi	2		1999-05	
+Worms Armageddon (Europe) (En,Fr,De,Es,It,Nl)	6BFFF27B 4862EBBD	2000	Infogrames	Infogrames	Strategia	4	Worms	2000-03	
+Worms Armageddon (USA) (En,Fr,Es)	5471AE3B 556268B7	2000	Infogrames	Infogrames	Strategia	4	Worms	2000-03	
+Xena - Warrior Princess - The Talisman of Fate (Europe)	D3932F88 2BB18EB6	1999	Saffire	Titus	Bijatyka	4	Xena: Warrior Princess	1999-12	
+Xena - Warrior Princess - The Talisman of Fate (USA)	7DA93999 7CB26725	1999	Saffire	Titus	Bijatyka	4	Xena: Warrior Princess	1999-12	
+Xingji Huohu (China) (v4)	46522D7A								
+Xingji Huohu (China) (v4) (Manual)	28CDA0EB								
+Xingji Huohu (China) (v5)	0D28C3ED								
+Xplorer 64 (Germany) (v1.067)	656ACDF5								
+Yakouchuu II - Satsujin Kouro (Japan)	4538C41A 5C97C412	1999	Athena	Athena	Przygodowa	1		1999-10	
+Yaoxi Gushi (China)	9A579A29								
+Yaoxi Gushi (China) (v2) (Manual)	4B5AE477								
+Yaoxi Gushi (China) (v4) (Manual)	5D76A1C1								
+Yaoxi Gushi (China) (v6) (Manual)	5CEF9B96								
+Yoshi Story (Japan)	4F44A9EF FEAC925C	1997	Nintendo EAD	Nintendo	Platformówka	1	Yoshi	1997-12	
+Yoshi's Story (Europe) (En,Fr,De)	F9FFC760 21A5F264	1998	Nintendo EAD	Nintendo	Platformówka	1	Yoshi	1998-05	
+Yoshi's Story (USA) (En,Ja)	A1453E0D 01A4B1E9	1998	Nintendo EAD	Nintendo	Platformówka	1	Yoshi	1998-03	
+Yueye Motuo (China) (v2) (Manual)	3863DFE0								
+Yueye Motuo (China) (v8)	D7AD44FD								
+Yuke Yuke!! Trouble Makers (Japan)	B69D3068 F8BB860C	1997	Treasure	Nintendo	Przygodowa	1		1997-06	
+Zelda no Densetsu - Mujura no Kamen (Japan)	0D33E1DB 3361B649	2000	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	2000-04	
+Zelda no Densetsu - Mujura no Kamen (Japan) (Rev 1)	356C2E19 2DE56C55	2000	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	2000-04	
+Zelda no Densetsu - Toki no Ocarina (Japan)	D423E8B0 B58E98BB	1998	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	1998-11	
+Zelda no Densetsu - Toki no Ocarina (Japan) (Rev 1)	26E73887 F31C202C	1998	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	1998-11	
+Zelda no Densetsu - Toki no Ocarina (Japan) (Rev 2)	2B2721BA 656657CD	1998	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	1998-11	
+Zelda no Densetsu - Toki no Ocarina GC (Japan) (GameCube)	1C6CE8CB 0AC22DE8	1998	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	1998-11	
+Zelda no Densetsu - Toki no Ocarina GC Ura (Japan) (GameCube)	122FF261 D97C20BA	1998	Nintendo EAD	Nintendo	RPG	1	Legend of Zelda	1998-11	
+Zelda's Birthday [Hack by jsa]	4ED0632F								
+Zelda's Birthday [Hack by jsa]	65FCEB4B								
+Zelda's Birthday [Hack by jsa]	9DCDE00E								
+Zhipian Maliou (China) (v2) (Manual)	977E9A2F								
+Zhipian Maliou (China) (v4)	18C02AD5								
+Zhipian Maliou (China) (v4) (Manual)	B370284F								
+Zool - Majuu Tsukai Densetsu (Japan)	756BA26D 84428431	1999	Pandora Box	Imagineer	RPG	1		1999-06	
+Zuhe Jiqiren (China) (v3)	76742798								
+Zui yu Fa - Diqiu de Jicheng Zhe (China) (Manual)	F336CC75								
+Zui yu Fa - Diqiu de Jicheng Zhe (China) (v3)	E00DB418								
+iQue Club (China) (v2)	4D193DE7								
+iQue Club (China) (v3)	6A2C6DCB								

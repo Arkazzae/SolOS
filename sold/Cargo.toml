@@ -1,0 +1,23 @@
+[package]
+name = "sold"
+version = "0.1.0"
+edition = "2024"
+description = "Sol OS system service: Wi-Fi, pads, the TV, the card, saves in the cloud, achievements, the web panel"
+license = "MIT"
+publish = false
+
+[dependencies]
+# HTTPS with its own certificate roots (webpki-roots): the image has no CA store.
+ureq = { version = "3.5", default-features = false, features = ["rustls"] }
+# SHA-256 of saves; already in the tree through rustls.
+ring = "0.17"
+tar = { version = "0.4", default-features = false }
+libc = "0.2"
+# BlueZ for pad pairing, on the libdbus the image has for bluetoothd.
+dbus = "0.9"
+# A PlayStation disc's serial, from its CHD as the game host reads it.
+disc = { path = "../shared/disc" }
+# A game in a .zip, .rar or .7z: which console it is for, its CRC.
+archive = { path = "../shared/archive" }
+# RetroAchievements: a game's hash, the Connect API's requests and answers.
+cheevos = { path = "../cheevos" }

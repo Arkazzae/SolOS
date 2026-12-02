@@ -39,8 +39,8 @@ emulators alone. The Xbox button opens the game's menu, which the front draws: t
 still, its frame goes over to the front and comes back with the choice.
 
 The card's layout and the environment the front passes (`SOLHOST_SAVES`, `SOLHOST_MENU`,
-`SOL_PLAYING`, …) belong to the console's image, whose system service — `sold` — is not in this
-repository; without the front, the host still runs a game from a shell.
+`SOL_PLAYING`, …) belong to the console's image, whose system service is [sold](sold.md);
+without the front, the host still runs a game from a shell.
 
 ## Tools and verification
 

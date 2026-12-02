@@ -22,6 +22,7 @@ members = [
     "shared/savestate",
     "shared/z80",
     "solui",
+    "sold",
     "web/core",
 ]
 resolver = "3"
@@ -31,3 +32,8 @@ opt-level = 3
 lto = true
 codegen-units = 1
 panic = "abort"
+
+# The service goes on the image's small system partition: small over fast.
+[profile.release.package.sold]
+opt-level = "s"
+strip = true

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Sol WebUI</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="webui.css">
+</head>
+<body>
+<div id="app"></div>
+<div class="drop-over" id="drop-over" hidden><div>
+  <span id="drop-ic"></span>
+  <b id="drop-t"></b><p id="drop-p"></p></div></div>
+<input type="file" id="files" multiple hidden>
+<input type="file" id="art-file" accept="image/png,image/webp" multiple hidden>
+<input type="file" id="save-file" hidden>
+<input type="file" id="update-file" accept=".tar" hidden>
+<script src="lang.js"></script>
+<script src="en.js"></script>
+<script src="icons.js"></script>
+<script src="logos.js"></script>
+<script src="consoles.js"></script>
+<script src="webui.js"></script>
+</body>
+</html>

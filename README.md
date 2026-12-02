@@ -81,7 +81,7 @@ Common infrastructure lives in `shared/`:
 
 Achievements live in the top-level `cheevos/` crate, a Rust port of rcheevos: a dump's RetroAchievements hash, a set judged over emulated memory, and the Connect API's requests — everything but the network itself.
 
-On the console itself, `solui/` is the front: the screens a pad drives, laid out and drawn with the same batching on the board's display path. Behind it `host/` runs the game — the pad, the frame each refresh, the saves, Quick Resume and achievements — and takes the display back when it ends. Both run on a PC too: `solui/sim` opens the console's UI in a window, the TrimUI Smart Pro included, and the host's tests run its real binary headless, down to the EGL presentation: [docs/ui.md](docs/ui.md), [docs/host.md](docs/host.md).
+On the console itself, `solui/` is the front: the screens a pad drives, laid out and drawn with the same batching on the board's display path. Behind it `host/` runs the game — the pad, the frame each refresh, the saves, Quick Resume and achievements — and takes the display back when it ends. `sold/` is the system service beneath both: Wi-Fi, pad pairing, the TV over HDMI-CEC, the game tables built from libretro-database, saves in the cloud, achievements on the network, the web panel, and the A/B system update. All three run on a PC too: `solui/sim` opens the console's UI in a window, the TrimUI Smart Pro included, and the host's and service's tests run their real code headless, down to the EGL presentation: [docs/ui.md](docs/ui.md), [docs/host.md](docs/host.md), [docs/sold.md](docs/sold.md).
 
 ---
 

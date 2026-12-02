@@ -3,9 +3,9 @@
 `solui/` is the console's front: the screens a pad drives — first run, Start, the Library, a
 game's page, Settings, the system menu, the keyboard, Wi-Fi and RetroAchievements sign-in, the
 players' seats, the web panel's QR. It draws on the console's own display path and hands the
-display and the pads to the game host (`host/`, [docs/host.md](host.md)); the system service the
-front asks about Wi-Fi, the clock, the card, covers and the account (the code names it `sold`)
-is not published yet. On a PC, `solui/sim` runs the same screens in a window.
+display and the pads to the game host (`host/`, [docs/host.md](host.md)); the system service
+the front asks about Wi-Fi, the clock, the card, covers and the account is `sold`
+([docs/sold.md](sold.md)). On a PC, `solui/sim` runs the same screens in a window.
 
 ## How a frame is made
 

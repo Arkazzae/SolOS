@@ -5,3 +5,6 @@
 # The web front's packages and build (web/).
 /web/node_modules/
 /web/dist/
+# solsim is its own workspace (solui/sim), so it keeps a target of its own.
+/solui/sim/target/
+/solui/sim/Cargo.lock

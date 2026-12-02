@@ -1,0 +1,35 @@
+[package]
+name = "solui"
+version = "0.1.0"
+edition = "2024"
+description = "Sol OS console frontend: the screens, laid out and drawn on the console's display path"
+license = "MIT"
+publish = false
+
+[dependencies]
+drm = { version = "0.14", optional = true }
+drm-ffi = { version = "0.9", optional = true }
+gbm = { version = "0.18", optional = true, default-features = false, features = ["drm-support"] }
+glow = "0.18"
+image-webp = "0.2"
+taffy = { version = "0.15", default-features = false, features = ["std", "taffy_tree", "flexbox", "grid", "block_layout", "content_size"] }
+rustix = { version = "1", features = ["event", "fs", "time"] }
+khronos-egl = { version = "6", features = ["static", "no-pkg-config"] }
+# The web panel's QR, with the console's address and code (net.rs).
+qrcodegen = "1.8"
+# Box art, fetched by the network side, decoded for the tiles (images.rs).
+png = "0.18.1"
+libc = "0.2"
+
+[features]
+default = ["kms"]
+kms = ["dep:drm", "dep:drm-ffi", "dep:gbm"]
+
+# The font and the icon atlas are rasterized at build time (build.rs), from
+# docs/brand/fonts and icons/icons.txt, so the board needs neither FreeType
+# nor a font at runtime.
+[build-dependencies]
+ab_glyph = "0.2"
+ab_glyph_rasterizer = "0.1"
+kurbo = "0.11"
+ttf-parser = "0.25"

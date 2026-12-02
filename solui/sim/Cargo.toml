@@ -1,0 +1,15 @@
+[package]
+name = "solsim"
+version = "0.1.0"
+edition = "2024"
+description = "Sol OS's UI in a window on a PC, to try it and compare it with the mockup"
+publish = false
+
+# Built on a PC only, so the console's build (Buildroot vendors solui's
+# crates) never needs SDL.
+[workspace]
+
+[dependencies]
+solui = { path = ".." }
+glow = "0.18"
+sdl2 = "0.38.0"

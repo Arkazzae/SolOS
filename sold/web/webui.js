@@ -501,7 +501,7 @@ function settingsHtml() {
   const cloudForm = V.cloudForm ? `<form class="form-box" id="cf"><div class="grid-2"><div class="field"><label for="c-url">${T('Adres chmury')}</label><input id="c-url" placeholder="https://sol.example.workers.dev" required></div>
       <div class="field"><label for="c-token">Token</label><input id="c-token" type="password" autocomplete="off" required></div></div>${err}
       <p>${T('Własna chmura na Twoim koncie Cloudflare: zapisy nie trafiają nigdzie indziej. Konsola sprawdzi adres i token, zanim je zapisze.')}</p>
-      <div class="btns"><button class="btn btn-ink">${T('Połącz')}</button><button class="btn btn-ghost" type="button" data-cloud-form="">${T('Anuluj')}</button></div></form>` : '';
+      <div class="btns"><button class="btn btn-ink">${T('Połącz')}</button><a class="btn" href="https://dash.cloudflare.com/" target="_blank" rel="noopener">${T('Panel Cloudflare')}</a><button class="btn btn-ghost" type="button" data-cloud-form="">${T('Anuluj')}</button></div></form>` : '';
   const raRow = S.ra
     ? `<span class="row-v">${esc(S.ra.user)} · ${T('{0} pkt', S.ra.points)}</span><button class="btn btn-s" data-ra-out>${T('Wyloguj')}</button>`
     : `<button class="btn btn-s" data-ra>${T('Zaloguj się')}</button>`;

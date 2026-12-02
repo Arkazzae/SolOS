@@ -1,5 +1,5 @@
 //! Saves in the cloud: a server of the console owner's own, spoken to by the
-//! cloud protocol in docs/sold.md (API v2). A save is
+//! cloud protocol in docs/cloud.md (API v2). A save is
 //! kept in the cloud under its profile's key, on the card under the profile's
 //! directory; a path in this file is <console>/<game>/<file> either way.
 
@@ -76,7 +76,7 @@ impl Config {
     }
 
     fn save(&self) -> io::Result<()> {
-        let text = format!("# Sol OS cloud (docs/sold.md)\nurl={}\ntoken={}\nconsole={}\n", self.url, self.token, self.console);
+        let text = format!("# Sol OS cloud (docs/cloud.md)\nurl={}\ntoken={}\nconsole={}\n", self.url, self.token, self.console);
         data::replace_mode(&link_dir().join("config"), text.as_bytes(), 0o600)
     }
 }
@@ -410,7 +410,7 @@ impl Client {
     }
 }
 
-/// The versions of the saves at the last sync (S in docs/sold.md):
+/// The versions of the saves at the last sync (S in docs/cloud.md):
 /// "<sha256>\t<path>" lines.
 fn load_synced(cloud: &Path) -> Res<BTreeMap<String, String>> {
     let text = match fs::read_to_string(cloud.join("synced")) {
@@ -454,7 +454,7 @@ enum Action {
     Conflict,
 }
 
-/// The table in docs/sold.md.
+/// The table in docs/cloud.md.
 fn decide(local: Option<&str>, synced: Option<&str>, remote: Option<&str>) -> Action {
     if local == remote {
         return if synced == local { Action::Nothing } else { Action::Record };

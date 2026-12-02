@@ -2,7 +2,7 @@
 //!
 //! On its own it only reports itself in the kernel log, which proves the Rust
 //! toolchain end to end.
-//! Its commands keep the saves in the cloud (docs/sold.md):
+//! Its commands keep the saves in the cloud (docs/cloud.md):
 //!
 //!   sold cloud link URL TOKEN | unlink | sync [--after-game] | resolve PATH local|cloud
 //!   sold backup [list | restore NAME]

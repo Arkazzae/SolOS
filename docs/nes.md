@@ -107,4 +107,4 @@ The game host (not published yet) runs NES games.
 
 ## Next
 
-- More mappers (MMC2/MMC4, MMC5, VRC), in the order of the games we play.
+- More mappers (MMC2/MMC4, MMC5, VRC), as the games that need them turn up.

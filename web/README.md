@@ -46,7 +46,7 @@ publish port 443:
 |---|---|
 | `:80` (the default) | `http://localhost`, or behind a proxy that already does HTTPS |
 | `sol.example.org` | a public name pointing at the server: Caddy gets and renews its certificate |
-| `https://192.168.1.20` | an address at home: Caddy makes its own certificate, which each device must trust once |
+| `https://192.168.1.10` | an address at home: Caddy makes its own certificate, which each device must trust once |
 
 ### Build arguments
 

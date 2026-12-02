@@ -180,6 +180,6 @@ two and Super Mario Bros. 3 the core takes 6–11 ms per frame. Golden Sun saves
 
 - If a game drops below full speed (60 fps in the game host): a cheaper interpreter (table-driven ARM and
   Thumb decoding, cheaper opcode fetch).
-- Timing accuracy per hw-test and alyosha-tas (DMA, timers, HALTCNT, interrupt latency), if we meet a game that
+- Timing accuracy per hw-test and alyosha-tas (DMA, timers, HALTCNT, interrupt latency), if a game turns up that
   needs it.
 - Pixel-by-pixel PPU for mid-line register changes, the higher mixer rates, the BIOS sound driver, MultiBoot.

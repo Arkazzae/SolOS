@@ -177,7 +177,7 @@ locked-on ROM) and Streets of Rage 3 (USA, 3 MB). All four start and reach play 
 title, Green Hill with rings, score and enemies; Emerald Hill with Tails, parallax and water; Sonic 3's intro, Angel
 Island Zone with Knuckles; Streets of Rage 3's title, menu and first stage with fighting. Without any input Sonic 2
 runs its demo loop, including the two-player split screen, and returns to the Sega logo. No panic, no hang, no
-visible garbage, but the pictures were judged by eye with no reference emulator at hand, so a wrong colour, a
+visible garbage, but the pictures were judged by eye with no reference emulator to compare against, so a wrong colour, a
 misplaced sprite or a single wrong line would not necessarily have been noticed.
 
 Speed on the Zero 2 W in play (a static `run-md` from the build with the speed work above, no picture or sound

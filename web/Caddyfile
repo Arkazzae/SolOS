@@ -2,7 +2,7 @@
 #
 #   :80 (the default)          plain HTTP: right for localhost, or behind a proxy that does HTTPS
 #   sol.example.org            a public name: Caddy gets and renews its certificate by itself
-#   https://192.168.1.20       an address at home: Caddy's own certificate, to be trusted on each device
+#   https://192.168.1.10       an address at home: Caddy's own certificate, to be trusted on each device
 #
 # Anything but localhost needs HTTPS: a browser keeps games (IndexedDB with SHA-1), plays sound
 # (AudioWorklet) and works offline (a service worker) only on a secure page.

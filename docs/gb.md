@@ -123,5 +123,5 @@ the Buttons in games setting can map them by letter instead.
 
 ## Next
 
-- PPU pixel by pixel (FIFO), if we meet a game that changes registers mid-line.
+- PPU pixel by pixel (FIFO), if a game turns up that changes registers mid-line.
 - Optionally, a Color compatibility mode for DMG games (colourising palettes), as a UI setting.

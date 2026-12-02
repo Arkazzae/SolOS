@@ -13,6 +13,7 @@ members = [
     "cores/psx",
     "cores/sms",
     "cores/snes",
+    "host",
     "netplay/server",
     "netplay/relay",
     "shared/archive",

@@ -1,0 +1,32 @@
+[package]
+name = "solhost"
+version = "0.1.0"
+edition = "2024"
+description = "Sol OS game host: a game on the console's display, while solui waits"
+license = "MIT"
+publish = false
+
+[dependencies]
+glow = "0.18"
+libc = "0.2"
+solui = { path = "../solui", default-features = false }
+# RetroAchievements: a game's set judged after every frame, its unlocks queued for the account's owner.
+cheevos = { path = "../cheevos" }
+# The emulation cores, as they are in cores/.
+nes = { path = "../cores/nes" }
+gb = { path = "../cores/gb" }
+gba = { path = "../cores/gba" }
+snes = { path = "../cores/snes" }
+psx = { path = "../cores/psx" }
+disc = { path = "../shared/disc" }
+# A cartridge kept in a .zip, .rar or .7z.
+archive = { path = "../shared/archive" }
+n64 = { path = "../cores/n64" }
+md = { path = "../cores/md" }
+sms = { path = "../cores/sms" }
+pce = { path = "../cores/pce" }
+pico8 = { path = "../cores/pico8" }
+
+[features]
+default = ["kms"]
+kms = ["solui/kms"]

@@ -1,0 +1,17 @@
+[package]
+name = "gpu-probe"
+version = "0.1.0"
+edition = "2024"
+description = "Asks a board's graphics drivers what they really expose (EGL/GLES and Vulkan)"
+
+[dependencies]
+# Pure Rust: the vendor's libraries are loaded at run time, nothing links against them.
+ash = { version = "0.38", default-features = false, features = ["debug", "loaded", "std"] }
+libloading = "0.8"
+
+# Standalone: a workspace of its own, like solui/sim.
+[workspace]
+
+[profile.release]
+opt-level = 2
+strip = true

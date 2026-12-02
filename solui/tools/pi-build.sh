@@ -4,7 +4,7 @@
 # armv7-unknown-linux-gnueabihf, linked by clang and lld against the Pi's own
 # libraries (libc, libm, libgcc_s, EGL, GBM, copied from the running Pi) and
 # the C start files of Debian trixie's armhf cross packages, whose glibc
-# (2.41) is the Pi's. The sysroot is made once, in target/pi-sysroot.
+# (2.41) is the Pi's. The sysroot is made once, in the workspace's target/pi-sysroot.
 #
 #   solui/tools/pi-build.sh            prints the binary's path when done
 #
@@ -15,7 +15,7 @@ set -e
 cd "$(dirname "$0")/.."
 PI=${PI:-root@192.168.7.1}
 TARGET=armv7-unknown-linux-gnueabihf
-ROOT=$PWD/target/pi-sysroot
+ROOT=$PWD/../target/pi-sysroot
 LINK=$ROOT/link
 DEBIAN=https://deb.debian.org/debian
 
@@ -60,4 +60,4 @@ if [ ! -x "$ROOT/cc.sh" ]; then
 fi
 
 CARGO_TARGET_ARMV7_UNKNOWN_LINUX_GNUEABIHF_LINKER=$ROOT/cc.sh cargo build --release --target $TARGET >&2
-echo "$PWD/target/$TARGET/release/solui"
+echo "$PWD/../target/$TARGET/release/solui"

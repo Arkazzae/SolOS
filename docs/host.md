@@ -1,0 +1,58 @@
+# The game host
+
+`host/` is the process that owns a game on the console: the front gives up the display (DRM
+master), runs `solhost CONSOLE GAME`, and waits. Once a refresh the host reads the pad, runs a
+frame of the core and hands its picture to the GPU while the core is already at work on the
+next; when the game ends the display is the front's again. `solhost --consoles` prints the
+consoles it runs, which is how the front learns what it can play: the ids in
+`core::CONSOLES` — the cartridge cores read whole (or out of a `.zip`, `.rar`, `.7z` through
+[shared/archive](../shared/archive)), the PlayStation from a CHD or a Redump CUE with its LBAs
+as a CHD would have them (`cue.rs`; an `.m3u` opens its first disc), and PICO-8. A *native*
+game (`native.rs`) is a program of its own that draws and plays by itself: the host gives it
+the display, speaks to it over a control socket and carries the pad across as `pad` lines.
+
+## The picture and the sound
+
+`screen.rs` puts the console's RGB565 frame on the TV as Settings › Obraz says — whole
+multiples or the whole height, the pixels' original aspect, letterboxed on black — with
+single-pass GLES 2 shaders written for the VideoCore IV and Mali (`shaders.rs`: sharp
+bandlimited bilinear, or the 5-tap edge-directed upscale). `backdrop.rs` fills the bars with
+the frame itself: averaged down on the CPU, blurred, eased frame to frame so a flash doesn't
+flicker the sides. `pace.rs` is Przyspieszenie and Licznik wydajności: a refresh runs as many
+core frames as the speed asks — the last one shown and heard — and at "fast" a frame runs only
+while it still ends before the refresh must be drawn, so the display keeps every refresh.
+`sound.rs` talks to ALSA with raw PCM ioctls (the image carries no alsa-lib): the handheld's
+codec, or the vc4 HDMI controller, whose IEC 958 subframes — sync preamble, 24 bits of sound,
+status bit and parity in a 32-bit word — the host builds itself.
+
+## Saves, achievements, the menu
+
+Saves live in the current profile's folder (`docs/ui.md`):
+`/data/users/<id>/saves/<console>/<game>/` with `sram` (the cartridge's own save), `qr` (Quick
+Resume: the machine as the game was left) and its `qr.ppm` frame, `state-<n>` states from the
+game's menu, and `time`, the seconds played. A save whose size is not the game's save memory is
+refused rather than cut or padded. RetroAchievements (`ra.rs`, [docs/cheevos.md](cheevos.md)):
+while a player is logged in, the set the network side fetched (the console's, shared) is judged
+over the core's memory after every frame, and each unlock goes to the player's queue, synced
+before it is said in the corner; softcore only, as RetroAchievements gives hardcore to approved
+emulators alone. The Xbox button opens the game's menu, which the front draws: the game stands
+still, its frame goes over to the front and comes back with the choice.
+
+The card's layout and the environment the front passes (`SOLHOST_SAVES`, `SOLHOST_MENU`,
+`SOL_PLAYING`, …) belong to the console's image, whose system service — `sold` — is not in this
+repository; without the front, the host still runs a game from a shell.
+
+## Tools and verification
+
+`tools/gpu-probe/` asks a board's drivers what they really expose (EGL/GLES and Vulkan, pure
+Rust, loading the vendor libraries at run time). `tools/pi-run.sh` builds the host for a Pi
+with [solui's cross-linker](../solui/tools/pi-build.sh), waits for no other run to hold the
+board and plays a list of games there, with their saves kept out of the console's own.
+
+`LIBGL_ALWAYS_SOFTWARE=1 cargo test -p solhost` — 77 unit tests (the save layout and its
+refusals, the CUE sheets and their LBAs, the pacing, the picture's placement, the archives)
+plus 14 runtime ones that run the **real binary** headless: a tiny mapper-0 cartridge painted
+red through the NES core, EGL presentation offscreen and Quick Resume, archives taken apart
+(empty one refused), the handheld's runtime with its menu and resume, and the front's and the
+archive's game tables checked against each other — the Game Gear's being wider on purpose, as
+its card is a Master System card.

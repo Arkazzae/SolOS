@@ -1073,6 +1073,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "solhost"
+version = "0.1.0"
+dependencies = [
+ "archive",
+ "cheevos",
+ "disc",
+ "gb",
+ "gba",
+ "glow",
+ "libc",
+ "md",
+ "n64",
+ "nes",
+ "pce",
+ "pico8",
+ "psx",
+ "sms",
+ "snes",
+ "solui",
+]
+
+[[package]]
 name = "solui"
 version = "0.1.0"
 dependencies = [

@@ -117,7 +117,7 @@ The cost is mostly work done every machine cycle (APU, timer, PPU).
 
 ## On the console
 
-The game host (not published yet) runs Game Boy and Game Boy Color games; the model is chosen with
+The game host (`host/`) runs Game Boy and Game Boy Color games; the model is chosen with
 `Model::detect`. By default the pad's buttons sit where the console's buttons are (the Xbox pad's bottom button is Nintendo's B);
 the Buttons in games setting can map them by letter instead.
 

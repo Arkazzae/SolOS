@@ -173,7 +173,7 @@ instructions on each. If a game turns out heavier, the next step is cheaper opco
 
 ## On the console
 
-The game host (not published yet) runs GBA games. Advance Wars and Golden Sun hold 60 fps there; across those
+The game host (`host/`) runs GBA games. Advance Wars and Golden Sun hold 60 fps there; across those
 two and Super Mario Bros. 3 the core takes 6–11 ms per frame. Golden Sun saves its flash memory.
 
 ## Next

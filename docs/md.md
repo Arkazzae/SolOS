@@ -53,7 +53,7 @@ cargo run --release -p md --example run-md -- /tmp/sol-md.md 180 /tmp/sol-md.ppm
 
 ## Host and library
 
-The console's game host (not published yet) runs the core from a game file in the console's Mega Drive folder; the
+The console's game host (`host/`) runs the core from a game file in the console's Mega Drive folder; the
 ids `megadrive` and `genesis` work too. Its scanner recognises those folders and the `.md`, `.gen`, `.smd` and `.bin`
 files. The host centres the active picture
 (256/320 × 224/240) in a fixed 320 × 240 texture, so a VDP mode change does not rebuild the display. For PAL it
@@ -75,7 +75,7 @@ transactions):
 - [SingleStepTests/z80](https://github.com/SingleStepTests/z80), `v1`: 1,604 files (an opcode with its prefixes),
   1,000 tests each, 1,604,000 in all (commit `ebe1875`).
 
-The Z80 is its own crate, `shared/z80`, which the Master System and Game Gear core (not published yet) uses too; its
+The Z80 is its own crate, `shared/z80`, which the Master System and Game Gear core (`cores/sms`) uses too; its
 harness is `shared/z80/src/sst.rs` and `singlestep.rs`, and the 68000's is test-only code in `cores/md/src/sst.rs` and
 `cpu/singlestep.rs`. Both add `serde_json` (and `flate2` for the 68000's `.gz` files) as dev-dependencies and nothing to
 the library. The data is about 2 GB and stays out of the repository: clone the two suites and point

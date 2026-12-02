@@ -1,0 +1,6 @@
+# Test ROMs and vectors, fetched by fetch.sh and the scripts beside it; not ours to commit.
+*.bin
+*.json
+*.sfc
+gsu/
+__pycache__/

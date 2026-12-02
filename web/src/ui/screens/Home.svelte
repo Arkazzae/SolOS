@@ -1,7 +1,7 @@
 <script lang="ts">
   // Start, as the console's: the headline column on the left with the hints, a rail of games (Quick
-  // Resume and the last played first) and a rail of the library's consoles. With no games yet, Welcome:
-  // where games come from, and the button that brings them.
+  // Resume and the last played first) and a rail of the library's consoles. With no games yet, Welcome
+  // in one column: the button that brings games, a friend's room beside it, and where games come from.
   import type { Game } from '../../engine/store.ts';
   import { SYSTEMS } from '../../engine/systems.ts';
   import { t } from '../../lib/text.svelte.ts';
@@ -55,32 +55,23 @@
     return true;
   }
 
+  // Only what has no button on the screen: the focused card draws Play and Details, the bar LB and RB.
   const hints = $derived<Hint[]>(
     focused
-      ? [
-          { actions: ['a'], label: resumes(focused) ? t.resume : t.play },
-          ...(resumes(focused) ? [{ actions: ['y'], label: t.startOver } satisfies Hint] : []),
-          { actions: ['menu'], label: t.details },
-          { actions: ['lb', 'rb'], label: t.sections },
-        ]
-      : [{ actions: ['a'], label: t.select }, { actions: ['lb', 'rb'], label: t.sections }],
+      ? resumes(focused) ? [{ actions: ['y'], label: t.startOver }] : []
+      : [{ actions: ['a'], label: t.select }],
   );
 </script>
 
 <div class="home" bind:this={root} use:layer={handle}>
-  <div class="home-col">
-    {#if library.games.length}
+  {#if library.games.length}
+    <div class="home-col">
       <h1 class="h-xl">{t.keepPlaying}</h1>
       <p class="lead">{t.homeLead}</p>
-    {:else}
-      <h1 class="h-l home-welcome">{t.welcome(profileName(currentProfile()))}</h1>
-      <p class="lead">{t.welcomeLead}</p>
-    {/if}
-    <Hints {hints} column />
-    <button class="btn" data-nav onclick={() => (online.open = true)}>{t.joinRoom}</button>
-  </div>
+      <button class="btn home-join" data-nav onfocus={() => focusOn(null, HUE_NONE)} onclick={() => (online.open = true)}>{t.joinRoom}</button>
+      <Hints {hints} column />
+    </div>
 
-  {#if library.games.length}
     <div class="rows">
       <section class="rail" aria-label={t.keepPlaying}>
         <div class="track">
@@ -131,12 +122,16 @@
     </div>
   {:else}
     <div class="welcome">
-      <button class="press-a" data-nav data-first onfocus={() => (view.hue = HUE_NONE)} onclick={pickGames}>
-        <span class="g g-xl g-ico"><Icon name="upload" /></span><span>{t.chooseFiles}</span>
-      </button>
-      <p class="foot">{t.orDrop}</p>
+      <h1 class="h-l">{t.welcome(profileName(currentProfile()))}</h1>
+      <p class="lead">{t.firstGamesLead}</p>
+      <div class="cta-row welcome-acts">
+        <button class="press-a" data-nav data-first onfocus={() => focusOn(null, HUE_NONE)} onclick={pickGames}>
+          <span class="g g-xl g-ico"><Icon name="upload" /></span><span>{t.chooseFiles}</span>
+        </button>
+        <button class="cta-2 welcome-join" data-nav onfocus={() => focusOn(null, HUE_NONE)} onclick={() => (online.open = true)}>{t.joinRoom}</button>
+      </div>
       <ConsoleList />
-      <p class="tip"><Icon name="info" /><span>{t.privacy}</span></p>
     </div>
+    <div class="home-hints"><Hints {hints} /></div>
   {/if}
 </div>

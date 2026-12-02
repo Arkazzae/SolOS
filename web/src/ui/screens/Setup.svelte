@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The first run, as the console's setup: a progress line on top, one question a screen. The language
-  // (English first), the profile's name, then the first games.
+  // The first run, as the console's setup: a progress line on top, one question a screen, anchored where
+  // Start's headline will be. The language (English first), the profile's name, then the first games.
   import { NAME_MAX } from '../../engine/store.ts';
   import { LANG_NAMES, LANGS, type Lang, t } from '../../lib/text.svelte.ts';
   import { HUE_NONE } from '../consoles.ts';
@@ -92,11 +92,10 @@
     {:else if step === 'profile'}
       <h1 class="h-l">{t.whoPlays}</h1>
       <p class="lead">{t.whoPlaysLead}</p>
-      <label class="field-row">
-        <span class="eyebrow">{t.yourName}</span>
-        <input class="field" data-nav bind:this={field} bind:value={name} maxlength={NAME_MAX} placeholder={t.namePlaceholder} autocomplete="nickname" spellcheck="false" />
-      </label>
-      <button class="press-a" data-nav onclick={makeProfile}><Glyph action="a" /><span>{t.next}</span></button>
+      <div class="setup-name">
+        <input class="field" data-nav bind:this={field} bind:value={name} aria-label={t.yourName} maxlength={NAME_MAX} placeholder={t.namePlaceholder} autocomplete="nickname" spellcheck="false" />
+        <button class="press-a" data-nav onclick={makeProfile}><Glyph action="a" /><span>{t.next}</span></button>
+      </div>
     {:else}
       <h1 class="h-l">{t.firstGames}</h1>
       <p class="lead">{t.firstGamesLead}</p>
@@ -105,11 +104,9 @@
         <button class="cta-2 setup-later" data-nav onclick={done}>{t.later}</button>
       </div>
       <ConsoleList />
-      <p class="tip"><Icon name="info" /><span>{t.privacy}</span></p>
     {/if}
   </div>
 
-  <Hints hints={step === 'profile'
-    ? [{ actions: ['a'], label: t.next }, { actions: ['b'], label: t.back }]
-    : [{ actions: ['a'], label: t.select }]} />
+  <!-- Next is drawn on its button, so the profile step hints only what has no button. -->
+  <Hints hints={step === 'profile' ? [{ actions: ['b'], label: t.back }] : [{ actions: ['a'], label: t.select }]} />
 </div>

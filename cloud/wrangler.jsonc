@@ -1,0 +1,15 @@
+// Sol OS cloud. The bucket has a default name and no id, so the Deploy to
+// Cloudflare button (and plain `wrangler deploy`) creates it on the account.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "sol-cloud",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-10-01",
+	"observability": { "enabled": true },
+	"r2_buckets": [{ "binding": "SAVES", "bucket_name": "sol-saves" }],
+	"vars": {
+		// Versions kept of each save, and backups kept of each console.
+		"VERSIONS_KEPT": 5,
+		"BACKUPS_KEPT": 8
+	}
+}

@@ -1,0 +1,3 @@
+# The token the console sends with every request: at least 16 characters,
+# e.g. from `openssl rand -hex 24`. The deploy page asks for it.
+SOL_TOKEN=

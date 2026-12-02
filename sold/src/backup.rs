@@ -1,5 +1,5 @@
 //! Backups in the cloud: the settings and every profile's own files in one tar
-//! file. Only what docs/sold.md lists goes in, and only that comes back out: a
+//! file. Only what docs/cloud.md lists goes in, and only that comes back out: a
 //! backup returns from the cloud, so it must not be able to write the token, the
 //! pads' keys or anything else on the card.
 

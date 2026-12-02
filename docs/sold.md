@@ -34,8 +34,9 @@ directory for scripts.
   address and token in `/data/cloud/config` and everything moves by the cloud protocol the
   service speaks (API v2): saves keyed by profile, SHA-256 of content, a journal so the same
   file on card and cloud is recognized, `resolve` to say which side wins. **backup** keeps the
-  card's save tree as dated backups. The server itself is not part of this repository; the
-  console only ever talks the protocol, to any address given.
+  card's save tree as dated backups. The server is `cloud/` — a Cloudflare Worker over an R2 bucket the
+  owner deploys on their own account; the protocol, the `/data` layout and the conflict rules are the
+  contract in [docs/cloud.md](cloud.md), which the Worker and `sold` both follow exactly.
 - **games** recognizes what is on the card from the tables in `sold/gamedb` — a trimmed copy
   of [libretro-database](https://github.com/libretro/libretro-database) (CC BY-SA 4.0, see the
   folder's README; `tools/gamedb.py` regenerates them from a pinned commit). A game is what
@@ -77,6 +78,6 @@ that never reaches the account file), the update tar and its slots, CUE playlist
 the panel's requests, the pacing of the splash bar. Nothing needs the board: `SOL_DATA` puts
 every file in a temporary directory.
 
-Not published here: the cloud server behind the protocol, the board images that package all of
-this together, and the art packs behind third-party accounts — the interfaces they meet
-(`cloud link`, the update tar, `media/gamedb.pack`) are the ones above.
+Not published here: the board images that package all of this together, and the art packs behind
+third-party accounts — the interfaces they meet (`cloud link`, the update tar, `media/gamedb.pack`)
+are the ones above.

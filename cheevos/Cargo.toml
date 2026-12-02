@@ -1,0 +1,13 @@
+[package]
+name = "cheevos"
+version = "0.1.0"
+edition = "2024"
+description = "RetroAchievements for Sol OS: a game's hash, its achievements judged over the emulated memory, the Connect API"
+license = "MIT"
+publish = false
+
+# Pure Rust and no network I/O: the game host judges over it, the panel that owns the account sends its
+# requests. The PlayStation's hash reads a CHD through shared/disc, which both take too.
+[dependencies]
+disc = { path = "../shared/disc" }
+archive = { path = "../shared/archive" }

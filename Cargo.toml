@@ -3,6 +3,7 @@
 # web/core puts them behind one interface for the browser, as WebAssembly.
 [workspace]
 members = [
+    "cheevos",
     "cores/gb",
     "cores/gba",
     "cores/md",
@@ -15,6 +16,7 @@ members = [
     "cores/snes",
     "netplay/server",
     "netplay/relay",
+    "shared/archive",
     "shared/netplay",
     "shared/disc",
     "shared/savestate",

@@ -10,6 +10,11 @@ root=$tmp/root
 unsquashfs -no-progress -processors 2 -d "$root" "$images/rootfs.squashfs" etc usr lib bin sbin root
 grep -qx 'BOARD=zero2w' "$root/etc/sol-board"
 grep -q 'sol-frontend' "$root/etc/inittab"
+if compgen -G "$root/usr/lib/libstdc++.so.*-gdb.py" >/dev/null ||
+	grep -ralF -- "$PWD/" "$root"; then
+	echo "Build host paths or debugger helpers in release" >&2
+	exit 1
+fi
 for f in usr/sbin/dropbear root/.ssh/authorized_keys etc/sol-wifi-seed.conf etc/init.d/S40usbgadget; do
 	[ ! -e "$root/$f" ] || { echo "Development file in release: $f" >&2; exit 1; }
 done

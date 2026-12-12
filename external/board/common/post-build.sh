@@ -19,6 +19,10 @@ set -e
 
 BOARD_DIR=$2
 
+# The external toolchain ships a debugger helper with absolute host paths.
+# Keep it in the SDK only.
+rm -f "$TARGET_DIR"/usr/lib/libstdc++.so.*-gdb.py
+
 mkdir -p "$TARGET_DIR/boot" "$TARGET_DIR/data" "$TARGET_DIR/games"
 # Earlier builds left a link here.
 [ -L "$TARGET_DIR/var/lib/bluetooth" ] && rm "$TARGET_DIR/var/lib/bluetooth"

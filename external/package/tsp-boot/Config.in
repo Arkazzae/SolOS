@@ -1,0 +1,11 @@
+config BR2_PACKAGE_TSP_BOOT
+	bool "tsp-boot"
+	depends on BR2_aarch64
+	help
+	  The TrimUI Smart Pro's boot chain as its stock firmware has
+	  it: boot0, the U-Boot package (U-Boot, ARM
+	  Trusted Firmware, the SCP firmware and the board's device
+	  tree) and the stock Linux 4.9.191 kernel, prebuilt by TrimUI,
+	  whose source is not published. Fetched from Knulli's
+	  repositories at a pinned commit; nothing of it is in Sol's
+	  tree. The board's post-image script lays them out on the card.

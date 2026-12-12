@@ -1,0 +1,58 @@
+#!/bin/sh
+#
+# Wi-Fi on the TrimUI Smart Pro (the Pis' S41wifi with its own driver): the
+# XR829's three modules, from the stock kernel's build (tsp-firmware), once a
+# network has been saved (/data/wifi/wpa_supplicant.conf), or when sold asks
+# (up). wpa_supplicant joins and udhcpc asks for an address in the
+# background, off the path to the first frame. A development build may carry
+# a network to join (/etc/sol-wifi-seed.conf, post-build.sh's SOL_WIFI_SEED),
+# saved here when none is, so a handheld with no picture is still reachable
+# over SSH.
+
+CONF=/data/wifi/wpa_supplicant.conf
+SEED=/etc/sol-wifi-seed.conf
+MODULES=/lib/modules/4.9.191/extra
+
+start() {
+	if [ ! -e /sys/class/net/wlan0 ]; then
+		for m in xradio_mac_tsp xradio_core_tsp xradio_wlan_tsp; do
+			grep -q "^$m " /proc/modules || insmod $MODULES/$m.ko || return 1
+		done
+	fi
+	for i in $(seq 25); do
+		[ -e /sys/class/net/wlan0 ] && break
+		usleep 200000
+	done
+	if [ ! -e /sys/class/net/wlan0 ]; then
+		echo "sol: wifi: no wlan0" > /dev/kmsg
+		return 1
+	fi
+	wpa_supplicant -B -i wlan0 -c $CONF -P /run/wpa_supplicant.pid > /dev/null || return 1
+	udhcpc -i wlan0 -b -p /run/udhcpc.wlan0.pid > /dev/null 2>&1
+	addr=$(ip -4 -o addr show dev wlan0 | awk '{ print $4 }')
+	echo "sol: wifi: wlan0 ${addr:-has no address yet}" > /dev/kmsg
+}
+
+stop() {
+	[ -f /run/udhcpc.wlan0.pid ] && kill "$(cat /run/udhcpc.wlan0.pid)" 2>/dev/null
+	[ -f /run/wpa_supplicant.pid ] && kill "$(cat /run/wpa_supplicant.pid)" 2>/dev/null
+}
+
+case "$1" in
+start)
+	if [ ! -e $CONF ] && [ -e $SEED ]; then
+		mkdir -p ${CONF%/*} && cp $SEED $CONF
+	fi
+	grep -qs '^network=' $CONF && start &
+	;;
+up)
+	start &
+	;;
+stop)
+	stop
+	;;
+*)
+	echo "Usage: $0 {start|up|stop}"
+	exit 1
+	;;
+esac

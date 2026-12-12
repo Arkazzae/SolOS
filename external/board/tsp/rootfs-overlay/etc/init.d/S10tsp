@@ -1,0 +1,47 @@
+#!/bin/sh
+#
+# The TrimUI Smart Pro's own drivers and daemons, which its
+# stock kernel does not load by itself (no hotplug daemon here):
+#
+# - the GPU: PowerVR's services (pvrsrvkm) and display class (dc_sunxi), which
+#   EGL's null window system draws through; both DDK 1.19@6345021, as the
+#   user-space driver (tsp-gpu);
+# - the pad: TrimUI's trimui_inputd reads the pad's microcontroller on a UART
+#   and makes it an input device, which solui knows by its name
+#   (/etc/sol-handheld). It keeps the sticks' calibration in /mnt/UDISK, a
+#   link to /data/tsp here, seeded with the stock defaults on the first start.
+#
+# The sound card is left as NextUI leaves it at the start (its InitSettings):
+# the channels in their order (DAC Swap off), the headphone stage and the
+# digital volume at their loudest (their 0); the volume itself is solui's
+# (Settings), which sets the digital volume from then on. The line output, which
+# feeds the speakers' amplifier, is switched on: the stock kernel leaves it off,
+# and with no output on the codec takes no samples (every write failed, EIO, on
+# the unit, until LINEOUT Switch was on). Its own volume goes to its 0 dB (31;
+# the kernel leaves 26, -7.5 dB, which NextUI and Knulli keep): the speakers at
+# their loudest at the top of Settings' volume (the owner, on the unit).
+
+MODULES=/lib/modules/4.9.191/extra
+
+case "$1" in
+start)
+	insmod $MODULES/pvrsrvkm.ko && insmod $MODULES/dc_sunxi.ko ||
+		echo "sol: tsp: no GPU driver" > /dev/kmsg
+	mkdir -p /data/tsp
+	for f in joypad.config joypad_right.config; do
+		[ -f /data/tsp/$f ] || cp /usr/share/tsp/$f /data/tsp/$f
+	done
+	trimui_inputd > /dev/null 2>&1 &
+	for c in "DAC Swap=Off" "Headphone=0" "digital volume=0" "LINEOUT=on" "LINEOUT volume=31"; do
+		amixer -q -c audiocodec sset "${c%%=*}" "${c#*=}" 2>/dev/null ||
+			echo "sol: tsp: no mixer control ${c%%=*}" > /dev/kmsg
+	done
+	;;
+stop)
+	killall trimui_inputd 2>/dev/null
+	;;
+*)
+	echo "Usage: $0 {start|stop}"
+	exit 1
+	;;
+esac

@@ -1,0 +1,12 @@
+#!/bin/sh
+#
+# Release builds: the USB OTG port as a host port, e.g. for a wired gamepad
+# (dev builds use it for the network link instead, see S40usbgadget). The
+# controller takes over half a second to initialise, so it loads in the
+# background rather than built into the kernel.
+
+case "$1" in
+start)
+	modprobe dwc2 &
+	;;
+esac

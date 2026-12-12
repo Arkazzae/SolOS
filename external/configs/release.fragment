@@ -1,0 +1,11 @@
+# Release build, applied on top of any board's defconfig (make
+# VARIANT=release): no serial console, development network link or SSH.
+# BR2_SOL_DEV is not set
+# BR2_PACKAGE_DROPBEAR is not set
+# BR2_TARGET_GENERIC_GETTY is not set
+# BR2_PACKAGE_LIBDRM_INSTALL_TESTS is not set
+# BR2_PACKAGE_KMSCUBE is not set
+# BR2_PACKAGE_BLUEZ5_UTILS_MONITOR is not set
+# BR2_PACKAGE_IW is not set
+# BR2_PACKAGE_WPA_SUPPLICANT_CLI is not set
+BR2_TARGET_GENERIC_ISSUE="Sol OS"

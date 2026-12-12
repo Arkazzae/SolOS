@@ -1,0 +1,38 @@
+# post-image.sh fills in the boot partition's files and the board's size for
+# it (board.env).
+image boot.vfat {
+	vfat {
+		files = {
+@BOOT_FILES@
+		}
+	}
+
+	size = @BOOT_SIZE@
+}
+
+# Boot, then the two system slots. The data and games partitions are added
+# in the free space on first boot (S05storage), so the games partition can
+# fill whatever card the image lands on.
+image sdcard.img {
+	hdimage {
+		# SD cards erase in blocks of a few MB; start partitions on 4 MiB.
+		align = 4M
+	}
+
+	partition boot {
+		partition-type = 0xC
+		bootable = "true"
+		image = "boot.vfat"
+	}
+
+	partition rootfs-a {
+		partition-type = 0x83
+		image = "rootfs.squashfs"
+		size = 256M
+	}
+
+	partition rootfs-b {
+		partition-type = 0x83
+		size = 256M
+	}
+}

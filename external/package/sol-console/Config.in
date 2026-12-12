@@ -1,0 +1,10 @@
+config BR2_PACKAGE_SOL_CONSOLE
+	bool "Sol OS console"
+	depends on BR2_PACKAGE_HOST_RUSTC_TARGET_ARCH_SUPPORTS
+	depends on BR2_PACKAGE_HAS_LIBEGL
+	depends on BR2_TOOLCHAIN_HAS_THREADS && BR2_USE_MMU
+	select BR2_PACKAGE_HOST_RUSTC
+	select BR2_PACKAGE_DBUS
+	help
+	  Build the frontend, game host and system service together
+	  from the Sol OS Cargo workspace.

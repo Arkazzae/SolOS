@@ -1,0 +1,11 @@
+#!/bin/bash
+. "$SOL_TEST_FAKES/_lib.bash"
+note_call "$@"
+for dir; do
+	[ -e "$STATE/mounted.${dir##*/}" ] || { echo "umount: $dir: not mounted" >&2; exit 1; }
+	flush "$dir"
+	chmod -R u+w "$dir"
+	find "$dir" -mindepth 1 -delete
+	chmod a-w "$dir"
+	rm "$STATE/mounted.${dir##*/}"
+done

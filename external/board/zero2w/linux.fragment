@@ -1,0 +1,7 @@
+# Raspberry Pi Zero 2 W, on top of bcm2709_defconfig and common/linux.fragment.
+
+# The HDMI's DDC bus, which carries the EDID, for the first frame.
+CONFIG_I2C_BCM2835=y
+
+# The old out-of-tree USB driver: dwc2 drives the OTG port.
+# CONFIG_USB_DWCOTG is not set

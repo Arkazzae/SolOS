@@ -1,0 +1,11 @@
+# Sol OS - Raspberry Pi Zero 2 W firmware settings shared by both system
+# slots. config.txt and tryboot.txt include this file; device tree overlays
+# are listed there, as they load per slot. It has no second copy and is the
+# same in dev and release builds, so a trial of one build never changes the
+# other: whatever differs between them goes in slot.txt.
+
+# Fast boot: no rainbow splash, no settle delay
+disable_splash=1
+boot_delay=0
+
+disable_overscan=1

@@ -1,0 +1,55 @@
+#!/bin/sh
+#
+# Wi-Fi, once a network has been saved (/data/wifi/wpa_supplicant.conf): the
+# driver loads, wpa_supplicant joins the network and udhcpc asks it for an
+# address, all in the background, off the path to the first frame. With no
+# network saved the radio stays off and leaves its air time to the pads'
+# Bluetooth, which shares the chip.
+#
+# The file is wpa_supplicant's own: its control socket in /run/wpa_supplicant
+# lets sold scan, join and forget networks, and update_config=1 lets it save
+# them back to /data. A scan writes the file before any network is saved, so
+# what starts Wi-Fi here is a network block in it, not the file.
+
+CONF=/data/wifi/wpa_supplicant.conf
+
+start() {
+	modprobe brcmfmac || return 1
+	# The driver loads the chip's firmware before the interface appears.
+	for i in $(seq 25); do
+		[ -e /sys/class/net/wlan0 ] && break
+		usleep 200000
+	done
+	if [ ! -e /sys/class/net/wlan0 ]; then
+		echo "sol: wifi: no wlan0" > /dev/kmsg
+		return 1
+	fi
+	wpa_supplicant -B -i wlan0 -c $CONF -P /run/wpa_supplicant.pid > /dev/null || return 1
+	# udhcpc returns once it has a lease, or gives up waiting and goes on
+	# trying in the background; either way it stays to renew the lease.
+	udhcpc -i wlan0 -b -p /run/udhcpc.wlan0.pid > /dev/null 2>&1
+	addr=$(ip -4 -o addr show dev wlan0 | awk '{ print $4 }')
+	echo "sol: wifi: wlan0 ${addr:-has no address yet}" > /dev/kmsg
+}
+
+stop() {
+	[ -f /run/udhcpc.wlan0.pid ] && kill "$(cat /run/udhcpc.wlan0.pid)" 2>/dev/null
+	[ -f /run/wpa_supplicant.pid ] && kill "$(cat /run/wpa_supplicant.pid)" 2>/dev/null
+}
+
+case "$1" in
+start)
+	grep -qs '^network=' $CONF && start &
+	;;
+up)
+	# Wi-Fi now, network or not: sold, to scan or join.
+	start &
+	;;
+stop)
+	stop
+	;;
+*)
+	echo "Usage: $0 {start|up|stop}"
+	exit 1
+	;;
+esac

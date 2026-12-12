@@ -1,0 +1,16 @@
+# Sol OS board, for the boot scripts: Raspberry Pi Zero 2 W.
+BOARD=zero2w
+# The SoC's free-running 1 MHz system timer (low word), which counts from
+# reset, before the firmware.
+STC=0x3F003004
+# Development USB link (S40usbgadget): the subnet, with the Pi at .1 and the
+# PC at .2, and the first five bytes of the two MACs.
+USB_NET=192.168.7
+USB_MAC=02:53:4f:4c:00
+# The overclock Settings › Podkręcanie offers (sol-oc): the
+# ARM's clock in MHz, 30 % over the board's own 1000, and the firmware lines
+# that give it. 1300 MHz does not start without over_voltage on most boards,
+# 4 (+0.1 V) is enough on the ones reported; 5 leaves a margin. sdram_freq
+# stays: 500 was not stable with the ARM raised.
+OC_MHZ=1300
+OC_CONFIG="arm_freq=1300 over_voltage=5"

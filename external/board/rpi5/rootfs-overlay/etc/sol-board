@@ -1,0 +1,11 @@
+# Sol OS board, for the boot scripts: Raspberry Pi 5.
+BOARD=rpi5
+# The SoC's free-running 1 MHz system timer (low word): timer@7c003000 in
+# bcm2712.dtsi, behind the 0x10_0000_0000 bus range. Read on the board, it
+# runs about 7 s ahead of the kernel's uptime, the EEPROM bootloader's time.
+STC=0x107c003004
+# Development USB link on the USB-C port (S40usbgadget): the subnet, with the
+# Pi at .1 and the PC at .2, and the first five bytes of the two MACs. Not the
+# Zero 2 W's, so both can be on one PC.
+USB_NET=192.168.8
+USB_MAC=02:53:4f:4c:05

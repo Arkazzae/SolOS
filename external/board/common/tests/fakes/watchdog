@@ -1,0 +1,20 @@
+#!/bin/bash
+# With -F a feeder in the foreground until it is killed, as BusyBox's; without,
+# one feed (the real one goes to the background and feeds every 5 s).
+. "$SOL_TEST_FAKES/_lib.bash"
+if [[ " $* " == *" -F "* ]]; then
+	# Not counted for the power cut: it starts alongside the command it covers.
+	echo "[$(clock)] $name ${*//$ROOT/<root>}" >> "$STATE/calls"
+	event "FEEDER start"
+	touch "$STATE/feeding"
+	trap 'event "FEEDER stop"; rm -f "$STATE/feeding"; exit 0' TERM
+	while :; do
+		sleep 1 &
+		wait $!
+	done
+fi
+note_call "$@"
+# What the boot partition holds when the feeding starts, which says whether the
+# slot was committed first.
+event "FED boot: config.txt $(cat "$STATE/bootfs/config.txt" 2> /dev/null | cksum | cut -d' ' -f1)"
+touch "$STATE/fed"

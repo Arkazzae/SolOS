@@ -1,0 +1,4 @@
+#!/bin/bash
+. "$SOL_TEST_FAKES/_lib.bash"
+note_call "$@"
+exit 0

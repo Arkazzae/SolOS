@@ -1,0 +1,11 @@
+#!/bin/bash
+# The kernel log: the frontend's first frame is in it from $STATE/draw-at on.
+. "$SOL_TEST_FAKES/_lib.bash"
+note_call "$@"
+[ -e "$STATE/mounted.boot" ] && event "VIOLATION: dmesg with the boot partition mounted"
+echo "[    0.80] sol: userspace ready at 0.80s"
+draw=$(cat "$STATE/draw-at")
+if [ "$draw" != never ] && [ "$(clock)" -ge "$draw" ]; then
+	echo "[    3.21] sol: first frame at 3.21s"
+fi
+exit 0

@@ -1,0 +1,45 @@
+# Sol OS A/B boot: written as config.txt (the committed system slot) and as
+# tryboot.txt (the slot on trial, read instead of config.txt after a reboot
+# with the firmware's tryboot flag). The slot placeholder becomes a or b,
+# and post-image.sh keeps the "#if dev" or the "#if release" blocks,
+# depending on the build.
+
+# What the first-stage bootcode needs is here rather than in common.txt, so
+# booting does not depend on bootcode following include.
+arm_64bit=0
+kernel=zImage
+# Cut-down firmware: no video codecs or camera, which full KMS does not use.
+# It loads faster (0.85 MB instead of 3 MB, -0.35 s) and needs only 16 MB of
+# GPU memory, leaving 49 MB more RAM to Linux.
+start_file=start_cd.elf
+fixup_file=fixup_cd.dat
+gpu_mem=16
+
+# Read before os_prefix is set, so it comes from the top of the partition.
+include common.txt
+# The overclock kept (Settings › Podkręcanie, sol-oc): shared by both slots
+# and left as it is by updates; empty for the board's own clock.
+include oc.txt
+#if dev
+# Development serial console on GPIO14/15 (mini UART, ttyS0). Bluetooth keeps
+# the PL011 UART, which the gamepad link needs. Release builds drop this:
+# with the mini UART as console the firmware pins the VPU core clock.
+enable_uart=1
+#endif
+
+# Kernel, device tree and cmdline.txt come from the slot directory.
+os_prefix=@SLOT@/
+# os_prefix does not cover overlays on this firmware; name their directory
+# before the dtoverlay= lines, which load as they are read.
+overlay_prefix=@SLOT@/overlays/
+
+# Full KMS. CMA is set explicitly: the overlay default (256 MB) is half our RAM.
+dtoverlay=vc4-kms-v3d,cma-128
+#if dev
+# Development network link on the USB OTG port (USB gadget, see S40usbgadget).
+dtoverlay=dwc2,dr_mode=peripheral
+#endif
+#if release
+# The USB OTG port as a host port, e.g. for a wired gamepad.
+dtoverlay=dwc2,dr_mode=host
+#endif

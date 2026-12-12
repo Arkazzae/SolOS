@@ -1,0 +1,28 @@
+# What solui and solhost need to know of the TrimUI Smart Pro's hardware
+# (solui/src/handheld.rs). Taken from the stock firmware's tools
+# (NextUI, Knulli), not yet checked on a unit: a value found wrong there is
+# fixed here, without a new build of either program.
+
+# The built-in pad: a part of trimui_inputd's device name, and its codes
+# swapped to follow its letters (stock gives the bottom button, B, as
+# BTN_SOUTH, the Xbox pad's A).
+pad = trimui
+pad.swap-ab = 1
+pad.swap-xy = 1
+
+battery = /sys/class/power_supply/axp2202-battery
+charger = /sys/class/power_supply/axp2202-usb/online
+
+backlight = disp:/dev/disp
+backlight.levels = 6 10 16 32 48 64 96 128 192 255
+
+lights = /sys/class/led_anim
+lights.zones = lr m
+lights.scale = 60
+
+motor = gpio:227
+
+sound.card = audiocodec
+sound.volume = digital volume, reversed
+sound.mute = DAC volume 160
+speaker.mute = /sys/class/speaker/mute

@@ -1,0 +1,13 @@
+#!/bin/bash
+# Appends the partitions the card is set up to get ($STATE/newparts) to its
+# table; the kernel knows them after partx, or after the next start.
+. "$SOL_TEST_FAKES/_lib.bash"
+note_call "$@"
+if fails_now sfdisk; then
+	echo "sfdisk: injected failure" >&2
+	exit 1
+fi
+if [[ " $* " == *" --append "* ]]; then
+	cat > "$STATE/sfdisk.in"
+	cat "$STATE/newparts" >> "$STATE/table"
+fi

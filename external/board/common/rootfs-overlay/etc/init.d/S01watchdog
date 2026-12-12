@@ -1,0 +1,12 @@
+#!/bin/sh
+#
+# Arms the SoC watchdog (15 s) at the very start of boot without feeding it:
+# opening and closing the device leaves it running. S90slot starts feeding
+# it once the running system slot is the committed one, so a system on trial
+# that hangs, or never commits, is reset back to the previous slot.
+
+case "$1" in
+start)
+	: > /dev/watchdog
+	;;
+esac

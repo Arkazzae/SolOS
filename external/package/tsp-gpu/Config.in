@@ -1,0 +1,28 @@
+config BR2_PACKAGE_TSP_GPU
+	bool "tsp-gpu"
+	depends on BR2_aarch64
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	depends on BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_HAS_LIBEGL
+	select BR2_PACKAGE_HAS_LIBGLES
+	help
+	  Imagination's user-space driver for the TrimUI Smart Pro's
+	  PowerVR GE8300 (Rogue DDK 1.19@6345021), for fbdev: EGL 1.4
+	  with the null window system and OpenGL ES 2, as Allwinner
+	  ships it. Closed; fetched from knulli-cfw/ge8300-drivers.
+	  Its kernel half, pvrsrvkm.ko of the same DDK, is in
+	  tsp-firmware.
+
+if BR2_PACKAGE_TSP_GPU
+
+config BR2_PACKAGE_PROVIDES_LIBEGL
+	default "tsp-gpu"
+
+config BR2_PACKAGE_PROVIDES_LIBGLES
+	default "tsp-gpu"
+
+endif
+
+comment "tsp-gpu needs an aarch64 glibc toolchain with C++"
+	depends on BR2_aarch64
+	depends on !BR2_TOOLCHAIN_USES_GLIBC || !BR2_INSTALL_LIBSTDCPP

@@ -1,0 +1,7 @@
+config BR2_PACKAGE_SOL_TOOLS
+	bool "sol-tools"
+	help
+	  Small Sol OS system helpers. sol-reboot reboots with a restart
+	  command for the firmware, e.g. "0 tryboot" for A/B updates.
+	  Development builds also get sol-input, which presses keys on a
+	  virtual keyboard to drive the frontend without a pad.

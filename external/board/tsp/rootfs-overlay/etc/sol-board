@@ -1,0 +1,9 @@
+# Sol OS board, for the boot scripts: TrimUI Smart Pro.
+BOARD=tsp
+# A handheld: its own screen, pad, speakers and battery (solui's device.rs).
+FORM=handheld
+# Its stock kernel has no USB network gadget (ECM), so the development link
+# (S40usbgadget) does not come up; these only keep the shared scripts' values
+# apart from the Pis'. SSH listens on Wi-Fi in development builds.
+USB_NET=192.168.9
+USB_MAC=02:53:4f:4c:09

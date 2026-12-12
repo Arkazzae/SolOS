@@ -1,0 +1,65 @@
+# Sol OS kernel changes for every board, on top of the board's Raspberry Pi
+# defconfig. The board's own linux.fragment is applied after this one.
+CONFIG_LOCALVERSION="-sol"
+CONFIG_PREEMPT=y
+
+# Display, HDMI audio and CEC are needed for the first frame, so they are
+# built in rather than loaded by a hotplug daemon during boot.
+CONFIG_DRM=y
+CONFIG_DRM_VC4=y
+CONFIG_SND=y
+CONFIG_SND_SOC=y
+CONFIG_BACKLIGHT_CLASS_DEVICE=y
+CONFIG_REGULATOR_FIXED_VOLTAGE=y
+CONFIG_SENSORS_RASPBERRYPI_HWMON=y
+
+# Wired Xbox pads (xpad), with rumble: with no hotplug daemon nothing would
+# load the module when one is plugged in. Other USB pads are HID, built in.
+CONFIG_INPUT_JOYSTICK=y
+CONFIG_JOYSTICK_XPAD=y
+CONFIG_JOYSTICK_XPAD_FF=y
+CONFIG_INPUT_FF_MEMLESS=y
+CONFIG_USB_HID=y
+CONFIG_HID_GENERIC=y
+
+# No kernel text console on the TV: the first picture is the frontend's. This
+# also keeps the kernel from mode-setting HDMI at boot (about 0.5 s).
+# CONFIG_DRM_FBDEV_EMULATION is not set
+# CONFIG_FRAMEBUFFER_CONSOLE is not set
+
+# Read-only squashfs root (zstd) and the exFAT games partition.
+CONFIG_SQUASHFS=y
+CONFIG_EXFAT_FS=y
+
+# Tracing infrastructure: its trace_eval_sync initcall alone holds boot for
+# about 1.2 s on the Zero 2 W, and a console has no use for it.
+# CONFIG_FTRACE is not set
+
+# Built-in code a console has no use for. Less kernel to read from the SD
+# card and to initialise. debugfs, kallsyms and perf stay for development.
+# CONFIG_BPF_SYSCALL is not set
+# CONFIG_NFS_FS is not set
+# CONFIG_NFSD is not set
+# CONFIG_IPV6 is not set
+# CONFIG_XFRM_USER is not set
+# CONFIG_NETFILTER is not set
+# CONFIG_SECURITY is not set
+# CONFIG_AUDIT is not set
+# CONFIG_IO_URING is not set
+# CONFIG_CGROUPS is not set
+# CONFIG_KGDB is not set
+# CONFIG_KPROBES is not set
+# CONFIG_BLK_DEV_RAM is not set
+# CONFIG_IOSCHED_BFQ is not set
+# CONFIG_MQ_IOSCHED_KYBER is not set
+# CONFIG_USB_LAN78XX is not set
+# CONFIG_USB_NET_SMSC95XX is not set
+CONFIG_F2FS_FS=m
+CONFIG_SCSI=m
+CONFIG_USB_STORAGE=m
+
+# A system that crashes or locks up reboots (panic=3 on the command line), and
+# on a system slot on trial that means going back to the previous slot.
+CONFIG_PANIC_ON_OOPS=y
+CONFIG_SOFTLOCKUP_DETECTOR=y
+CONFIG_BOOTPARAM_SOFTLOCKUP_PANIC=1

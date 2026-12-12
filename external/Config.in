@@ -1,0 +1,37 @@
+menu "Sol OS"
+
+config BR2_SOL_DEV
+	bool "Development build"
+	default y
+	select BR2_PACKAGE_DROPBEAR
+	help
+	  Serial console on GPIO14/15, the board's development network
+	  link (on the Zero 2 W the OTG port as a USB gadget) and SSH on
+	  it. Release builds leave them out.
+
+config BR2_SOL_RPI_OVERLAYS
+	string "Device tree overlays"
+	depends on BR2_LINUX_KERNEL
+	help
+	  Device tree overlays the board's slot config loads (its
+	  dtoverlay= lines), built from our kernel and put in each
+	  system slot.
+
+config BR2_SOL_KMS
+	bool "KMS display backend"
+	depends on BR2_PACKAGE_HAS_LIBGBM
+	default y
+	select BR2_PACKAGE_LIBDRM
+	help
+	  DRM/GBM presentation for the Raspberry Pis. Disable for the
+	  TrimUI's PowerVR fbdev driver, which provides EGL without GBM.
+
+endmenu
+
+source "$BR2_EXTERNAL_SOL_PATH/package/sol-tools/Config.in"
+
+source "$BR2_EXTERNAL_SOL_PATH/package/sol-console/Config.in"
+
+source "$BR2_EXTERNAL_SOL_PATH/package/tsp-boot/Config.in"
+source "$BR2_EXTERNAL_SOL_PATH/package/tsp-firmware/Config.in"
+source "$BR2_EXTERNAL_SOL_PATH/package/tsp-gpu/Config.in"

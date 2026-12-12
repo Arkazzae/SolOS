@@ -1,0 +1,129 @@
+#!/bin/sh
+#
+# Overclocking (Settings › Podkręcanie in solui): the one
+# overclock the board offers, OC_MHZ and the firmware lines that give it,
+# OC_CONFIG, both in /etc/sol-board. The firmware reads them only at start,
+# from the boot partition:
+#
+# - oc.txt holds the overclock kept. config.txt and tryboot.txt include it
+#   (slot.txt); updates and deploys leave it as it is. Comments only: the
+#   board's own clock.
+# - A new overclock is tried first, for one start. `sol-oc try` writes
+#   tryboot.txt as config.txt with the overclock's lines after it and marks
+#   the trial in /data/oc.trial; then sol-reboot "0 tryboot" starts it. The
+#   firmware reads tryboot.txt once, and S90slot, which finds the running
+#   slot in config.txt already, commits nothing. If the board hangs or
+#   panics at that clock, the watchdog or panic=3 resets it, and the normal
+#   start that follows reads config.txt: the board's own clock, with the
+#   mark of a trial that did not come up (solui says so). A power cut does
+#   the same, as the tryboot flag does not outlive it.
+#
+#   sol-oc status   the clock oc.txt keeps (0: the board's own), and the one offered, in MHz
+#   sol-oc try      the offered clock for the next start only, which sol-reboot "0 tryboot" makes
+#   sol-oc keep     the offered clock kept in oc.txt, from the next start on
+#   sol-oc off      oc.txt without one: the board's own clock from the next start on
+#
+# SOL_BOOT names a directory to use instead of the boot partition, SOL_DATA
+# one instead of /data, SOL_BOARD a file instead of /etc/sol-board (tests).
+
+set -e
+
+. "${SOL_BOARD:-/etc/sol-board}"
+DATA=${SOL_DATA:-/data}
+
+usage() {
+	echo "usage: sol-oc status | try | keep | off" >&2
+	exit 2
+}
+
+[ $# -eq 1 ] || usage
+if [ -z "$OC_MHZ" ] || [ -z "$OC_CONFIG" ]; then
+	echo "sol-oc: this board offers no overclock" >&2
+	exit 1
+fi
+
+# The boot partition, mounted for the command unless it already is (ro: only
+# to read).
+mounted=
+open_boot() {
+	if [ -n "$SOL_BOOT" ]; then
+		BOOT=$SOL_BOOT
+		return
+	fi
+	BOOT=/boot
+	if ! grep -q ' /boot ' /proc/mounts; then
+		mount -t vfat -o "quiet${1:+,$1}" /dev/mmcblk0p1 /boot
+		mounted=1
+	fi
+}
+close_boot() {
+	if [ -n "$mounted" ]; then
+		umount /boot
+	fi
+}
+trap close_boot EXIT
+
+# A file on the boot partition replaced whole, from what comes in: written
+# beside it, then renamed over it, as S90slot does.
+put() {
+	cat > "$BOOT/$1.new"
+	sync
+	mv "$BOOT/$1.new" "$BOOT/$1"
+	sync
+}
+
+# The offered overclock's firmware lines, one a line.
+lines() {
+	for line in $OC_CONFIG; do
+		echo "$line"
+	done
+}
+
+# The clock oc.txt keeps, in MHz: its last arm_freq, else 0.
+kept() {
+	mhz=$(sed -n 's/^arm_freq=\([0-9][0-9]*\)$/\1/p' "$BOOT/oc.txt" 2> /dev/null | tail -n 1)
+	echo "${mhz:-0}"
+}
+
+prefix() {
+	sed -n 's|^os_prefix=||p' "$1"
+}
+
+case $1 in
+status)
+	open_boot ro
+	echo "$(kept) $OC_MHZ"
+	;;
+try)
+	open_boot
+	# tryboot.txt naming another slot is an update waiting for its trial start.
+	if [ "$(prefix "$BOOT/tryboot.txt")" != "$(prefix "$BOOT/config.txt")" ]; then
+		echo "sol-oc: an update waits to start; restart first" >&2
+		exit 1
+	fi
+	{
+		cat "$BOOT/config.txt"
+		echo
+		echo "# The overclock on trial (sol-oc try), for this start only."
+		echo "[all]"
+		lines
+	} | put tryboot.txt
+	echo "$OC_MHZ" > "$DATA/oc.trial.new"
+	mv "$DATA/oc.trial.new" "$DATA/oc.trial"
+	sync
+	;;
+keep)
+	open_boot
+	{
+		echo "# Sol OS overclock: $OC_MHZ MHz, kept (sol-oc keep). sol-oc off takes it away."
+		lines
+	} | put oc.txt
+	;;
+off)
+	open_boot
+	echo "# Sol OS overclock: none, the board's own clock (sol-oc off)." | put oc.txt
+	;;
+*)
+	usage
+	;;
+esac

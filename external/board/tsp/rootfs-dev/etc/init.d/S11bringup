@@ -1,0 +1,74 @@
+#!/bin/sh
+#
+# Development builds of the TrimUI Smart Pro collect boot diagnostics
+# even without a working display or network.
+#
+# - The stick lights go white here: the kernel, the root filesystem, /data
+#   and the GPU's modules (S10tsp) got this far. solui gives them the
+#   console's colour when it starts, so white that stays means solui never
+#   came up, and red, set 40 s on, means the boot scripts are done but solui
+#   is not running.
+# - 40 s and 120 s on, /data/bringup.txt (the previous start's is
+#   bringup-prev.txt) holds the kernel's log, the input devices, the lights'
+#   files, the sound card's controls and the network, for reading the card
+#   on a PC.
+#
+# The lights' files are NextUI's and Knulli's (led_anim), on its 0-60 scale
+# as solui writes them (handheld.rs); none has been seen on a unit yet, so
+# each write is tried only where the file is.
+
+LED=/sys/class/led_anim
+OUT=/data/bringup.txt
+
+light() {
+	for z in lr m; do
+		[ -e $LED/effect_rgb_hex_$z ] && echo $1 > $LED/effect_rgb_hex_$z
+		[ -e $LED/effect_cycles_$z ] && echo -1 > $LED/effect_cycles_$z
+	done
+	[ -e $LED/max_scale ] && echo 30 > $LED/max_scale
+	for z in lr m; do
+		[ -e $LED/effect_$z ] && echo 4 > $LED/effect_$z
+	done
+}
+
+section() {
+	echo
+	echo "== $1"
+	shift
+	"$@" 2>&1
+}
+
+report() {
+	{
+		echo "$(cat /etc/sol-version) · up $(cut -d' ' -f1 /proc/uptime) s"
+		section cmdline cat /proc/cmdline
+		section mounts cat /proc/mounts
+		section modules cat /proc/modules
+		section processes ps
+		section "input devices" cat /proc/bus/input/devices
+		section "device nodes" ls -l /dev/fb0 /dev/disp /dev/input /dev/ttyS0 /dev/ttyS1 /dev/ttyS3 /dev/ttyS4
+		section lights ls -l $LED
+		section "sound cards" cat /proc/asound/cards
+		section "codec controls" amixer -c audiocodec contents
+		section battery grep . /sys/class/power_supply/axp2202-battery/capacity \
+			/sys/class/power_supply/axp2202-battery/status /sys/class/power_supply/axp2202-usb/online
+		section network ip addr
+		section dmesg dmesg
+	} > $OUT.new
+	mv $OUT.new $OUT
+	sync
+}
+
+case "$1" in
+start)
+	light 3C3C3C
+	[ -f $OUT ] && mv $OUT ${OUT%.txt}-prev.txt
+	(
+		sleep 40
+		pidof solui > /dev/null || light 3C0000
+		report
+		sleep 80
+		report
+	) &
+	;;
+esac

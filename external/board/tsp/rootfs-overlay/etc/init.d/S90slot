@@ -1,0 +1,17 @@
+#!/bin/sh
+#
+# The TrimUI Smart Pro starts the slot U-Boot's environment names (sold update
+# switches it). Getting this far counts as a successful start: a
+# slot on trial is committed (sold slot commit clears its mark, so U-Boot does
+# not go back to the old slot), then the watchdog S01watchdog armed is fed. It
+# is fed even if the commit fails, so a broken environment never leaves the
+# handheld resetting; the slot then goes back at the next start.
+
+case "$1" in
+start)
+	(
+		sold slot commit 2>&1 | sed 's/^/sol: slot: /' > /dev/kmsg
+		watchdog -T 15 -t 5 /dev/watchdog
+	) &
+	;;
+esac

@@ -1,0 +1,29 @@
+#!/bin/sh
+#
+# Bluetooth is not needed for the first frame, so the whole stack starts in
+# the background. Probing the radio uploads its firmware patch over the UART,
+# which takes the better part of a second; meanwhile the Bluetooth core is
+# loaded, then D-Bus and bluetoothd start (their packages' scripts, renamed by
+# post-build.sh so rcS skips them), and bluetoothd picks the adapter up once
+# the radio is ready. The firmware passes the board's address in the device
+# tree (local-bd-address), which the kernel applies. Pairings are kept in
+# /data/bluetooth, bind-mounted over /var/lib/bluetooth on the read-only root.
+#
+# With no hotplug daemon nothing would load drivers when a gamepad connects,
+# so they load here too: uhid carries the devices bluetoothd's HID-over-GATT
+# plugin creates, and hid_microsoft drives Xbox controllers.
+
+case "$1" in
+start)
+	(modprobe hci_uart; modprobe uhid; modprobe hid_microsoft) &
+	mkdir -p -m 700 /data/bluetooth
+	mount --bind /data/bluetooth /var/lib/bluetooth
+	(modprobe bluetooth; /etc/init.d/dbus-daemon start; /etc/init.d/bluetoothd start) &
+	;;
+stop)
+	;;
+*)
+	echo "Usage: $0 {start|stop}"
+	exit 1
+	;;
+esac

@@ -1,0 +1,52 @@
+#!/bin/sh
+#
+# Logs the moment userspace is ready. The line lands in the kernel log with a
+# timestamp, so boot time can be read from the serial console without any
+# extra tools on the target.
+#
+# It also reads the SoC's free-running 1 MHz system timer, which starts at
+# reset, before the firmware, so the total includes the time spent before the
+# kernel. That works without the serial console, which slows the firmware.
+# The timer's address is the board's (STC in /etc/sol-board).
+#
+# Each boot is also appended to /data/boot.log (last 50 kept), so boots of a
+# build without SSH or a serial console can be read back afterwards, and
+# so is the frontend's first frame, which init starts after this script.
+
+LOG=/data/boot.log
+
+case "$1" in
+start)
+	read -r up _ < /proc/uptime
+	. /etc/sol-board
+	stc=$([ -n "$STC" ] && devmem "$STC" 32 2>/dev/null)
+	if [ -n "$stc" ]; then
+		total=$(printf "%d.%02d" $((stc / 1000000)) $((stc % 1000000 / 10000)))
+		msg="userspace ready at ${up}s, ${total}s after SoC reset"
+	else
+		msg="userspace ready at ${up}s"
+	fi
+	echo "sol: $msg" > /dev/kmsg
+	if [ -d /data/lost+found ]; then
+		boot="$(sed -n 's|.*root=\([^ ]*\).*|\1|p' /proc/cmdline) $(uname -v | cut -d' ' -f1)"
+		echo "$boot: $msg" >> $LOG
+		tail -n 50 $LOG > $LOG.new && mv $LOG.new $LOG
+		(
+			for i in $(seq 75); do
+				frame=$(dmesg | sed -n 's/.*sol: first frame at \([0-9.]*\)s.*/\1/p' | head -n 1)
+				[ -n "$frame" ] && break
+				sleep 0.2
+			done
+			[ -n "$frame" ] || exit
+			msg="first frame at ${frame}s"
+			# The firmware's time, before the kernel, is the same as above.
+			[ -n "$stc" ] && msg="$msg, $(awk "BEGIN { printf \"%.2f\", $frame + $stc / 1e6 - $up }")s after SoC reset"
+			echo "sol: $msg" > /dev/kmsg
+			echo "$boot: $msg" >> $LOG
+			# A slot on trial is reset by the watchdog 15 s in, before ext4
+			# would write the line out by itself.
+			sync
+		) &
+	fi
+	;;
+esac

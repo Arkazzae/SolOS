@@ -1,0 +1,16 @@
+#!/bin/bash
+# Repairs what mount-bad.ext4 stands for if the test says it can ($STATE/fsck-fixes).
+. "$SOL_TEST_FAKES/_lib.bash"
+note_call "$@"
+running
+if [ -e "$STATE/mount-bad.ext4" ]; then
+	if [ -e "$STATE/fsck-fixes" ]; then
+		rm "$STATE/mount-bad.ext4"
+		echo "soldata: FILE SYSTEM WAS MODIFIED"
+		exit 1
+	fi
+	echo "soldata: UNEXPECTED INCONSISTENCY; RUN fsck MANUALLY."
+	exit 4
+fi
+echo "soldata: clean"
+exit 0

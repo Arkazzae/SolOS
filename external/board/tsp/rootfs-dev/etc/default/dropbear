@@ -1,0 +1,2 @@
+# This board uses Wi-Fi for development. Require a public key.
+DROPBEAR_ARGS="-s"

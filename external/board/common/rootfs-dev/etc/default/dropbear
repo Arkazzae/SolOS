@@ -1,0 +1,3 @@
+# Key authentication only, bound to the development USB interface.
+. /etc/sol-board
+DROPBEAR_ARGS="-s -p $USB_NET.1:22"

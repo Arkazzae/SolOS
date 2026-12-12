@@ -1,0 +1,14 @@
+#!/bin/bash
+# solui's process id at the virtual time, from $STATE/solui: lines "MS PID" (PID
+# "-" for none) from when each holds.
+. "$SOL_TEST_FAKES/_lib.bash"
+note_call "$@"
+[ -e "$STATE/mounted.boot" ] && event "VIOLATION: pidof with the boot partition mounted"
+[ "$1" = solui ] || exit 1
+now=$(clock)
+pid=-
+while read -r from p; do
+	[ "$from" -le "$now" ] && pid=$p
+done < "$STATE/solui"
+[ "$pid" != - ] || exit 1
+echo "$pid"

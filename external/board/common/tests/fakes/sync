@@ -1,0 +1,7 @@
+#!/bin/bash
+. "$SOL_TEST_FAKES/_lib.bash"
+note_call "$@"
+for m in "$STATE"/mounted.*; do
+	[ -e "$m" ] && flush_named "${m##*mounted.}"
+done
+exit 0

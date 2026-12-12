@@ -1,0 +1,5 @@
+CONFIG_UDHCPD=y
+# Nothing runs in the background on a console: no system log, no cron.
+# CONFIG_SYSLOGD is not set
+# CONFIG_KLOGD is not set
+# CONFIG_CROND is not set

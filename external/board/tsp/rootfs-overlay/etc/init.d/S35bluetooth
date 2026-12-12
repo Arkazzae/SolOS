@@ -1,0 +1,31 @@
+#!/bin/sh
+#
+# Bluetooth on the TrimUI Smart Pro (the Pis' S35bluetooth with its own
+# radio): the XR829's Bluetooth half sits on UART1, attached by Realtek's
+# rtk_hciattach with its xradio protocol, as Knulli does; its firmware is
+# fw_xr829_bt.bin (tsp-firmware). Then D-Bus and bluetoothd, all in the
+# background, off the path to the first frame. The stock kernel has the
+# Bluetooth core, HCI over UART and uhid built in. Pairings are kept in
+# /data/bluetooth, bind-mounted over /var/lib/bluetooth on the read-only root.
+
+case "$1" in
+start)
+	mkdir -p -m 700 /data/bluetooth
+	mount --bind /data/bluetooth /var/lib/bluetooth
+	(
+		rtk_hciattach -n -s 115200 ttyS1 xradio > /dev/null 2>&1 &
+		for i in $(seq 25); do
+			[ -e /sys/class/bluetooth/hci0 ] && break
+			usleep 200000
+		done
+		/etc/init.d/dbus-daemon start
+		/etc/init.d/bluetoothd start
+	) &
+	;;
+stop)
+	;;
+*)
+	echo "Usage: $0 {start|stop}"
+	exit 1
+	;;
+esac

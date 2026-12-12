@@ -1,0 +1,18 @@
+#!/bin/bash
+# Virtual time: nothing sleeps, the clock moves. A slot whose watchdog was not
+# fed is reset when the clock gets to $STATE/reset-at (15 s after it was armed).
+. "$SOL_TEST_FAKES/_lib.bash"
+note_call "$@"
+case $1 in
+0.2) ms=200 ;;
+1) ms=1000 ;;
+2) ms=2000 ;;
+*) echo "fake sleep: unexpected argument $1" >&2; exit 1 ;;
+esac
+now=$(($(clock) + ms))
+echo $now > "$STATE/clock"
+if [ ! -e "$STATE/fed" ] && [ "$now" -ge "$(cat "$STATE/reset-at")" ]; then
+	event "RESET by the watchdog"
+	kill -9 -- "-$(cat "$STATE/pgid")"
+	/usr/bin/sleep 5
+fi

@@ -1,0 +1,2 @@
+# Sol OS overclock: none, the board's own clock. sol-oc writes this file
+# (Settings › Podkręcanie); config.txt and tryboot.txt include it.

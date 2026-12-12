@@ -1,0 +1,11 @@
+# Sol OS - Raspberry Pi 5 bootloader settings shared by both system slots.
+# config.txt and tryboot.txt include this file; device tree overlays are
+# listed there, as they load per slot. It has no second copy and is the same
+# in dev and release builds, so a trial of one build never changes the other:
+# whatever differs between them goes in slot.txt.
+
+disable_overscan=1
+
+# The active cooler's fan, under the kernel's thermal control. A game console
+# runs the CPU hard for hours; without the fan the SoC throttles.
+dtparam=cooling_fan=on

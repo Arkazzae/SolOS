@@ -1,0 +1,31 @@
+# Sol OS A/B boot: written as config.txt (the committed system slot) and as
+# tryboot.txt (the slot on trial, read instead of config.txt after a reboot
+# with the tryboot flag). The slot placeholder becomes a or b, and
+# post-image.sh keeps the "#if dev" or the "#if release" blocks, depending on
+# the build.
+#
+# The Pi 5 boots from the bootloader in its EEPROM, which reads this file
+# itself: there is no firmware on the card and no GPU memory split.
+
+kernel=Image
+
+# Read before os_prefix is set, so it comes from the top of the partition.
+include common.txt
+#if dev
+# Development serial console on GPIO14/15 (UART0, ttyAMA0), the same pins as
+# on the Zero 2 W. The debug connector (ttyAMA10) keeps the bootloader's log.
+dtparam=uart0_console
+#endif
+
+# Kernel, device tree and cmdline.txt come from the slot directory, and so do
+# the overlays, whose directory is named before the dtoverlay= lines.
+os_prefix=@SLOT@/
+overlay_prefix=@SLOT@/overlays/
+
+# Full KMS: vc4 drives the display and v3d draws.
+dtoverlay=vc4-kms-v3d-pi5
+#if dev
+# Development network link on the USB-C port, which also powers the Pi (USB
+# gadget, see S40usbgadget).
+dtoverlay=dwc2,dr_mode=peripheral
+#endif

@@ -1,0 +1,15 @@
+#!/bin/bash
+. "$SOL_TEST_FAKES/_lib.bash"
+note_call "$@"
+dev=${!#}
+running
+zero "$dev" 0 4096
+rm -rf "$STATE/fs/${dev##*/}"
+cut_mid
+if fails_now mkfs.exfat; then
+	echo "mkfs.exfat: injected failure" >&2
+	exit 1
+fi
+mkdir -p "$STATE/fs/${dev##*/}"
+poke "$dev" 3 'EXFAT   '
+poke "$dev" 510 '\x55\xaa'

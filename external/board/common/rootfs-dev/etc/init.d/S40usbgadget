@@ -1,0 +1,81 @@
+#!/bin/sh
+#
+# Development link over the USB OTG port (the Pi 5's USB-C, which also powers
+# it): the PC sees a USB network card. The Pi takes .1 in the board's subnet
+# (USB_NET in /etc/sol-board) and hands the PC .2 over DHCP, with no gateway
+# or DNS, so the PC never routes its own traffic through the Pi. Each board
+# has its own subnet and MACs, so both can be plugged into one PC.
+
+. /etc/sol-board
+
+GADGET=/sys/kernel/config/usb_gadget/sol
+ADDR=$USB_NET.1
+
+start() {
+	printf "Starting USB gadget: "
+	modprobe dwc2 && modprobe libcomposite || { echo "FAIL"; return 1; }
+	grep -q " /sys/kernel/config " /proc/mounts || mount -t configfs none /sys/kernel/config
+
+	mkdir -p $GADGET/strings/0x409 $GADGET/configs/c.1 $GADGET/functions/ecm.usb0
+	echo 0x1d6b > $GADGET/idVendor   # Linux Foundation
+	echo 0x0104 > $GADGET/idProduct  # Multifunction Composite Gadget
+	echo "Sol OS" > $GADGET/strings/0x409/manufacturer
+	echo "Sol OS dev link ($BOARD)" > $GADGET/strings/0x409/product
+	# Fixed MACs, so the PC keeps one connection profile across reboots.
+	echo $USB_MAC:01 > $GADGET/functions/ecm.usb0/dev_addr
+	echo $USB_MAC:02 > $GADGET/functions/ecm.usb0/host_addr
+	ln -sf $GADGET/functions/ecm.usb0 $GADGET/configs/c.1/
+
+	# Give the dwc2 controller a moment to register.
+	for i in 1 2 3 4 5 6 7 8 9 10; do
+		udc=$(ls /sys/class/udc 2>/dev/null | head -n 1)
+		[ -n "$udc" ] && break
+		usleep 200000
+	done
+	[ -n "$udc" ] || { echo "FAIL (no USB device controller)"; return 1; }
+	echo "$udc" > $GADGET/UDC
+
+	ip addr add $ADDR/24 dev usb0
+	ip link set usb0 up
+	# One lease for the PC, no router or DNS.
+	cat > /tmp/udhcpd.usb0.conf <<-EOF
+		interface usb0
+		start $USB_NET.2
+		end $USB_NET.2
+		max_leases 1
+		lease_file /tmp/udhcpd.usb0.leases
+		option subnet 255.255.255.0
+	EOF
+	udhcpd /tmp/udhcpd.usb0.conf
+	# SSH listens on this address only (/etc/default/dropbear), so it starts
+	# once the address is here. S50dropbear runs before it is: once any IPv4
+	# address is up (lo's, from rcS) the kernel refuses to bind one not yet
+	# assigned, and dropbear exits. A dropbear already running stays alone.
+	[ -x /etc/init.d/S50dropbear ] && /etc/init.d/S50dropbear start > /dev/null
+	echo "OK"
+}
+
+stop() {
+	printf "Stopping USB gadget: "
+	killall udhcpd 2>/dev/null
+	[ -e $GADGET/UDC ] && echo "" > $GADGET/UDC
+	echo "OK"
+}
+
+case "$1" in
+start)
+	# Development only, so it must not hold up boot.
+	start &
+	;;
+stop)
+	stop
+	;;
+restart)
+	stop
+	start
+	;;
+*)
+	echo "Usage: $0 {start|stop|restart}"
+	exit 1
+	;;
+esac

@@ -1,0 +1,14 @@
+config BR2_PACKAGE_TSP_FIRMWARE
+	bool "tsp-firmware"
+	depends on BR2_aarch64
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	help
+	  The TrimUI Smart Pro needs prebuilt drivers for its stock kernel.
+	  These include the GPU driver and display class (pvrsrvkm.ko,
+	  dc_sunxi.ko, DDK 1.19@6345021, as tsp-gpu), the XR829
+	  Wi-Fi driver and its firmware with the Bluetooth half's,
+	  TrimUI's trimui_inputd, which turns the pad's UART
+	  microcontroller into an input device, its default stick
+	  calibration, and Realtek's rtk_hciattach, which attaches the
+	  XR829's Bluetooth. Fetched from knulli-linux at a pinned
+	  commit; S10tsp loads them.

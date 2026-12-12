@@ -1,0 +1,36 @@
+#!/bin/sh
+#
+# Start all init scripts in /etc/init.d
+# executing them in numerical order.
+#
+# Sol OS: each script's start is logged to the kernel log with a timestamp,
+# so the boot timeline can be read from dmesg or the serial console.
+#
+
+# The loopback interface, 127.0.0.1, by which a program on the console
+# reaches another: with no ifupdown scripts nothing else brings it up.
+ip link set lo up
+
+for i in /etc/init.d/S??*; do
+
+	# Ignore dangling symlinks (if any).
+	[ ! -f "$i" ] && continue
+
+	echo "sol: rc ${i##*/}" > /dev/kmsg
+
+	case "$i" in
+		*.sh)
+			# Source shell script for speed.
+			(
+				trap - INT QUIT TSTP
+				set start
+				# shellcheck source=/dev/null
+				. "$i"
+			)
+			;;
+		*)
+			# No sh extension, so fork subprocess.
+			"$i" start
+			;;
+	esac
+done

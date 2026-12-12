@@ -1,0 +1,36 @@
+#!/bin/bash
+# mke2fs as far as the boot scripts depend on it: it wipes the old superblock
+# first (zap_sector), writes the new one last, and puts what -d names into the
+# new filesystem.
+. "$SOL_TEST_FAKES/_lib.bash"
+note_call "$@"
+seed= force=
+while [ $# -gt 1 ]; do
+	case $1 in
+	-d) seed=$2; shift 2 ;;
+	-L) shift 2 ;;
+	-F) force=1; shift ;;
+	*) shift ;;
+	esac
+done
+dev=$1
+# Over something that looks like a filesystem, and with a terminal on stdin,
+# the real one asks "Proceed anyway?" unless forced; there is nobody to answer.
+if [ -z "$force" ] && { [ "$(xxd -p -s 510 -l 2 "$dev")" = 55aa ] || [ "$(xxd -p -s 1080 -l 2 "$dev")" = 53ef ]; }; then
+	echo "mke2fs: $dev contains a filesystem; Proceed anyway? (y,N)" >&2
+	exit 1
+fi
+running
+zero "$dev" 1024 3072
+rm -rf "$STATE/fs/${dev##*/}"
+cut_mid
+if fails_now mkfs.ext4; then
+	echo "mke2fs: injected failure" >&2
+	exit 1
+fi
+mkdir -p "$STATE/fs/${dev##*/}/lost+found"
+if [ -n "$seed" ]; then
+	[ -d "$seed" ] || { echo "mke2fs: $seed: not a directory" >&2; exit 1; }
+	cp -a "$seed/." "$STATE/fs/${dev##*/}/"
+fi
+poke "$dev" 1080 '\x53\xef'

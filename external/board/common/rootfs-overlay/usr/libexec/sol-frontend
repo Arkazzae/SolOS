@@ -1,0 +1,16 @@
+#!/bin/sh
+#
+# The frontend, on the HDMI output. init runs this once the boot scripts
+# are done, and again whenever it stops, so a crash does not leave the
+# screen black.
+#
+# For development, /run/solui.hold keeps it stopped, so another solui can
+# have the screen: touch /run/solui.hold; killall solui.
+
+if [ -e /run/solui.hold ]; then
+	exec sleep 5
+fi
+/usr/bin/solui ui --assets /usr/share/solui
+# Whatever stopped it, a second's pause keeps a failing start from looping
+# fast.
+sleep 1

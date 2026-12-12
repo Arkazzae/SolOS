@@ -1,0 +1,171 @@
+#!/bin/sh
+#
+# Mounts the writable partitions: /data (ext4: saves, settings, SSH keys) and
+# /games (exFAT, so games can be copied from any PC). The image only carries
+# the boot and system partitions, so the first boot creates both in the free
+# space, the games partition taking the rest of the card.
+#
+# The first boot can be cut short once the partition table is written (a power
+# cut, a failing mkfs), so every start looks at what is there:
+#
+# - A data partition without an ext4 superblock (the magic 0xEF53, which
+#   mke2fs writes last) was never formatted, and is formatted now.
+# - The games partition is formatted only as a part of the first boot. mke2fs
+#   puts a mark in the new /data (/data/.games-pending, made with its -d), and
+#   the mark goes once the games partition is formatted; a start that finds it
+#   formats the games partition. A console with no mark, set up before this or
+#   with its games partition formatted on a PC, never has it touched.
+# - A data partition with a superblock that does not mount is checked with
+#   e2fsck, once, and mounted again. It is never formatted.
+#
+# SOL_ROOT names a directory to use in place of / for the files and devices
+# this touches (the tests in external/board/common/tests, which put fake
+# commands first in PATH and plain files for the partitions).
+
+ROOT=${SOL_ROOT:-}
+DISK=$ROOT/dev/mmcblk0
+DATA=${DISK}p5
+GAMES=${DISK}p6
+KMSG=$ROOT/dev/kmsg
+PENDING=$ROOT/data/.games-pending
+
+log() {
+	echo "sol: $*" > $KMSG
+}
+
+# Whether a partition's node is there (a plain file in the tests).
+node() {
+	if [ -n "$ROOT" ]; then
+		[ -e "$1" ]
+	else
+		[ -b "$1" ]
+	fi
+}
+
+# Two bytes of a device at a byte offset, as four hex digits; nothing if they
+# cannot be read.
+bytes_at() {
+	xxd -p -s "$2" -l 2 "$1" 2> /dev/null
+}
+
+# A partition that seems to hold a filesystem: a boot sector's signature (FAT,
+# exFAT, NTFS), the ext magic, or bytes that cannot be read.
+has_filesystem() {
+	boot=$(bytes_at "$1" 510)
+	ext=$(bytes_at "$1" 1080)
+	[ "$boot" = 55aa ] || [ "$ext" = 53ef ] || [ -z "$boot" ] || [ -z "$ext" ]
+}
+
+# mkfs.ext4 for the data partition. -F: it must not ask whether to go on over
+# what is there, as there is no one to answer. With "pending" the new
+# filesystem holds the mark that the games partition has yet to be formatted.
+format_data() {
+	seed=$ROOT/run/sol-data-seed
+	rm -rf $seed
+	mkdir -p $seed || return 1
+	[ "$1" = pending ] && : > $seed/.games-pending
+	mkfs.ext4 -q -F -L soldata -d $seed $DATA
+	ret=$?
+	rm -rf $seed
+	return $ret
+}
+
+# Room for /data (4 GiB) and a games partition of any use (1 GiB) from sector
+# $1 on, with $2 sectors kept at the end, or nothing is written: where it does
+# not fit, sfdisk drops or moves an entry and says nothing. Sectors are 512
+# bytes. A card whose size cannot be read is let through.
+card_big_enough() {
+	sectors=$(cat $ROOT/sys/class/block/mmcblk0/size 2> /dev/null)
+	[ -n "$sectors" ] || return 0
+	[ $(( sectors - $2 - $1 )) -ge $(( 5 * 2 * 1024 * 1024 )) ] && return 0
+	log "the card is too small: Sol needs 8 GB or more"
+	return 1
+}
+
+create() {
+	log "first boot, creating the data and games partitions"
+	# Start right after system slot B: sfdisk would otherwise use the first
+	# free gap, which is the alignment space in front of the boot partition.
+	p3=$ROOT/sys/class/block/mmcblk0p3
+	start=$(( $(cat $p3/start) + $(cat $p3/size) ))
+	card_big_enough $start 0 || return 1
+	printf 'start=%d, type=5\nsize=4GiB, type=83\ntype=7\n' $start |
+		sfdisk -q --append --no-reread $DISK || return 1
+	partx -a -n 4:6 $DISK || return 1
+	format_data pending
+}
+
+# The data partition exists and has no ext4 superblock. The games partition
+# is formatted too, unless it already holds a filesystem: it may be someone's.
+repair() {
+	if has_filesystem $GAMES; then
+		log "the data partition has no filesystem, formatting it (the games partition has one, left alone)"
+		format_data
+	else
+		log "the data partition has no filesystem, formatting it and the games partition"
+		format_data pending
+	fi
+}
+
+# Formatting can outlast the watchdog armed by S01watchdog, so feed it
+# meanwhile, then leave it armed and unfed again.
+fed() {
+	watchdog -F -T 15 -t 5 $ROOT/dev/watchdog &
+	feeder=$!
+	"$@"
+	ret=$?
+	kill $feeder
+	wait $feeder
+	: > $ROOT/dev/watchdog
+	return $ret
+}
+
+# /data, checked first if it has a superblock and does not mount. -f: a
+# filesystem flagged clean is not checked otherwise, and what keeps a mount
+# from working (the root inode, say) may be in what it would skip.
+mount_data() {
+	mount -t ext4 -o noatime $DATA $ROOT/data && return
+	[ "$(bytes_at $DATA 1080)" = 53ef ] || return 1
+	log "/data does not mount, checking it"
+	fed check_data
+	mount -t ext4 -o noatime $DATA $ROOT/data
+}
+
+check_data() {
+	e2fsck -fp $DATA 2>&1 | sed 's/^/sol: /' > $KMSG
+}
+
+format_games() {
+	log "formatting the games partition"
+	mkfs.exfat -L SOLGAMES $GAMES > /dev/null || return 1
+	rm -f $PENDING
+	sync
+}
+
+case "$1" in
+start)
+	if ! node $DATA; then
+		fed create || { log "creating partitions failed"; exit 1; }
+	else
+		magic=$(bytes_at $DATA 1080)
+		if [ -n "$magic" ] && [ "$magic" != 53ef ]; then
+			fed repair || { log "formatting the data partition failed"; exit 1; }
+		fi
+	fi
+	mount_data
+	mkdir -p $ROOT/data/dropbear
+	sold time restore 2>&1 | sed 's/^/sol: /' > $KMSG
+	if [ -e $PENDING ]; then
+		fed format_games || log "formatting the games partition failed, the mark stays for the next start"
+	fi
+	mount -t exfat -o noatime $GAMES $ROOT/games
+	;;
+stop)
+	sold time save 2>&1 | sed 's/^/sol: /' > $KMSG
+	umount $ROOT/games $ROOT/data
+	;;
+*)
+	echo "Usage: $0 {start|stop}"
+	exit 1
+	;;
+esac

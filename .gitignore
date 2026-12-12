@@ -11,3 +11,7 @@
 
 # Python scratch (the tools are plain scripts, no package).
 __pycache__/
+
+# Buildroot downloads, work trees and images
+/.cache/
+/output/

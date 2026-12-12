@@ -1,0 +1,9 @@
+prefix=/usr
+libdir=${prefix}/lib
+includedir=${prefix}/include
+
+Name: egl
+Description: Imagination's EGL 1.4 for the PowerVR GE8300 (fbdev, null window system)
+Version: 1.4
+Libs: -L${libdir} -lEGL
+Cflags: -I${includedir}

@@ -1,0 +1,33 @@
+#!/bin/bash
+. "$SOL_TEST_FAKES/_lib.bash"
+type=
+while [ $# -gt 0 ]; do
+	case $1 in
+	-t) type=$2; shift 2 ;;
+	-o) shift 2 ;;
+	*) break ;;
+	esac
+done
+dev=$1 dir=$2
+note_call -t "$type" "$@"
+if fails_now "mount.$type"; then
+	echo "mount: mounting $dev on $dir failed (injected)" >&2
+	exit 32
+fi
+[ -d "$dir" ] || { echo "mount: $dir: mount point does not exist" >&2; exit 32; }
+case $type in
+vfat) source=$STATE/bootfs ;;
+ext4)
+	[ "$(xxd -p -s 1080 -l 2 "$dev" 2> /dev/null)" = 53ef ] || { echo "mount: $dev: wrong fs type" >&2; exit 32; }
+	[ -e "$STATE/mount-bad.ext4" ] && { echo "mount: $dev: can't read superblock" >&2; exit 32; }
+	source=$STATE/fs/${dev##*/}
+	;;
+exfat)
+	[ "$(xxd -p -s 3 -l 8 "$dev" 2> /dev/null)" = 4558464154202020 ] || { echo "mount: $dev: wrong fs type" >&2; exit 32; }
+	source=$STATE/fs/${dev##*/}
+	;;
+*) echo "mount: unknown type $type" >&2; exit 32 ;;
+esac
+chmod u+w "$dir"
+cp -a "$source/." "$dir/"
+echo "$source" > "$STATE/mounted.${dir##*/}"

@@ -1,0 +1,18 @@
+#!/bin/sh
+#
+# Sol's logo and loading bar, first of all the scripts (sold's splash.rs): the
+# frontend takes another second for the GPU, and until something is panned the
+# screen shows what the framebuffer held from before. It runs beside the rest
+# and ends by itself at the frontend's first frame.
+
+case "$1" in
+start)
+	sold splash &
+	;;
+stop)
+	;;
+*)
+	echo "Usage: $0 {start|stop}"
+	exit 1
+	;;
+esac

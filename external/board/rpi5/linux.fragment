@@ -1,0 +1,13 @@
+# Raspberry Pi 5, on top of bcm2712_defconfig and common/linux.fragment.
+
+# 4 KB pages instead of the defconfig's 16 KB: 32-bit ARM programs (COMPAT)
+# need them, so the emulators' 32-bit builds, dynarecs included, still run.
+CONFIG_ARM64_4K_PAGES=y
+
+# 3D is a device of its own here (v3d), vc4 only drives the display. The
+# HDMI's DDC bus, which carries the EDID, is a brcmstb I2C controller.
+CONFIG_DRM_V3D=y
+CONFIG_I2C_BRCMSTB=y
+
+# The active cooler's fan: nothing would load its module.
+CONFIG_SENSORS_PWM_FAN=y

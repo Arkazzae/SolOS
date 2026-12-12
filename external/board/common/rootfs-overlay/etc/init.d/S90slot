@@ -1,0 +1,159 @@
+#!/bin/sh
+#
+# A/B updates: a new system is first started once with the firmware's
+# tryboot flag, which reads tryboot.txt instead of config.txt. The start
+# counts as successful once the frontend has drawn its first frame (solui
+# logs "sol: first frame at") and is still the same process two seconds
+# later; then tryboot.txt, the config that just started this slot, becomes
+# config.txt. A frontend that cannot start leaves the slot on trial. There is
+# no time limit here: the watchdog is the limit. sol.nocommit on the kernel
+# command line skips the commit, for trial runs such as measurements.
+#
+# The watchdog armed by S01watchdog is fed only once the running slot is the
+# committed one. A slot that is not committed is reset after 15 s, and the
+# ordinary boot that follows goes back to the old slot.
+#
+# Mounting the boot partition takes about 80 ms, so this runs in the
+# background, alongside the rest of the boot. The partition is not kept
+# mounted while the frontend is awaited: sol-oc mounts it too. If it does not
+# mount at all, the slot is fed only after a plain start (see tryboot_cell).
+#
+# SOL_ROOT names a directory to use in place of / for the files and devices
+# this touches (the tests in external/board/common/tests, which put fake
+# commands first in PATH).
+
+ROOT=${SOL_ROOT:-}
+BOOT=$ROOT/boot
+KMSG=$ROOT/dev/kmsg
+
+log() {
+	echo "sol: $*" > "$KMSG"
+}
+
+feed_watchdog() {
+	watchdog -T 15 -t 5 "$ROOT/dev/watchdog"
+}
+
+# The boot partition, mounted within the given number of tries. sol-oc mounts
+# it read-only for a moment now and then, and a read-write mount of it fails
+# meanwhile.
+mount_boot() {
+	tries=$1
+	until mount -t vfat -o quiet /dev/mmcblk0p1 "$BOOT"; do
+		tries=$((tries - 1))
+		[ $tries -gt 0 ] || return 1
+		sleep 0.2
+	done
+}
+
+# What the firmware says about this start, in the device tree: a big-endian
+# cell, 00000001 after a restart with the tryboot flag (tryboot.txt was read),
+# 00000000 after a plain start (config.txt was read). Nothing if it cannot be
+# read.
+tryboot_cell() {
+	xxd -p -l 4 "$ROOT/proc/device-tree/chosen/bootloader/tryboot" 2> /dev/null
+}
+
+# Whether a file on the boot partition names the running slot.
+names_slot() {
+	grep -qx "os_prefix=$slot/" "$BOOT/$1"
+}
+
+# What the mounted boot partition says about the running slot: committed
+# (config.txt names it), trial (only tryboot.txt does) or neither.
+boot_says() {
+	if names_slot config.txt; then
+		echo committed
+	elif names_slot tryboot.txt; then
+		echo trial
+	else
+		echo neither
+	fi
+}
+
+not_committed() {
+	log "slot $slot is not committed, the watchdog resets it in 15 s"
+}
+
+# Waits for the frontend's first frame and for the same solui to be running
+# two seconds after it: a frontend that crashes and is started again by init
+# has not come up. No limit; the unfed watchdog is the limit.
+wait_frontend() {
+	until dmesg | grep -q 'sol: first frame at '; do
+		sleep 0.2
+	done
+	pid=$(pidof solui) || return 1
+	sleep 2
+	[ "$(pidof solui)" = "$pid" ]
+}
+
+commit_slot() {
+	cmdline=$(cat "$ROOT/proc/cmdline")
+	case $cmdline in
+	*root=/dev/mmcblk0p2\ *) slot=a ;;
+	*root=/dev/mmcblk0p3\ *) slot=b ;;
+	*) feed_watchdog; return ;;
+	esac
+	if ! mount_boot 1; then
+		# Whatever is wrong with the partition, a plain start read config.txt:
+		# this slot is the committed one, and a watchdog that resets it every
+		# 15 s would never let the console up. After a start on trial, or if the
+		# firmware does not say, the watchdog is left to return to the old slot.
+		if [ "$(tryboot_cell)" = 00000000 ]; then
+			log "the boot partition does not mount, but this start read config.txt: slot $slot is the committed one"
+			feed_watchdog
+		else
+			log "the boot partition does not mount"
+			not_committed
+		fi
+		return
+	fi
+	state=$(boot_says)
+	umount "$BOOT"
+	if [ "$state" = committed ]; then
+		feed_watchdog
+		return
+	fi
+	case $cmdline in
+	*sol.nocommit*)
+		log "trial of slot $slot, not committing"
+		not_committed
+		return
+		;;
+	esac
+	if [ "$state" != trial ]; then
+		not_committed
+		return
+	fi
+	log "trial of slot $slot, committing once the frontend has drawn"
+	if ! wait_frontend; then
+		log "the frontend of slot $slot did not stay up, not committing"
+		not_committed
+		return
+	fi
+	if ! mount_boot 25; then
+		log "the boot partition does not mount, slot $slot stays on trial"
+		not_committed
+		return
+	fi
+	if [ "$(boot_says)" = trial ]; then
+		cp "$BOOT/tryboot.txt" "$BOOT/config.new" &&
+			sync &&
+			mv "$BOOT/config.new" "$BOOT/config.txt" &&
+			sync &&
+			log "committed slot $slot"
+	fi
+	state=$(boot_says)
+	umount "$BOOT"
+	if [ "$state" = committed ]; then
+		feed_watchdog
+	else
+		not_committed
+	fi
+}
+
+case "$1" in
+start)
+	commit_slot &
+	;;
+esac

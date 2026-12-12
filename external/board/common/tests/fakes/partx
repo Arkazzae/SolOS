@@ -1,0 +1,10 @@
+#!/bin/bash
+. "$SOL_TEST_FAKES/_lib.bash"
+note_call "$@"
+if fails_now partx; then
+	echo "partx: injected failure" >&2
+	exit 1
+fi
+while read -r part; do
+	ln -sf "$STATE/card/$part" "$ROOT/dev/$part"
+done < "$STATE/table"

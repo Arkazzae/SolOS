@@ -166,9 +166,6 @@ fn catch_signals() {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    // Before the game's file, which can be a disc's image.
-    first_to_go();
-    let _clock = FullClock::new();
     let mut args = std::env::args().skip(1);
     let (Some(sys), Some(path)) = (args.next(), args.next()) else {
         if std::env::args().nth(1).as_deref() == Some("--consoles") {
@@ -177,6 +174,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         return Err("usage: solhost CONSOLE GAME | --consoles".into());
     };
+    // Only launches need the CPU and memory policy. Listing cores is read-only.
+    first_to_go();
+    let _clock = FullClock::new();
     // A native game is a program of its own, with its own display: no core, none of the host's.
     if native::is_native(&sys) {
         return native::run(&sys, std::path::Path::new(&path));

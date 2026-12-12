@@ -51,7 +51,8 @@ with (images / 'sdcard.img').open('rb') as sd:
 PY
 
 run_arm() {
-	qemu-arm -cpu cortex-a15 -L "$root" "$root/usr/bin/$1" "${@:2}"
+	# The A53 runs ARMv8 instructions in 32-bit mode.
+	qemu-arm -cpu max -L "$root" "$root/usr/bin/$1" "${@:2}"
 }
 export SOL_DATA=$tmp/data SOL_GAMES=$tmp/games SOL_USER=1
 mkdir "$SOL_DATA" "$SOL_GAMES"

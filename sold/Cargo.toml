@@ -13,6 +13,7 @@ ureq = { version = "3.5", default-features = false, features = ["rustls"] }
 ring = "0.17"
 tar = { version = "0.4", default-features = false }
 libc = "0.2"
+nix = { version = "0.31", default-features = false, features = ["net"] }
 # BlueZ for pad pairing, on the libdbus the image has for bluetoothd.
 dbus = "0.9"
 # A PlayStation disc's serial, from its CHD as the game host reads it.

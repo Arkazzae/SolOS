@@ -2,11 +2,13 @@
 //! DNS responder (RFC 6762) that answers the console's own name alone, with
 //! its IPv4 address. The image has no avahi; this is all the panel needs.
 
-use std::ffi::CStr;
 use std::io;
 use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
 use std::os::fd::FromRawFd;
 use std::time::Duration;
+
+use nix::ifaddrs::getifaddrs;
+use nix::net::if_::InterfaceFlags;
 
 const GROUP: Ipv4Addr = Ipv4Addr::new(224, 0, 0, 251);
 const PORT: u16 = 5353;
@@ -16,26 +18,10 @@ const NAME: &[u8] = b"\x03sol\x05local\x00";
 /// The console's IPv4 address on the home network: Wi-Fi's, else the
 /// cable's (a Pi 5), else any but the loopback's.
 pub fn address() -> Option<Ipv4Addr> {
-    let mut found: Vec<(String, Ipv4Addr)> = Vec::new();
-    // SAFETY: getifaddrs' list is read while it lives and freed once.
-    unsafe {
-        let mut list: *mut libc::ifaddrs = std::ptr::null_mut();
-        if libc::getifaddrs(&mut list) != 0 {
-            return None;
-        }
-        let mut at = list;
-        while let Some(ifa) = at.as_ref() {
-            let flags = ifa.ifa_flags;
-            let up = flags & libc::IFF_UP as u32 != 0 && flags & libc::IFF_LOOPBACK as u32 == 0;
-            if up && !ifa.ifa_addr.is_null() && i32::from((*ifa.ifa_addr).sa_family) == libc::AF_INET {
-                let sin = &*(ifa.ifa_addr as *const libc::sockaddr_in);
-                let name = CStr::from_ptr(ifa.ifa_name).to_string_lossy().into_owned();
-                found.push((name, Ipv4Addr::from(u32::from_be(sin.sin_addr.s_addr))));
-            }
-            at = ifa.ifa_next;
-        }
-        libc::freeifaddrs(list);
-    }
+    let found: Vec<_> = getifaddrs().ok()?
+        .filter(|iface| iface.flags.contains(InterfaceFlags::IFF_UP) && !iface.flags.contains(InterfaceFlags::IFF_LOOPBACK))
+        .filter_map(|iface| Some((iface.interface_name, iface.address?.as_sockaddr_in()?.ip())))
+        .collect();
     let named = |want: &str| found.iter().find(|(name, _)| name == want);
     named("wlan0").or_else(|| named("eth0")).or(found.first()).map(|&(_, ip)| ip)
 }

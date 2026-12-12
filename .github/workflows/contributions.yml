@@ -25,6 +25,7 @@ jobs:
           PR_TITLE: ${{ github.event.pull_request.title }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          FORCED: ${{ github.event.forced }}
         run: |
           set -eu
           message="$RUNNER_TEMP/contribution-message"
@@ -33,8 +34,10 @@ jobs:
             .githooks/commit-msg "$message" title
           fi
 
-          # On branch creation there is no previous tip to compare against.
-          if [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+          # A new branch or a full history rewrite has no usable comparison base.
+          if [ "$BASE" = "0000000000000000000000000000000000000000" ] ||
+             { [ "$GITHUB_EVENT_NAME" = push ] && [ "$FORCED" = true ] &&
+               ! git merge-base "$BASE" "$HEAD" >/dev/null 2>&1; }; then
             printf '%s\n' "$HEAD" > "$RUNNER_TEMP/commits"
           else
             git rev-list "$BASE..$HEAD" > "$RUNNER_TEMP/commits"

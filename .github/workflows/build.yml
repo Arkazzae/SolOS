@@ -1,0 +1,62 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install host libraries and boot test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y busybox e2fsprogs xxd libdbus-1-dev libdrm-dev libgbm-dev libegl-dev libgl1-mesa-dri
+      - run: make test-boot
+      - run: cargo test --workspace --locked
+        env:
+          CARGO_PROFILE_TEST_DEBUG: "0"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: surfaceless
+
+  zero2w:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Buildroot and image test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential cpio file flex gawk libssl-dev rsync unzip wget qemu-user squashfs-tools
+      - name: Build the SD image and update
+        run: make update
+      - name: Run the ARM binaries and exercise both update slots
+        run: make test-image
+      - name: Save the tested release
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sol-zero2w-${{ github.sha }}
+          path: |
+            output/zero2w-release/images/sdcard.img
+            output/zero2w-release/images/sol-update-zero2w.tar
+            output/zero2w-release/images/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7

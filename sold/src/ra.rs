@@ -4,9 +4,9 @@
 //! is up and keeps what the server has not taken.
 //!
 //!   sold ra login USER        the password on the input, one line; it goes to RetroAchievements
-//!                             only, and the card keeps the token (`ra USER POINTS`); a refusal
-//!                             says wrong-password or no-network, else the server's words; a login
-//!                             under another name clears the last player's unlocks, history and points
+//!                             only, and the card keeps the token (`ra USER POINTS`). A refusal
+//!                             returns a local error message. Logging in under another name
+//!                             clears the last player's unlocks, history and points.
 //!   sold ra logout            the account and its unlocks forgotten; the sets stay (`ra -`)
 //!   sold ra set SYS FILE      a game's set as sold keeps it, for the frontend's page: `cheevo ON
 //!                             POINTS TITLE<TAB>DESCRIPTION` for each, ON 1 for one unlocked or
@@ -88,10 +88,26 @@ fn cache_path(sets: &Path, hash: &str) -> Option<PathBuf> {
 }
 
 /// The player logged in: name and token.
-pub fn account(player: &Path) -> Option<(String, String)> {
+fn account(player: &Path) -> Option<(String, String)> {
+    read_login(player, |user, token| (user.to_owned(), token.to_owned()))
+}
+
+pub fn is_logged_in(player: &Path) -> bool {
+    read_login(player, |_, _| ()).is_some()
+}
+
+fn player_name(player: &Path) -> Option<String> {
+    read_login(player, |user, _| user.to_owned())
+}
+
+fn read_login<T>(player: &Path, select: impl FnOnce(&str, &str) -> T) -> Option<T> {
     let text = fs::read_to_string(player.join("account")).ok()?;
-    let (user, token) = text.trim_end().split_once('\t')?;
-    (!user.is_empty() && !token.is_empty()).then(|| (user.to_owned(), token.to_owned()))
+    let (user, token) = text.trim_end_matches(['\r', '\n']).split_once('\t')?;
+    (valid_login_field(user) && valid_login_field(token)).then(|| select(user, token))
+}
+
+fn valid_login_field(field: &str) -> bool {
+    !field.is_empty() && !field.chars().any(char::is_control)
 }
 
 /// What sends a request to RetroAchievements: a POST of a form, the answer's text.
@@ -197,7 +213,7 @@ pub fn login_now(user: &str, password: &str) -> Res<(String, u32)> {
 
 /// Who is logged in and their points.
 pub fn logged(player: &Path) -> Option<(String, u32)> {
-    let (user, _) = account(player)?;
+    let user = player_name(player)?;
     let points = fs::read_to_string(player.join("points")).ok().and_then(|p| p.trim().parse().ok()).unwrap_or(0);
     Some((user, points))
 }
@@ -207,16 +223,20 @@ fn login_with(server: &dyn Server, player: &Path, user: &str, password: &str) ->
         return Err(WRONG_PASSWORD.into());
     }
     let answer = server.post(&api::login_password(user, password), "").map_err(|_| NO_NETWORK)?;
-    let login = api::login(&answer).map_err(|r| if r.code == "invalid_credentials" { WRONG_PASSWORD.to_owned() } else { r.error })?;
-    if login.token.is_empty() {
-        return Err("RetroAchievements gave no token".into());
-    }
+    let login = api::login(&answer).map_err(|r| match r.code.as_str() {
+        "invalid_credentials" => WRONG_PASSWORD,
+        _ if !r.answered => NO_NETWORK,
+        _ => "RetroAchievements refused the login",
+    })?;
     // The server's spelling of the name, which unlocks are signed with.
     let user = if login.user.is_empty() { user } else { &login.user };
+    if !valid_login_field(user) || !valid_login_field(&login.token) {
+        return Err("RetroAchievements returned invalid login details".into());
+    }
     // The unlocks, the history and the points belong to the player who earned them: another name starts with
     // none of them (the sets are the console's, not the player's, and stay). The account goes first, so a fetch or
     // a send still running for the last player finds it gone and writes nothing more under the new one.
-    if account(player).is_some_and(|(last, _)| last != user) {
+    if player_name(player).is_some_and(|last| last != user) {
         logout_in(player)?;
     }
     data::replace_mode(&player.join("account"), format!("{user}\t{}\n", login.token).as_bytes(), 0o600)?;
@@ -227,7 +247,7 @@ fn login_with(server: &dyn Server, player: &Path, user: &str, password: &str) ->
 /// Whether the account is still the one a fetch or a send began with: while its request was out, the player
 /// may have logged out, or in as someone else.
 fn same_account(player: &Path, user: &str, token: &str) -> bool {
-    account(player).is_some_and(|(u, t)| u == user && t == token)
+    read_login(player, |u, t| u == user && t == token).unwrap_or(false)
 }
 
 pub fn logout() -> Res<()> {
@@ -250,7 +270,7 @@ fn set_lines(sets: &Path, player: &Path, hash: Option<&str>) -> String {
     let Ok(text) = fs::read_to_string(path) else { return "unfetched\n".into() };
     let Ok(game) = api::game(&text) else { return "unfetched\n".into() };
     let mut done = read_ids(&player.join("unlocks").join(game.id.to_string()));
-    if let (Some((user, _)), Ok(waiting)) = (account(player), queued(player)) {
+    if let (Some(user), Ok(waiting)) = (player_name(player), queued(player)) {
         done.extend(waiting.iter().filter(|u| u.user == user && u.hash == hash).map(|u| u.achievement));
     }
     let flat = |text: &str| text.replace(['\t', '\n', '\r'], " ");
@@ -269,7 +289,7 @@ fn set_lines(sets: &Path, player: &Path, hash: Option<&str>) -> String {
 /// How many unlocks wait to be sent for the player logged in, for the web page.
 pub fn waiting() -> usize {
     let player = dir();
-    let Some((user, _)) = account(&player) else { return 0 };
+    let Some(user) = player_name(&player) else { return 0 };
     queued(&player).map_or(0, |q| q.iter().filter(|u| u.user == user).count())
 }
 
@@ -306,7 +326,7 @@ fn page_set(sets: &Path, player: &Path, hash: &str, waiting: &[Unlock]) -> Optio
 
 /// The queue's unlocks of the player logged in.
 fn waiting_unlocks(player: &Path) -> Vec<Unlock> {
-    let user = account(player).map(|(u, _)| u).unwrap_or_default();
+    let user = player_name(player).unwrap_or_default();
     queued(player).map_or(Vec::new(), |q| q.into_iter().filter(|u| u.user == user).collect())
 }
 
@@ -410,11 +430,16 @@ fn logout_in(player: &Path) -> Res<()> {
 
 pub fn status() -> Res<()> {
     let player = dir();
-    match logged(&player) {
-        Some((user, points)) => println!("ra {user} {points}"),
-        None => println!("ra -"),
-    }
-    let user = account(&player).map(|(u, _)| u).unwrap_or_default();
+    let user = match logged(&player) {
+        Some((user, points)) => {
+            println!("ra {user} {points}");
+            user
+        }
+        None => {
+            println!("ra -");
+            String::new()
+        }
+    };
     println!("queue {}", queued(&player)?.iter().filter(|u| u.user == user).count());
     Ok(())
 }
@@ -427,7 +452,7 @@ fn queued(player: &Path) -> io::Result<Vec<Unlock>> {
 
 pub fn send() -> Res<()> {
     let player = dir();
-    if account(&player).is_none() || queued(&player)?.is_empty() {
+    if !is_logged_in(&player) || queued(&player)?.is_empty() {
         println!("sent 0 {}", queued(&player)?.len());
         return Ok(());
     }
@@ -572,7 +597,7 @@ fn cached_game(sets: &Path, hash: &str) -> Option<u32> {
 
 pub fn fetch() -> Res<()> {
     let player = dir();
-    if account(&player).is_none() {
+    if !is_logged_in(&player) {
         return Err("not logged in to RetroAchievements".into());
     }
     // The card's games again, now with their hashes (sold games hashes them while one is logged in).
@@ -705,18 +730,40 @@ mod tests {
         Fake { rules, asked: RefCell::new(Vec::new()) }
     }
 
+    fn fixture_password() -> String {
+        let bytes = ring::rand::generate::<[u8; 16]>(&ring::rand::SystemRandom::new()).unwrap().expose();
+        format!("{:032x}", u128::from_be_bytes(bytes))
+    }
+
+    #[test]
+    fn invalid_account_records_are_ignored() {
+        let (top, _, player) = console("ra-account");
+        fs::create_dir_all(&player).unwrap();
+        for record in ["\tvalue\n", "Player\t\n", "Player\nqueue 42\tvalue\n", "Player\tvalue\textra\n"] {
+            fs::write(player.join("account"), record).unwrap();
+            assert!(!is_logged_in(&player));
+            assert_eq!(logged(&player), None);
+            assert_eq!(account(&player), None);
+        }
+        fs::remove_dir_all(top).unwrap();
+    }
+
     #[test]
     fn login_keeps_only_the_token() {
         let (top, _, player) = console("ra-login");
         let server = fake(vec![("r=login2", Ok(r#"{"Success":true,"User":"Player","Token":"t0k","Score":5,"SoftcoreScore":7}"#.into()))]);
-        assert_eq!(login_with(&server, &player, "player", "secret").unwrap(), (5, 7));
+        let password = fixture_password();
+        assert_eq!(login_with(&server, &player, "player", &password).unwrap(), (5, 7));
+        assert_eq!(server.asked.borrow().as_slice(), [format!("r=login2&u=player&p={password} []")]);
         assert_eq!(account(&player), Some(("Player".into(), "t0k".into())));
         assert_eq!(logged(&player), Some(("Player".into(), 7)));
         use std::os::unix::fs::PermissionsExt;
         assert_eq!(fs::metadata(player.join("account")).unwrap().permissions().mode() & 0o777, 0o600);
-        assert!(!fs::read_to_string(player.join("account")).unwrap().contains("secret"));
+        assert!(!fs::read_to_string(player.join("account")).unwrap().contains(&password));
         let refused = fake(vec![("r=login2", Ok(r#"{"Success":false,"Error":"Invalid User/Password combination.","Code":"invalid_credentials"}"#.into()))]);
-        assert!(login_with(&refused, &player, "player", "wrong").is_err());
+        assert!(login_with(&refused, &player, "player", &fixture_password()).is_err());
+        let malformed = fake(vec![("r=login2", Ok(r#"{"Success":true,"User":"Other\nqueue 999","Token":"new-token"}"#.into()))]);
+        assert!(login_with(&malformed, &player, "other", &fixture_password()).is_err());
         assert_eq!(account(&player), Some(("Player".into(), "t0k".into())));
         logout_in(&player).unwrap();
         assert_eq!(account(&player), None);
@@ -916,7 +963,7 @@ mod tests {
 
     fn login_as(player: &Path, user: &str, token: &str, softcore: u32) {
         let answer = format!(r#"{{"Success":true,"User":"{user}","Token":"{token}","Score":0,"SoftcoreScore":{softcore}}}"#);
-        login_with(&fake(vec![("r=login2", Ok(answer))]), player, &user.to_lowercase(), "secret").unwrap();
+        login_with(&fake(vec![("r=login2", Ok(answer))]), player, &user.to_lowercase(), &fixture_password()).unwrap();
     }
 
     /// The unlocks, the history and the points go with the player: another name starts with none of them, the
@@ -1296,8 +1343,14 @@ mod tests {
     fn refused_logins_in_words_the_frontend_knows() {
         let (top, _, player) = console("ra-refused");
         let wrong = fake(vec![("r=login2", Ok(r#"{"Success":false,"Error":"Invalid User/Password combination.","Code":"invalid_credentials"}"#.into()))]);
-        assert_eq!(login_with(&wrong, &player, "player", "bad").unwrap_err().to_string(), WRONG_PASSWORD);
-        assert_eq!(login_with(&fake(vec![]), &player, "player", "any").unwrap_err().to_string(), NO_NETWORK);
+        let password = fixture_password();
+        assert_eq!(login_with(&wrong, &player, "player", &password).unwrap_err().to_string(), WRONG_PASSWORD);
+        assert_eq!(login_with(&fake(vec![]), &player, "player", &password).unwrap_err().to_string(), NO_NETWORK);
+        let refused = fake(vec![("r=login2", Ok(format!(
+            r#"{{"Success":false,"Error":"Login refused for {password}","Code":"refused"}}"#,
+        )))]);
+        let error = login_with(&refused, &player, "player", &password).unwrap_err();
+        assert_eq!(error.to_string(), "RetroAchievements refused the login");
         fs::remove_dir_all(top).unwrap();
     }
 

@@ -553,7 +553,7 @@ pub fn update(
     progress: impl Fn(usize, usize),
 ) -> Res<Vec<(games::Found, Option<Entry>)>> {
     let _lock = lock();
-    let hash = crate::ra::account(&crate::ra::dir()).is_some();
+    let hash = crate::ra::is_logged_in(&crate::ra::dir());
     update_with(root, tables, choices, hash, progress)
 }
 

@@ -112,10 +112,7 @@ fn reply(text: &str) -> Result<(Value, bool), Refused> {
         Value::Bool(false) if v.get("Error").str().is_some() || v.get("Code").str().is_some() => Some((v, false)),
         _ => None,
     });
-    v.ok_or_else(|| {
-        let start: String = text.chars().take(80).collect();
-        Refused::not_an_answer(format!("not an answer of the API: {start}"))
-    })
+    v.ok_or_else(|| Refused::not_an_answer("not an answer of the API".to_owned()))
 }
 
 /// What the API said when it refused.
@@ -291,7 +288,9 @@ mod tests {
 
     #[test]
     fn requests() {
-        assert_eq!(login_password("user", "p&ss word!"), "r=login2&u=user&p=p%26ss%20word%21");
+        let run = std::process::id();
+        let fixture = format!("fixture-{run}&ss word!");
+        assert_eq!(login_password("user", &fixture), format!("r=login2&u=user&p=fixture-{run}%26ss%20word%21"));
         assert_eq!(sets("user", "TOKEN", "abc"), "r=achievementsets&u=user&t=TOKEN&m=abc&v=2");
         assert_eq!(start_session("user", "T", 1995, "abc", false), "r=startsession&u=user&t=T&g=1995&h=0&m=abc");
         assert_eq!(unlocks("user", "T", 1995, false), "r=unlocks&u=user&t=T&g=1995&h=0");
@@ -371,6 +370,7 @@ mod tests {
         for text in others {
             let r = awarded(text, 11).unwrap_err();
             assert!(!r.answered && r.code.is_empty(), "{text}: {r:?}");
+            assert_eq!(r.error, "not an answer of the API");
             assert!(!login(text).unwrap_err().answered, "{text}");
             assert!(!game(text).unwrap_err().answered, "{text}");
             assert!(!session(text).unwrap_err().answered, "{text}");

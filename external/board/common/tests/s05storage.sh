@@ -524,10 +524,13 @@ real_e2fsprogs() {
 	ok "a blank image has no magic" test "$(bb_xxd -p -s 1080 -l 2 "$T/blank.img")" = 0000
 	# The root inode (number 2) zeroed: a mount fails, and a check that is not
 	# forced calls the filesystem clean.
-	local isz itable
+	# dumpe2fs reports the inode table in filesystem blocks. Their size
+	# depends on the host's mke2fs defaults even for a fixed image size.
+	local isz itable block_size
+	block_size=$(LC_ALL=C dumpe2fs -h "$img" 2> /dev/null | awk '/^Block size/ {print $3}')
 	isz=$(LC_ALL=C dumpe2fs -h "$img" 2> /dev/null | awk '/^Inode size/ {print $3}')
 	itable=$(LC_ALL=C dumpe2fs "$img" 2> /dev/null | sed -n 's/.*Inode table at \([0-9]*\)-.*/\1/p' | head -n 1)
-	dd if=/dev/zero of="$img" bs=1 seek=$((itable * 1024 + isz)) count="$isz" conv=notrunc 2> /dev/null
+	dd if=/dev/zero of="$img" bs=1 seek=$((itable * block_size + isz)) count="$isz" conv=notrunc 2> /dev/null
 	ok "without -f, e2fsck -p does not look" e2fsck -p "$img"
 	ok "with -f it does, and does not mend this by itself" test "$(e2fsck -fp "$img" > /dev/null 2>&1; echo $?)" = 4
 	case_end

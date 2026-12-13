@@ -90,6 +90,7 @@ const en = {
   // Welcome (no games yet)
   welcome: (name: string) => (name ? `Welcome, ${name}` : 'Welcome to Sol'),
   chooseFiles: 'Choose files',
+  addDemo: 'Add Orbit demo',
   supported: supported('en'),
   dropHere: 'Drop to add',
   notGame: (file: string) => `“${file}” is not a game Sol plays`,
@@ -352,6 +353,7 @@ const pl: Text = {
 
   welcome: (name) => (name ? `Witaj, ${name}` : 'Witaj w Sol'),
   chooseFiles: 'Wybierz pliki',
+  addDemo: 'Dodaj demo Orbit',
   supported: supported('pl'),
   dropHere: 'Upuść, żeby dodać',
   notGame: (file) => `„${file}” to nie gra, którą Sol uruchomi`,

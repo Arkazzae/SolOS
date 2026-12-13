@@ -44,7 +44,7 @@
     const resume = game.resume && prefs.quickResume;
     return [
       { key: 'play', icon: 'play', label: resume ? t.resume : t.play, run: () => void startGame(id) },
-      ...(game.system === 'nes' ? [{ key: 'online', icon: 'pad', label: t.onlinePlay, run: () => {
+      ...(__SOL_ROOMS__ && game.system === 'nes' ? [{ key: 'online', icon: 'pad', label: t.onlinePlay, run: () => {
         if (game) hostRoom(game);
         view.sheet = null;
       } } satisfies Act] : []),

@@ -17,6 +17,9 @@ try {
 }
 
 const base = (process.env.SOL_BASE || '/').replace(/\/?$/, '/');
+// Static deployments have no WebSocket relay. Offer the repository's own cartridge instead.
+const standalone = process.env.SOL_STATIC === '1';
+const orbit = standalone ? readFileSync(new URL('../cores/pico8/examples/carts/orbit.p8', import.meta.url), 'utf8') : '';
 const proxy = {
   [base + 'netplay']: {
     target: process.env.SOL_ROOMS_ORIGIN ?? 'http://127.0.0.1:8788',
@@ -28,7 +31,11 @@ const proxy = {
 export default defineConfig({
   base,
   plugins: [svelte(), offline()],
-  define: { __SOL_VERSION__: JSON.stringify(commit ? `${version} · ${commit}` : version) },
+  define: {
+    __SOL_VERSION__: JSON.stringify(commit ? `${version} · ${commit}` : version),
+    __SOL_ROOMS__: !standalone,
+    __SOL_ORBIT__: JSON.stringify(orbit),
+  },
   worker: { format: 'es' },
   build: { target: 'es2022' },
   // The module is built into the workspace's target/, outside this folder.

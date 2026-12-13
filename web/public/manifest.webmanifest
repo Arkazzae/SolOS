@@ -1,7 +1,7 @@
 {
   "name": "Sol",
   "short_name": "Sol",
-  "description": "Play your own games on Sol’s emulators in the browser, solo or with a friend in a two-player NES room.",
+  "description": "Play your own games on Sol’s emulators in the browser. Keep your games, profiles and saves on this device.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

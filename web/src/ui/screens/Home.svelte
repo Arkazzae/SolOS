@@ -13,7 +13,7 @@
   import Glyph from '../parts/Glyph.svelte';
   import Hints from '../parts/Hints.svelte';
   import Icon from '../parts/Icon.svelte';
-  import { consolesWithGames, currentProfile, daysAgo, library, pickGames, profileName, shelfGames } from '../state/library.svelte.ts';
+  import { addDemo, consolesWithGames, currentProfile, daysAgo, library, pickGames, profileName, shelfGames } from '../state/library.svelte.ts';
   import { startGame, startOver } from '../state/play.svelte.ts';
   import { prefs } from '../state/prefs.svelte.ts';
   import { online } from '../state/online.svelte.ts';
@@ -68,7 +68,9 @@
     <div class="home-col">
       <h1 class="h-xl">{t.keepPlaying}</h1>
       <p class="lead">{t.homeLead}</p>
-      <button class="btn home-join" data-nav onfocus={() => focusOn(null, HUE_NONE)} onclick={() => (online.open = true)}>{t.joinRoom}</button>
+      {#if __SOL_ROOMS__}
+        <button class="btn home-join" data-nav onfocus={() => focusOn(null, HUE_NONE)} onclick={() => (online.open = true)}>{t.joinRoom}</button>
+      {/if}
       <Hints {hints} column />
     </div>
 
@@ -128,7 +130,11 @@
         <button class="press-a" data-nav data-first onfocus={() => focusOn(null, HUE_NONE)} onclick={pickGames}>
           <span class="g g-xl g-ico"><Icon name="upload" /></span><span>{t.chooseFiles}</span>
         </button>
-        <button class="cta-2 welcome-join" data-nav onfocus={() => focusOn(null, HUE_NONE)} onclick={() => (online.open = true)}>{t.joinRoom}</button>
+        {#if __SOL_ROOMS__}
+          <button class="cta-2 welcome-join" data-nav onfocus={() => focusOn(null, HUE_NONE)} onclick={() => (online.open = true)}>{t.joinRoom}</button>
+        {:else}
+          <button class="cta-2 welcome-join" data-nav onfocus={() => focusOn(null, HUE_NONE)} onclick={addDemo}>{t.addDemo}</button>
+        {/if}
       </div>
       <ConsoleList />
     </div>

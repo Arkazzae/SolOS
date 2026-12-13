@@ -2,7 +2,7 @@ import { Room } from '../../engine/room.svelte.ts';
 import type { Game } from '../../engine/store.ts';
 import { t } from '../../lib/text.svelte.ts';
 
-const invite = new URL(location.href).searchParams.get('room')?.trim().toUpperCase();
+const invite = __SOL_ROOMS__ ? new URL(location.href).searchParams.get('room')?.trim().toUpperCase() : undefined;
 export const validCode = (code: string) => /^[A-HJ-NP-Z2-9]{6}$/.test(code);
 
 export const online = $state({

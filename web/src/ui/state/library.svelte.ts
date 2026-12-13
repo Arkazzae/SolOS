@@ -76,6 +76,10 @@ export async function addFiles(files: File[]): Promise<number> {
   return added;
 }
 
+export function addDemo(): Promise<number> {
+  return addFiles([new File([__SOL_ORBIT__], 'Orbit.p8')]);
+}
+
 /** A file picker, made once. */
 let picker: HTMLInputElement | null = null;
 let picked: ((files: File[]) => void) | null = null;

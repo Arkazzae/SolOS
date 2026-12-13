@@ -11,7 +11,7 @@
   import Glyph from '../parts/Glyph.svelte';
   import Hints from '../parts/Hints.svelte';
   import Icon from '../parts/Icon.svelte';
-  import { library, makeFirstProfile, pickGames } from '../state/library.svelte.ts';
+  import { addDemo, library, makeFirstProfile, pickGames } from '../state/library.svelte.ts';
   import { prefs, setPrefs } from '../state/prefs.svelte.ts';
   import { type SetupStep, view } from '../state/view.svelte.ts';
 
@@ -101,6 +101,9 @@
       <p class="lead">{t.firstGamesLead}</p>
       <div class="cta-row setup-acts">
         <button class="press-a" data-nav data-first onclick={pickGames}><span class="g g-xl g-ico"><Icon name="upload" /></span><span>{t.chooseFiles}</span></button>
+        {#if !__SOL_ROOMS__}
+          <button class="cta-2 setup-later" data-nav onclick={addDemo}>{t.addDemo}</button>
+        {/if}
         <button class="cta-2 setup-later" data-nav onclick={done}>{t.later}</button>
       </div>
       <ConsoleList />

@@ -14,6 +14,7 @@
     "preview": "vite preview",
     "check": "node tools/check.ts",
     "test": "node tools/browser-test.ts",
+    "test:pages": "node tools/pages-test.ts",
     "test:rooms": "node tools/rooms-test.ts",
     "types": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc --noEmit -p tools"
   },

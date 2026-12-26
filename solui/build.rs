@@ -129,6 +129,7 @@ const ICONS: &[(&str, u32)] = &[
     // Step 4's WebUI row, on a console whose port is a host port (no USB drive mode).
     ("globe", 32),
     ("drive", 24),
+    ("drive", 32),
     ("triLeft", 12),
     ("triRight", 12),
     // Notifications (--i-l), and the modal of a pad gone.

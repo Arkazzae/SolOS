@@ -88,6 +88,75 @@ fn a_cartridge_in_an_archive_plays() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+#[test]
+fn a_playlist_shares_one_card_and_restores_the_disc_with_each_state() {
+    let root = std::env::temp_dir().join(format!("solhost-playlist-{}", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    // A one-file ISO, PSX.EXE just loops. Disc two has data but cannot boot on its own.
+    let mut iso = vec![0u8; 20 * 2048];
+    let pvd = &mut iso[16 * 2048..];
+    pvd[..7].copy_from_slice(b"\x01CD001\x01");
+    pvd[40] = 1;
+    pvd[158] = 17;
+    pvd[166..170].copy_from_slice(&2048u32.to_le_bytes());
+    let record = &mut iso[17 * 2048..];
+    record[0] = 42;
+    record[2] = 18;
+    record[10..14].copy_from_slice(&4096u32.to_le_bytes());
+    record[32] = 9;
+    record[33..42].copy_from_slice(b"PSX.EXE;1");
+    let exe = &mut iso[18 * 2048..];
+    exe[..8].copy_from_slice(b"PS-X EXE");
+    for at in [0x10, 0x18] {
+        exe[at..at + 4].copy_from_slice(&0x8001_0000u32.to_le_bytes());
+    }
+    exe[0x1c] = 8;
+    exe[2048..2052].copy_from_slice(&0x1000_ffffu32.to_le_bytes());
+    fs::write(root.join("First.iso"), &iso).unwrap();
+    iso[16 * 2048 + 40] = 2;
+    iso[18 * 2048..].fill(0);
+    fs::write(root.join("Second.iso"), &iso).unwrap();
+    fs::write(root.join("Game.m3u"), "First.iso\nSecond.iso\nMissing.iso\n").unwrap();
+    let menu = |start: &str, actions: &[u8], disc: usize| {
+        let mut host = Command::new(env!("CARGO_BIN_EXE_solhost"))
+            .arg("ps1").arg(root.join("Game.m3u"))
+            .env("SOL_PLAYING", root.join("playing")).env("SOLUI_DEVICE", "tsp").env("SOL_DISPLAY", "offscreen")
+            .env("SOLHOST_SOUND", "0").env("SOLHOST_FRAMES", "12")
+            .env("SOLHOST_START", start).env("SOLHOST_SAVES", root.join("saves"))
+            .env("SOLHOST_MENU", "1").env("SOLHOST_MENU_AT", "6").env("SOLHOST_DATA", &root)
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
+            .spawn().unwrap();
+        let _watch = watchdog(host.id(), 20);
+        host.stdin.take().unwrap().write_all(actions).unwrap();
+        let output = host.wait_with_output().unwrap();
+        let log = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{log}");
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        let (menu, replies) = stdout.split_once('\n').unwrap();
+        assert!(menu.ends_with(&format!("\t{disc}\t3")), "{menu:?} {log}");
+        replies.to_owned()
+    };
+    let saves = root.join("saves/ps1/Game");
+    let replies = menu("fresh", b"save\ndisc\t3\ndisc\t2\nsave\nquit\n", 1);
+    assert!(replies.starts_with("saved\t1\ndisc-failed\ndisc\t2\nsaved\t2\n"), "{replies:?}");
+    assert_eq!(fs::metadata(saves.join("sram")).unwrap().len(), 128 * 1024);
+    assert!(menu("resume", b"disc\t1\nquit\n", 2).starts_with("disc\t1\n"));
+    menu("resume", b"quit\n", 1);
+    menu("state-2", b"load\t1\n", 2);
+    menu("resume", b"load\t2\n", 1);
+    menu("resume", b"quit\n", 2);
+    // Neither a wrong replacement image nor a missing one may disturb the running game.
+    iso[16 * 2048 + 40] = 3;
+    fs::write(root.join("Second.iso"), &iso).unwrap();
+    menu("state-1", b"load\t2\n", 1);
+    menu("resume", b"quit\n", 1);
+    fs::remove_file(root.join("Second.iso")).unwrap();
+    menu("state-1", b"load\t2\n", 1);
+    menu("resume", b"quit\n", 1);
+    assert_eq!(fs::read_dir(root.join("saves/ps1")).unwrap().count(), 1);
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// The frontend lists as games the very files the host can take out of an archive.
 #[test]
 fn the_frontend_and_the_archives_know_the_same_files() {

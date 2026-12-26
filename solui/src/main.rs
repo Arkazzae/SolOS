@@ -559,6 +559,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                             Some(n) => app.saved(n),
                             None => app.save_failed(),
                         }
+                    } else if let solui::model::HostCmd::Disc(n) = cmd {
+                        app.disc_changed(n, h.change_disc(n));
                     } else if matches!(
                         cmd,
                         solui::model::HostCmd::Shader(_)
@@ -830,12 +832,18 @@ impl Hosted {
                 break;
             }
             let fields: Vec<&str> = line.trim_end().split('\t').collect();
-            if let [kind @ ("menu" | "system-menu"), frame, w, h, dir, played] = fields[..] {
+            if let [kind @ ("menu" | "system-menu"), frame, w, h, dir, played, ref extra @ ..] = fields[..] {
+                let discs = match extra {
+                    [n, count] => n.parse::<usize>().ok().zip(count.parse::<usize>().ok())
+                        .filter(|&(n, count)| count > 1 && (1..=count).contains(&n)),
+                    _ => None,
+                };
                 let menu = solui::model::GameMenu {
                     frame: PathBuf::from(frame),
                     size: (w.parse().unwrap_or(0), h.parse().unwrap_or(0)),
                     dir: PathBuf::from(dir),
                     played: played.parse().unwrap_or(0),
+                    discs,
                 };
                 return FromHost::Menu(menu, kind == "system-menu");
             }
@@ -886,6 +894,14 @@ impl Hosted {
         let mut line = String::new();
         self.from.read_line(&mut line).ok()?;
         line.trim_end().strip_prefix("saved\t")?.parse().ok()
+    }
+
+    fn change_disc(&mut self, n: usize) -> bool {
+        use std::io::BufRead;
+        let cmd = solui::model::HostCmd::Disc(n);
+        self.tell(cmd);
+        let mut line = String::new();
+        self.from.read_line(&mut line).is_ok() && line.trim_end() == cmd.line()
     }
 }
 

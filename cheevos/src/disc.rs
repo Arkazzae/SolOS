@@ -303,7 +303,7 @@ fn file_with(path: &Path, playlists: usize) -> Option<String> {
 /// (`file "x.bin" binary`).
 pub fn listed(path: &Path, keyword: &str) -> Option<PathBuf> {
     let text = fs::read_to_string(path).ok()?;
-    let name = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).find_map(|line| {
+    let name = text.trim_start_matches('\u{feff}').lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).find_map(|line| {
         line.get(..keyword.len()).filter(|k| k.eq_ignore_ascii_case(keyword))?;
         let rest = line[keyword.len()..].trim();
         match rest.strip_prefix('"') {
@@ -312,23 +312,30 @@ pub fn listed(path: &Path, keyword: &str) -> Option<PathBuf> {
             None => rest.split_whitespace().next(),
         }
     })?;
+    listed_file(path, name)
+}
+
+/// One reference relative to its playlist or cue. Resolve only on use:
+/// the first disc can start even when a later one is missing.
+pub fn listed_file(path: &Path, name: &str) -> Option<PathBuf> {
     let bytes = name.as_bytes();
     if bytes.first().is_some_and(u8::is_ascii_alphabetic) && bytes.get(1) == Some(&b':') {
         return None;
     }
-    let mut inside = PathBuf::new();
+    let mut inside = path.parent()?.to_owned();
     for part in name.split(['/', '\\']) {
         match part {
             "" | ".." => return None,
             "." => {}
-            _ => inside.push(part),
+            _ => {
+                inside.push(part);
+                if fs::symlink_metadata(&inside).ok()?.is_symlink() {
+                    return None;
+                }
+            }
         }
     }
-    if inside.as_os_str().is_empty() {
-        return None;
-    }
-    let file = path.with_file_name(inside);
-    fs::symlink_metadata(&file).ok()?.is_file().then_some(file)
+    inside.is_file().then_some(inside)
 }
 
 #[cfg(test)]

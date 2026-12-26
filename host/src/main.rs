@@ -681,7 +681,7 @@ enum After {
 /// The game's menu, which solui draws over the game's frame: the frame goes
 /// to /tmp, the display to solui, and a line to standard output,
 ///
-///   menu FRAME WIDTH HEIGHT SAVES PLAYED
+///   menu FRAME WIDTH HEIGHT SAVES PLAYED [DISC COUNT]
 ///
 /// (tab between them; SAVES the game's saves directory, PLAYED its seconds).
 /// Held power on a handheld sends system-menu instead, with the same fields.
@@ -689,7 +689,8 @@ enum After {
 /// off while this host waits): an N64's state takes the Zero 2 W's card 0.55 s,
 /// which the player sees the menu through, not the game standing still before it.
 /// Then solui's commands, a line each on standard input: save (a new state
-/// of the game as it stands, answered "saved N"), load N, reset (the game
+/// of the game as it stands, answered "saved N"), disc N (swap, answered
+/// "disc N" or "disc-failed", still paused), load N, reset (the game
 /// started over, its cartridge save kept), shader NAME (Wygląd obrazu),
 /// picture SIZE ASPECT BACKGROUND (Skalowanie, Proporcje, Tło), speed 1|2|4|max (Przyspieszenie),
 /// perf 1|0 (Licznik wydajności), resume, quit. Loading, starting
@@ -718,7 +719,8 @@ fn game_menu(
         display.release(gl)?;
         let (w, h) = frame.size;
         let kind = if system { "system-menu" } else { "menu" };
-        writeln!(out, "{kind}\t{}\t{w}\t{h}\t{}\t{played}", shot.display(), saves.dir().display())?;
+        let discs = core.discs().map_or_else(String::new, |(n, count)| format!("\t{n}\t{count}"));
+        writeln!(out, "{kind}\t{}\t{w}\t{h}\t{}\t{played}{discs}", shot.display(), saves.dir().display())?;
         out.flush()?;
         Ok(())
     })();
@@ -735,6 +737,24 @@ fn game_menu(
         }
         let mut words = line.trim_end().split('\t');
         match (words.next(), words.next()) {
+            (Some("disc"), number) => {
+                let n = number.and_then(|s| s.parse().ok()).unwrap_or(0);
+                match core.change_disc(n) {
+                    Ok(()) => {
+                        writeln!(out, "disc\t{n}")?;
+                        out.flush()?;
+                        // Leaving directly from this menu must resume with the new disc.
+                        if quick_resume {
+                            saves.checkpoint(core.as_ref(), frame, true);
+                        }
+                    }
+                    Err(why) => {
+                        say(&format!("cannot change to disc {n}: {why}"));
+                        writeln!(out, "disc-failed")?;
+                        out.flush()?;
+                    }
+                }
+            }
             (Some("save"), _) => {
                 match saves.save_state(core.as_ref(), frame, played) {
                     Ok(n) => writeln!(out, "saved\t{n}")?,

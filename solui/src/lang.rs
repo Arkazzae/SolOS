@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 808] = [
+pub static EN: [(&str, &str); 813] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -305,6 +305,7 @@ pub static EN: [(&str, &str); 808] = [
     ("Nie udało się zalogować", "Could not sign in"),
     ("Nie udało się zapisać profilu", "Could not save the profile"),
     ("Nie udało się zapisać stanu", "Could not save state"),
+    ("Nie udało się zmienić płyty", "Could not change disc"),
     ("Nie udało się zsynchronizować czasu", "Failed to sync time"),
     ("Nie widzę pada", "No pad found"),
     ("Nie widzę sieci {0}", "Cannot see {0}"),
@@ -575,6 +576,8 @@ pub static EN: [(&str, &str); 808] = [
     ("W grze", "In game"),
     ("W komputerze: Wysuń SOL", "On the computer: eject SOL"),
     ("W lewym górnym rogu gry: klatki na sekundę, prędkość względem konsoli (100 % to jej własne tempo) i czas emulacji jednej klatki. Przełączysz go też w menu gry.", "In the game’s top left corner: frames a second, the speed against the console’s (100 % is its own pace) and the time one frame takes to emulate. The game’s menu switches it too."),
+    ("W napędzie jest płyta {0}.", "Disc {0} is in the drive."),
+    ("W napędzie jest płyta {0}. Wybierz płytę i naciśnij A.", "Disc {0} is in the drive. Select a disc and press A."),
     ("W porządku · {0} V", "Fine · {0} V"),
     ("W rogu gry: klatki na sekundę, prędkość i czas klatki", "In the game’s corner: frames a second, speed and frame time"),
     ("W trybie zwykłym gra nie potrzebuje sieci: odblokowania czekają i wysyłają się po wyjściu z gry, razem z zapisami.", "In standard mode a game needs no network: unlocks wait and are sent after the game, with the saves."),
@@ -722,8 +725,10 @@ pub static EN: [(&str, &str); 808] = [
     ("Zestawy osiągnięć gotowe: {0}", "Achievement sets ready: {0}"),
     ("Zielony Weteran", "The Green Veteran"),
     ("Zmiana to 1–3 s czarnego ekranu, dlatego tylko tutaj. 720p, gdy telewizor ma taki panel.", "A change means 1–3 s of black, so it is only here. 720p for a TV with such a panel."),
+    ("Zmieniono płytę", "Disc changed"),
     ("Zmień", "Change"),
     ("Zmień nazwę", "Rename"),
+    ("Zmień płytę", "Change disc"),
     ("Zmień wyszukiwanie", "Change the search"),
     ("Zmniejsz obraz, jeśli telewizor ucina brzegi. Lepiej najpierw włączyć w telewizorze tryb „Just Scan” albo „1:1”.", "Shrink the picture if the TV cuts off its edges. Better first turn on the TV’s “Just Scan” or “1:1” mode."),
     ("Zmniejszaj obraz, aż zobaczysz wszystkie cztery narożniki.", "Shrink the picture until you see all four corners."),

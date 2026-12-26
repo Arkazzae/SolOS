@@ -2340,6 +2340,8 @@ pub struct GameMenu {
     pub size: (u16, u16),
     pub dir: std::path::PathBuf,
     pub played: u64,
+    /// One-based current disc and playlist length, only for multi-disc games.
+    pub discs: Option<(usize, usize)>,
 }
 
 /// What the game's menu asks of the game host.
@@ -2347,6 +2349,7 @@ pub struct GameMenu {
 pub enum HostCmd {
     Resume,
     Save,
+    Disc(usize),
     Load(u32),
     Reset,
     Shader(&'static str),
@@ -2365,6 +2368,7 @@ impl HostCmd {
         match self {
             HostCmd::Resume => "resume".into(),
             HostCmd::Save => "save".into(),
+            HostCmd::Disc(n) => format!("disc\t{n}"),
             HostCmd::Load(n) => format!("load\t{n}"),
             HostCmd::Reset => "reset".into(),
             HostCmd::Shader(s) => format!("shader\t{s}"),
@@ -2441,6 +2445,9 @@ pub fn saves_on_card(dir: &std::path::Path) -> Vec<Save> {
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Ig {
     pub idx: usize,
+    pub discs: Option<(usize, usize)>,
+    /// The highlighted number. Only A puts that disc in the drive.
+    pub selected_disc: usize,
     pub load: bool,
     pub li: usize,
     /// The list of states past the newest (FEATURED_STATES) open, rather

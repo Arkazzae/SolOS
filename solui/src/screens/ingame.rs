@@ -218,6 +218,8 @@ pub(crate) const ROW_SHADER: usize = 4;
 pub(crate) const ROW_SPEED: usize = 5;
 pub(crate) const ROW_PERF: usize = 6;
 pub(crate) const ROW_PLAYERS: usize = 7;
+/// A multi-disc game inserts its disc picker just before sleep.
+pub(crate) const ROW_DISC: usize = 8;
 pub(crate) const ROW_SLEEP: usize = 8;
 
 /// Where the menu's groups start, a gap before each: the game (back, states, over), its picture and
@@ -226,7 +228,7 @@ const GROUPS: [usize; 2] = [ROW_SHADER, ROW_PLAYERS];
 
 /// The menu's rows (igRows), with Wygląd obrazu, Przyspieszenie, Licznik wydajności, Ustaw graczy
 /// and Uśpij before leaving.
-fn rows(s: &State, p: &Playing) -> [Row; 10] {
+fn rows(s: &State, p: &Playing) -> Vec<Row> {
     let states = states(s, p);
     let hard = hard(s);
     let next = states.first().map_or(0, number) + 1;
@@ -245,7 +247,7 @@ fn rows(s: &State, p: &Playing) -> [Row; 10] {
         n => model::SPEED_LINES[n.min(model::SPEED_LINES.len() - 1)],
     }));
     let row = |icon, title, value, help: &str| Row { icon, title: tr(title), value, help: help.to_owned(), off: false };
-    [
+    let mut rows = vec![
         row("play", "Wróć do gry", Value::None, tr("Gra stoi, póki menu jest otwarte")),
         // The chord that saves one in the game, without the menu, said where it is to be seen.
         Row {
@@ -266,7 +268,13 @@ fn rows(s: &State, p: &Playing) -> [Row; 10] {
         row("moon", "Uśpij", Value::None, if s.handheld { tr("Gra czeka w tym miejscu. Obudzisz ją przyciskiem zasilania.") }
             else { tr("Gra czeka w tym miejscu, Xbox na padzie ją obudzi") }),
         row("close", "Wyjdź z gry", Value::None, tr(if hard { "Bez Quick Resume w trybie hardcore" } else { "Quick Resume zapisze, gdzie jesteś" })),
-    ]
+    ];
+    if let Some((current, count)) = s.ig.discs {
+        let selected = if s.ig.idx == ROW_DISC { s.ig.selected_disc } else { current };
+        let help = trf("W napędzie jest płyta {0}. Wybierz płytę i naciśnij A.", &[&current.to_string()]);
+        rows.insert(ROW_DISC, row("drive", "Zmień płytę", Value::Choice(format!("{selected} / {count}")), &help));
+    }
+    rows
 }
 
 /// The menu over the game's still frame (ingameHtml).
@@ -312,8 +320,8 @@ pub fn build(t: &mut Tree, s: &State) {
                     }
                 });
             } else {
-                // Every row on the TV; on a handheld's shorter screen a window of them round the focus.
-                let take = if s.handheld { 6 } else { rows.len() };
+                // The disc row can take the list past what fits on the TV too.
+                let take = if s.handheld { 6 } else { 10 };
                 let from = ig.idx.saturating_sub(2).min(rows.len().saturating_sub(take));
                 menu_list(t, &rows, ig.idx, from..from + take, &GROUPS, css().mt(S5));
             }
@@ -521,6 +529,17 @@ pub fn input(s: &mut State, a: Action) -> bool {
         return true;
     }
     let rows = rows(s, &p);
+    if s.ig.idx == ROW_DISC && let Some((current, count)) = s.ig.discs {
+        match a {
+            Action::Left => s.ig.selected_disc = if s.ig.selected_disc == 1 { count } else { s.ig.selected_disc - 1 },
+            Action::Right => s.ig.selected_disc = s.ig.selected_disc % count + 1,
+            Action::Accept if s.ig.selected_disc != current => s.host_cmds.push_back(HostCmd::Disc(s.ig.selected_disc)),
+            _ => s.ig.selected_disc = current,
+        }
+        if matches!(a, Action::Left | Action::Right | Action::Accept) {
+            return true;
+        }
+    }
     match a {
         Action::Up => s.ig.idx = s.ig.idx.saturating_sub(1),
         Action::Down => s.ig.idx = (s.ig.idx + 1).min(rows.len() - 1),
@@ -567,7 +586,7 @@ pub fn input(s: &mut State, a: Action) -> bool {
                     s.focus = 1;
                 }
                 ROW_PLAYERS => crate::screens::players::open(s),
-                ROW_SLEEP => crate::screens::sleep_now(s),
+                i if i == ROW_SLEEP + usize::from(s.ig.discs.is_some()) => crate::screens::sleep_now(s),
                 _ => leave(s, &p),
             }
         }

@@ -105,6 +105,13 @@ pub trait Core {
     /// The whole machine, for Quick Resume, and back from it.
     fn save_state(&self) -> Vec<u8>;
     fn load_state(&mut self, data: &[u8]) -> Result<(), String>;
+    /// The one-based disc in the drive and the total, for a multi-disc game.
+    fn discs(&self) -> Option<(usize, usize)> {
+        None
+    }
+    fn change_disc(&mut self, _n: usize) -> Result<(), String> {
+        Err("no discs".into())
+    }
     /// The cartridge's own save (battery RAM, EEPROM, flash), when it has
     /// one, and back from it.
     fn sram(&self) -> Option<Vec<u8>>;
@@ -1093,6 +1100,8 @@ impl psx::Disc for Chd {
 /// mutably), its sound kept after each frame.
 struct Ps1 {
     psx: RefCell<psx::Psx>,
+    playlist: crate::cue::Playlist,
+    disc: usize,
     size: (usize, usize),
     sound: Vec<i16>,
     /// How many players the game takes (Core::set_game_players).
@@ -1117,27 +1126,41 @@ impl psx::Disc for Plain {
 }
 
 impl Ps1 {
-    /// From a CHD, a .cue and its .bin files, a plain image, an EBOOT.PBP, or an .m3u's first disc.
+    /// A state without this prefix is from the first disc, as before
+    /// playlists could change discs. The core checks the image's own hash.
+    const DISC_STATE: &[u8] = b"SOLM3U\x01";
+
     fn new(path: &Path) -> Result<Ps1, String> {
-        let path = crate::cue::first_disc(path)?;
+        let playlist = crate::cue::Playlist::open(path)?;
+        let first = playlist.disc(1)?;
+        let psx = psx::Psx::with_disc(Self::open(&first)?).map_err(|e| format!("{}: {e:?}", first.display()))?;
+        Ok(Ps1 { psx: RefCell::new(psx), playlist, disc: 1, size: (320, 240), sound: Vec::new(), game_players: 0 })
+    }
+
+    fn open(path: &Path) -> Result<Box<dyn psx::Disc>, String> {
         let fail = |e: &dyn std::fmt::Debug| format!("{}: {e:?}", path.display());
         let extension = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-        let psx = match extension.as_str() {
-            "cue" => psx::Psx::with_disc(crate::cue::CueDisc::open(&path)?).map_err(|e| fail(&e))?,
-            "iso" | "img" | "mdf" | "bin" | "pbp" => {
-                let image = disc::image(&path).map_err(|e| fail(&e))?;
-                psx::Psx::with_disc(Plain(image)).map_err(|e| fail(&e))?
-            }
-            _ => {
-                let disc = disc::ChdDisc::open(&path).map_err(|e| fail(&e))?;
-                psx::Psx::with_disc(Chd(disc)).map_err(|e| fail(&e))?
-            }
-        };
-        Ok(Ps1 { psx: RefCell::new(psx), size: (320, 240), sound: Vec::new(), game_players: 0 })
+        Ok(match extension.as_str() {
+            "cue" => Box::new(crate::cue::CueDisc::open(path)?),
+            "iso" | "img" | "mdf" | "bin" | "pbp" => Box::new(Plain(disc::image(path).map_err(|e| fail(&e))?)),
+            _ => Box::new(Chd(disc::ChdDisc::open(path).map_err(|e| fail(&e))?)),
+        })
     }
 }
 
 impl Core for Ps1 {
+    fn discs(&self) -> Option<(usize, usize)> {
+        let count = self.playlist.count();
+        (count > 1).then_some((self.disc, count))
+    }
+
+    fn change_disc(&mut self, n: usize) -> Result<(), String> {
+        let image = Self::open(&self.playlist.disc(n)?)?;
+        self.psx.get_mut().change_disc(image).map_err(|e| e.to_string())?;
+        self.disc = n;
+        Ok(())
+    }
+
     fn size(&self) -> (usize, usize) {
         self.size
     }
@@ -1248,11 +1271,28 @@ impl Core for Ps1 {
     }
 
     fn save_state(&self) -> Vec<u8> {
-        self.psx.borrow_mut().save_state()
+        let state = self.psx.borrow_mut().save_state();
+        if self.disc == 1 {
+            return state;
+        }
+        [Self::DISC_STATE, &(self.disc as u32).to_le_bytes(), &state].concat()
     }
 
     fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
-        self.psx.get_mut().load_state(data).map_err(|e| format!("{e:?}"))
+        let (disc, state) = if let Some(bytes) = data.strip_prefix(Self::DISC_STATE) {
+            let (n, state) = bytes.split_at_checked(4).ok_or("missing disc number")?;
+            (u32::from_le_bytes(n.try_into().unwrap()) as usize, state)
+        } else {
+            (1, data)
+        };
+        let psx = self.psx.get_mut();
+        if disc == self.disc {
+            return psx.load_state(state).map_err(|e| e.to_string());
+        }
+        let image = Self::open(&self.playlist.disc(disc)?)?;
+        psx.load_state_with_disc(state, image).map_err(|e| e.to_string())?;
+        self.disc = disc;
+        Ok(())
     }
 
     fn sram(&self) -> Option<Vec<u8>> {

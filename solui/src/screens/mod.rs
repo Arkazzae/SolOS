@@ -1250,7 +1250,9 @@ impl App {
         let at = crate::model::played(m.played);
         let (sys, title, dir) = (game.sys, game.title, Some(m.dir));
         s.playing = Some(crate::model::Playing { sys, title, seed: 0, at, frame, dir });
-        s.ig = crate::model::Ig::default();
+        s.ig = crate::model::Ig {
+            discs: m.discs, selected_disc: m.discs.map_or(0, |(n, _)| n), ..Default::default()
+        };
         s.modal = None;
         go(s, Screen::InGame);
         self.rebuild();
@@ -1259,6 +1261,24 @@ impl App {
     /// The next thing the game's menu asks of the game host, in the order it was asked.
     pub fn take_host(&mut self) -> Option<crate::model::HostCmd> {
         self.state.host_cmds.pop_front()
+    }
+
+    /// Only a successful swap changes the number shown as in the drive.
+    pub fn disc_changed(&mut self, n: usize, ok: bool) {
+        let s = &mut self.state;
+        if let Some((current, _)) = &mut s.ig.discs {
+            if ok {
+                *current = n;
+            }
+            s.ig.selected_disc = *current;
+            let sub = trf("W napędzie jest płyta {0}.", &[&current.to_string()]);
+            if ok {
+                s.toast(Art::Icon("drive"), tr("Zmieniono płytę"), &sub, Tone::Plain);
+            } else {
+                s.toast(Art::Icon("warn"), tr("Nie udało się zmienić płyty"), &sub, Tone::Danger);
+            }
+        }
+        self.rebuild();
     }
 
     /// The game host saved state n: the menu's states again from the card.
@@ -2371,7 +2391,36 @@ mod tests {
             size: (256, 224),
             dir: PathBuf::from("/nonexistent/saves"),
             played: 3 * 3600,
+            discs: None,
         }
+    }
+
+    #[test]
+    fn a_disc_is_selected_with_arrows_and_changed_only_on_confirmation_from_the_host() {
+        use crate::model::{GameMenu, HostCmd};
+        let mut state = State::daily();
+        state.host = true;
+        let mut app = App::new(Path::new("/nonexistent"), state);
+        app.menu(&a_game(), GameMenu { discs: Some((1, 3)), ..a_menu() });
+        app.state.ig.idx = ingame::ROW_DISC;
+        app.input(Action::Left);
+        assert_eq!(app.state.ig.selected_disc, 3);
+        assert_eq!(app.take_host(), None);
+        app.input(Action::Accept);
+        assert_eq!(app.take_host(), Some(HostCmd::Disc(3)));
+        app.disc_changed(3, false);
+        assert_eq!(app.state.ig.selected_disc, 1);
+        assert_eq!(app.state.ig.discs, Some((1, 3)));
+        app.input(Action::Right);
+        app.input(Action::Accept);
+        assert_eq!(app.take_host(), Some(HostCmd::Disc(2)));
+        app.disc_changed(2, true);
+        assert_eq!(app.state.ig.discs, Some((2, 3)));
+        app.input(Action::Down);
+        app.input(Action::Accept);
+        assert_eq!(app.state.screen, Screen::Asleep);
+        app.menu(&a_game(), a_menu());
+        assert_eq!(app.state.ig.discs, None);
     }
 
     /// The game host holds the display for as long as the game runs; the UI's clocks do not run

@@ -249,6 +249,25 @@ impl Psx {
         self.schedule();
     }
 
+    /// Swap media while the game is running. A bad image leaves the drive
+    /// alone. A later disc need not have its own boot executable.
+    pub fn change_disc(&mut self, mut disc: impl Disc + 'static) -> Result<(), Error> {
+        let mut pvd = [0; 2352];
+        if !disc.read(16, &mut pvd) {
+            return Err(Error::NotBootable);
+        }
+        let at = if pvd[15] == 2 { 24 } else { 16 };
+        if &pvd[at..at + 6] != b"\x01CD001" {
+            return Err(Error::NotBootable);
+        }
+        self.game = hash(&pvd);
+        if self.cdrom.change(disc) {
+            self.request(CDROM);
+        }
+        self.schedule();
+        Ok(())
+    }
+
     /// Whether blocks of the program are compiled to the host's code (on
     /// 32-bit or 64-bit ARM; elsewhere there is only the interpreter).
     pub fn set_jit(&mut self, on: bool) {
@@ -444,6 +463,16 @@ impl Psx {
     /// in the drive stays). A state that does not load leaves the machine
     /// as it was.
     pub fn load_state(&mut self, data: &[u8]) -> Result<(), Error> {
+        self.restore(data, |_| {})
+    }
+
+    /// Restore the medium and machine together. The saved drive state
+    /// supplies the interrupts, so this must not signal another lid opening.
+    pub fn load_state_with_disc(&mut self, data: &[u8], disc: impl Disc + 'static) -> Result<(), Error> {
+        self.restore(data, |machine| machine.insert_disc(disc))
+    }
+
+    fn restore(&mut self, data: &[u8], mount: impl FnOnce(&mut Self)) -> Result<(), Error> {
         use savestate::{State, take};
         let mut input = data;
         if take(&mut input, STATE_MAGIC.len())? != STATE_MAGIC || take(&mut input, 1)?[0] != STATE_VERSION {
@@ -451,11 +480,12 @@ impl Psx {
         }
         let mut game = 0u64;
         game.load(&mut input)?;
-        if game != self.game {
-            return Err(Error::OtherGame);
-        }
         self.gpu.sync();
         let mut machine = self.clone();
+        mount(&mut machine);
+        if game != machine.game {
+            return Err(Error::OtherGame);
+        }
         machine.load(&mut input)?;
         // The pads' modes, which states from before them do not have: digital.
         machine.sio.dual_shocks = Default::default();

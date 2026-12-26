@@ -26,6 +26,20 @@ pub trait Disc: Send {
     fn end(&self) -> u32;
 }
 
+impl Disc for Box<dyn Disc> {
+    fn read(&mut self, lba: u32, sector: &mut [u8; 2352]) -> bool {
+        (**self).read(lba, sector)
+    }
+
+    fn tracks(&self) -> Vec<Track> {
+        (**self).tracks()
+    }
+
+    fn end(&self) -> u32 {
+        (**self).end()
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Track {
     pub start: u32,
@@ -112,6 +126,34 @@ impl Cdrom {
     /// from.
     pub(crate) fn disc(&self) -> Option<Arc<Mutex<dyn Disc>>> {
         self.disc.clone()
+    }
+
+    /// Opening the lid stops the current transfer and raises a disc error.
+    /// The new disc is already in by the time the CPU polls Getstat. The
+    /// first poll still sees the latched shell bit. Keep the port selection,
+    /// interrupt mask and mixer the game programmed.
+    pub(crate) fn change(&mut self, disc: impl Disc + 'static) -> bool {
+        self.stop_drive();
+        self.setloc = None;
+        self.position = 0;
+        self.audio.clear();
+        self.xa = Default::default();
+        self.sector.fill(0);
+        self.header.fill(0);
+        self.data.clear();
+        self.data_pos = 0;
+        self.params.clear();
+        self.ack = None;
+        self.second = None;
+        self.busy = false;
+        self.queue.clear();
+        self.stat = SHELL_OPEN;
+        let raised = self.respond(self.error(0x08));
+        self.tracks = disc.tracks();
+        self.end = disc.end();
+        self.disc = Some(Arc::new(Mutex::new(disc)));
+        self.stat |= MOTOR;
+        raised
     }
 
     pub fn new(disc: Option<Arc<Mutex<dyn Disc>>>) -> Cdrom {
@@ -834,5 +876,69 @@ impl Psx {
         if raised {
             self.request(crate::CDROM);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Image(u8);
+
+    impl Disc for Image {
+        fn read(&mut self, lba: u32, sector: &mut [u8; 2352]) -> bool {
+            if lba == 16 && self.0 != 0 {
+                sector[16..22].copy_from_slice(b"\x01CD001");
+                sector[56] = self.0;
+            }
+            lba < self.end()
+        }
+        fn tracks(&self) -> Vec<Track> {
+            vec![Track { start: 0, audio: false }]
+        }
+        fn end(&self) -> u32 {
+            100 + u32::from(self.0)
+        }
+    }
+
+    #[test]
+    fn swapping_latches_the_lid_and_restoring_the_drive_does_not_open_it_again() {
+        let mut psx = Psx::blank();
+        psx.insert_disc(Image(1));
+        psx.insert_memory_card(0, None).unwrap();
+        psx.cdrom_write(0, 1);
+        psx.cdrom_write(2, 0x1f);
+        let first = psx.save_state();
+        psx.ram[99] = 77;
+        psx.change_disc(Image(2)).unwrap();
+        assert_eq!(psx.ram[99], 77);
+        assert_eq!(psx.cdrom.end, 102);
+        assert_ne!(psx.irq_stat & crate::CDROM, 0);
+        assert_eq!(psx.cdrom_read(3) & 7, INT5);
+        assert_eq!(psx.cdrom_read(1), SHELL_OPEN | ERROR);
+        assert_eq!(psx.cdrom_read(1), 8);
+        psx.cdrom_write(3, 0x1f);
+        for stat in [MOTOR | SHELL_OPEN, MOTOR] {
+            psx.cdrom_write(0, 0);
+            psx.cdrom_write(1, 1); // Getstat
+            psx.cycles += ACK;
+            psx.cdrom_update();
+            psx.cdrom_write(0, 1);
+            assert_eq!(psx.cdrom_read(3) & 7, INT3);
+            assert_eq!(psx.cdrom_read(1), stat);
+            psx.cdrom_write(3, 0x1f);
+        }
+        let second = psx.save_state();
+        assert!(psx.change_disc(Image(0)).is_err());
+        assert!(psx.load_state_with_disc(&first, Image(3)).is_err());
+        assert!(psx.load_state_with_disc(&first[..100], Image(1)).is_err());
+        assert_eq!(psx.cdrom.end, 102);
+        assert_eq!(psx.save_state(), second);
+        psx.insert_memory_card(0, Some(&vec![42; 128 * 1024])).unwrap();
+        psx.load_state_with_disc(&first, Image(1)).unwrap();
+        assert_eq!(psx.cdrom.end, 101);
+        assert_eq!(psx.cdrom_read(3) & 7, 0);
+        assert_eq!(psx.ram[99], 0);
+        assert_eq!(psx.memory_card(0).unwrap()[99], 42);
     }
 }

@@ -5,7 +5,7 @@
 //!   searching          discovery is on, waiting for a pad in pairing mode
 //!   found NAME         a pad answered
 //!   pairing
-//!   paired ADDRESS     bonded and trusted; the pad connects by itself
+//!   paired ADDRESS     bonded and trusted, HID connection requested for Classic
 //!   failed REASON      then searching again
 //!
 //! It ends after `paired`, or when killed (the screen closed): BlueZ stops a
@@ -66,6 +66,7 @@ struct Device {
     address: String,
     name: String,
     gamepad: bool,
+    classic: bool,
     paired: bool,
     connected: bool,
     /// A paired pad seen in discovery but not connected, since when.
@@ -86,13 +87,36 @@ impl Device {
         if let Some(v) = props.get("Connected").and_then(|v| v.as_u64()) {
             self.connected = v != 0;
         }
-        // A gamepad or joystick by its advertised appearance (0x03c4, 0x03c3),
-        // which BlueZ also shows as the input-gaming icon.
+        // BR/EDR uses Class of Device instead of LE Appearance. Ignore the
+        // service and keyboard/pointing flags, keep peripheral major class
+        // and joystick/gamepad minor class. An advertised name alone is ambiguous.
+        if let Some(class) = props.get("Class").and_then(|v| v.as_u64()) {
+            self.classic = true;
+            self.gamepad |= matches!(class & 0x1f3c, 0x0504 | 0x0508);
+        }
         let appearance = props.get("Appearance").and_then(|v| v.as_u64());
         let icon = props.get("Icon").and_then(|v| v.as_str());
         if matches!(appearance, Some(0x3c3 | 0x3c4)) || icon == Some("input-gaming") {
             self.gamepad = true;
         }
+    }
+
+    /// The first discovery report can arrive with InterfacesAdded and be
+    /// the only one. Never pair from the initial cache of known devices.
+    fn report(&mut self, props: &PropMap) -> bool {
+        self.update(props);
+        if self.connected {
+            self.adrift = None;
+        }
+        if !self.gamepad || !props.contains_key("RSSI") || self.connected || self.address.is_empty() {
+            return false;
+        }
+        // The stale-key recovery is specific to BLE. A Classic inquiry
+        // response is no reason to remove an existing bond.
+        if self.paired && !self.classic {
+            self.adrift.get_or_insert_with(Instant::now);
+        }
+        !self.paired
     }
 }
 
@@ -221,7 +245,7 @@ pub fn pair() -> Result<(), Box<dyn Error>> {
     );
 
     let mut filter = PropMap::new();
-    filter.insert("Transport".into(), Variant(Box::new("le".to_owned())));
+    filter.insert("Transport".into(), Variant(Box::new("auto".to_owned())));
     adapter.method_call::<(), _, _, _>(ADAPTER, "SetDiscoveryFilter", (filter,))?;
     adapter.method_call::<(), _, _, _>(ADAPTER, "StartDiscovery", ())?;
     say("searching");
@@ -235,8 +259,10 @@ pub fn pair() -> Result<(), Box<dyn Error>> {
                 (Some("org.freedesktop.DBus.ObjectManager"), Some("InterfacesAdded")) => {
                     let Ok((added, ifaces)) = msg.read2::<Path, HashMap<String, PropMap>>() else { continue };
                     if let Some(props) = ifaces.get(DEVICE) {
-                        let device = devices.entry(added.into_static()).or_default();
-                        device.update(props);
+                        let path = added.into_static();
+                        if devices.entry(path.clone()).or_default().report(props) {
+                            ready = Some(path);
+                        }
                     }
                 }
                 (Some("org.freedesktop.DBus.Properties"), Some("PropertiesChanged")) => {
@@ -252,20 +278,14 @@ pub fn pair() -> Result<(), Box<dyn Error>> {
                             device.update(&all);
                         }
                     }
-                    device.update(&props);
-                    let seen = props.contains_key("RSSI");
-                    // Seen in discovery, not paired: a pad in pairing mode.
-                    if device.gamepad && !device.paired && seen {
-                        ready = Some(path.clone());
+                    if device.report(&props) {
+                        ready = Some(path);
                     }
-                    // Seen, paired, but not coming back: a paired pad turned on
-                    // reconnects within a second, one pressed into pairing mode
-                    // advertises and waits to be paired anew.
-                    if device.gamepad && device.paired && seen && !device.connected {
-                        device.adrift.get_or_insert_with(Instant::now);
-                    }
-                    if device.connected {
-                        device.adrift = None;
+                }
+                (Some("org.freedesktop.DBus.ObjectManager"), Some("InterfacesRemoved")) => {
+                    let Ok((removed, interfaces)) = msg.read2::<Path, Vec<String>>() else { continue };
+                    if interfaces.iter().any(|i| i == DEVICE) {
+                        devices.remove(&removed);
                     }
                 }
                 (Some(DEVICE), Some("Disconnected")) => {
@@ -273,7 +293,7 @@ pub fn pair() -> Result<(), Box<dyn Error>> {
                     // pairing mode: forget it, so discovery finds it anew.
                     let Ok((reason, _)) = msg.read2::<String, String>() else { continue };
                     let Some(device) = devices.get(&path) else { continue };
-                    if device.gamepad && device.paired && reason.ends_with("Authentication") {
+                    if device.gamepad && !device.classic && device.paired && reason.ends_with("Authentication") {
                         let _ = adapter.method_call::<(), _, _, _>(ADAPTER, "RemoveDevice", (path.clone(),));
                         devices.remove(&path);
                     }
@@ -283,7 +303,7 @@ pub fn pair() -> Result<(), Box<dyn Error>> {
         }
         let stale: Vec<Path<'static>> = devices
             .iter()
-            .filter(|(_, d)| d.adrift.is_some_and(|t| t.elapsed() > ADRIFT))
+            .filter(|(_, d)| !d.classic && d.adrift.is_some_and(|t| t.elapsed() > ADRIFT))
             .map(|(p, _)| p.clone())
             .collect();
         for path in stale {
@@ -291,14 +311,28 @@ pub fn pair() -> Result<(), Box<dyn Error>> {
             devices.remove(&path);
         }
         if let Some(path) = ready {
-            let device = &devices[&path];
+            let Some(device) = devices.get_mut(&path) else { continue };
+            if device.paired || device.connected {
+                continue;
+            }
             say(&format!("found {}", device.name));
             let _ = adapter.method_call::<(), _, _, _>(ADAPTER, "StopDiscovery", ());
             say("pairing");
             let proxy: Proxy<&Connection> = conn.with_proxy(BLUEZ, path.clone(), CALL);
             let result = proxy
                 .method_call::<(), _, _, _>(DEVICE, "Pair", ())
-                .and_then(|()| proxy.set(DEVICE, "Trusted", true));
+                .and_then(|()| proxy.set(DEVICE, "Trusted", true))
+                .and_then(|()| {
+                    // For a Classic controller open its input profile. BLE
+                    // controllers reconnect by themselves after bonding.
+                    if !device.classic {
+                        return Ok(());
+                    }
+                    match proxy.method_call::<(), _, _, _>(DEVICE, "Connect", ()) {
+                        Err(e) if matches!(e.name(), Some("org.bluez.Error.AlreadyConnected" | "org.bluez.Error.InProgress")) => Ok(()),
+                        result => result,
+                    }
+                });
             match result {
                 Ok(()) => {
                     say(&format!("paired {}", device.address));
@@ -313,5 +347,56 @@ pub fn pair() -> Result<(), Box<dyn Error>> {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn report(class: u32) -> PropMap {
+        let mut props = PropMap::new();
+        props.insert("Address".into(), Variant(Box::new("AA:BB:CC:DD:EE:FF".to_string())));
+        props.insert("RSSI".into(), Variant(Box::new(-45i16)));
+        props.insert("Class".into(), Variant(Box::new(class)));
+        props
+    }
+
+    #[test]
+    fn classic_gamepad_can_pair_from_its_first_report() {
+        let mut pad = Device::default();
+        assert!(pad.report(&report(0x2508)));
+        assert!(pad.classic);
+        let mut keyboard = report(0x2540);
+        keyboard.insert("Name".into(), Variant(Box::new("Wireless Controller".to_string())));
+        assert!(!Device::default().report(&keyboard));
+        let mut cached = report(0x2508);
+        cached.remove("RSSI");
+        assert!(!Device::default().report(&cached));
+    }
+
+    #[test]
+    fn inquiry_does_not_forget_a_bond_or_pair_a_connected_pad() {
+        let mut pad = Device { paired: true, ..Default::default() };
+        assert!(!pad.report(&report(0x2508)));
+        assert!(pad.adrift.is_none());
+        let mut connected = Device { connected: true, ..Default::default() };
+        assert!(!connected.report(&report(0x2508)));
+    }
+
+    #[test]
+    fn le_discovery_and_stale_key_recovery_still_work() {
+        let mut props = report(0);
+        props.remove("Class");
+        props.insert("Appearance".into(), Variant(Box::new(0x3c4u16)));
+        let mut pad = Device::default();
+        assert!(pad.report(&props));
+        assert!(!pad.classic);
+        pad.paired = true;
+        assert!(!pad.report(&props));
+        assert!(pad.adrift.is_some());
+        props.insert("Connected".into(), Variant(Box::new(true)));
+        assert!(!pad.report(&props));
+        assert!(pad.adrift.is_none());
     }
 }

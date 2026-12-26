@@ -49,6 +49,25 @@ the selection. Menu confirms the displayed order and B leaves the previous
 order in place. Bluetooth bonds survive either choice. The in-game menu still
 allows changing the order of connected pads.
 
+## PlayStation controllers on Raspberry Pi
+
+DualShock 4 and DualSense use the kernel's `hid_playstation` driver over USB
+or Bluetooth Classic. For a wired connection use a data cable. For Bluetooth,
+unplug the cable and switch off the pad first. Hold **SHARE + PS** on a
+[DualShock 4](https://www.playstation.com/en-us/support/hardware/ps4-pair-dualshock-4-wireless-with-pc-or-mac/)
+or **Create + PS** on a
+[DualSense](https://www.playstation.com/en-us/support/hardware/pair-dualsense-controller-bluetooth/)
+until the light bar flashes. Pair one at a time in the party window.
+Press PS on a known controller to reconnect.
+
+The TV follows the last pad used for its button hints. Cross confirms or
+claims a player number, circle goes back, and Options confirms the group.
+Square and triangle occupy the Xbox X and Y positions. PS opens the system
+or game menu. PS + L1 saves a state and holding PS + R1 speeds up the game.
+Touch gestures, motion controls and adaptive trigger effects are outside
+the input mapping. To preview mixed hints in the frontend, run
+`solui --headless ui --state pads=2 --state padLabel=DualSense --do guide,down,down,a --shot pads.ppm`.
+
 ## The network side
 
 `net.rs` asks the system service and reads its answers: scans and joins, the web panel's code

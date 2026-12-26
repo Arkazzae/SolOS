@@ -1683,40 +1683,40 @@ pub struct PairCopy {
 pub static PAIR: [PairCopy; 2] = [
     PairCopy {
         title: "Połącz pad",
-        lead: "Konsola już szuka pada. Wszystko robisz na samym padzie.",
+        lead: "Wybierz instrukcję dla swojego pada. Konsola już go szuka.",
         steps: [
-            "Włącz pad przyciskiem Xbox.",
-            "Przytrzymaj przez 3 sekundy przycisk parowania na górnej krawędzi, obok złącza USB-C.",
-            "Puść, gdy przycisk Xbox zacznie szybko migać. Resztę zrobi konsola.",
+            "Xbox · Włącz pad i przytrzymaj przycisk parowania przez 3 sekundy.",
+            "PS4 · Na wyłączonym padzie przytrzymaj SHARE i PS, aż pasek zamiga.",
+            "PS5 · Na wyłączonym padzie przytrzymaj Create i PS, aż pasek zamiga.",
         ],
         seeking: "Szukam pada",
-        err: "Pad się odezwał, ale połączenie nie wyszło. Przytrzymaj przycisk parowania jeszcze raz.",
-        foot: "Pad był używany z Xboxem albo komputerem? Mimo to użyj przycisku parowania. Sam przycisk Xbox połączyłby go z tamtym urządzeniem.",
+        err: "Nie udało się połączyć. Włącz ponownie tryb parowania.",
+        foot: "Znany pad włącz przyciskiem Xbox lub PS. Przy parowaniu nowego odłącz kabel USB.",
         more_title: "Wciąż nic?",
         more: [
             "Wymień baterie albo podłącz pad do ładowania. Przy słabej baterii pad nie paruje.",
             "Podejdź bliżej konsoli.",
-            "Sprawdź model: konsola obsługuje pady Xbox Series X|S.",
+            "Odłącz kabel USB, zanim zaczniesz parowanie Bluetooth.",
         ],
         dim: ["Połącz pad: przytrzymaj przycisk parowania.", "Ekran przygaszony, żeby chronić telewizor."],
         connecting: "Łączę z padem",
     },
     PairCopy {
         title: "Connect a controller",
-        lead: "The console is already looking. Everything happens on the controller.",
+        lead: "Follow the instructions for your pad. The console is already searching.",
         steps: [
-            "Turn the controller on with the Xbox button.",
-            "Hold the pair button on the top edge, next to the USB-C port, for 3 seconds.",
-            "Let go when the Xbox button flashes fast. The console does the rest.",
+            "Xbox · Turn on the pad and hold the pair button for 3 seconds.",
+            "PS4 · With the pad off, hold SHARE and PS until the light bar flashes.",
+            "PS5 · With the pad off, hold Create and PS until the light bar flashes.",
         ],
         seeking: "Looking for a controller",
-        err: "The controller answered but the connection failed. Hold the pair button again.",
-        foot: "Used it with an Xbox or a PC before? Use the pair button anyway. The Xbox button alone would reconnect it to that device.",
+        err: "Connection failed. Put the pad back in pairing mode.",
+        foot: "Press Xbox or PS on a known pad. Unplug the USB cable before pairing a new pad.",
         more_title: "Still nothing?",
         more: [
             "Replace the batteries or plug the controller in to charge. It won’t pair on a weak battery.",
             "Move closer to the console.",
-            "Check the model: the console supports Xbox Series X|S controllers.",
+            "Unplug the USB cable before pairing over Bluetooth.",
         ],
         dim: ["Connect a controller: hold the pair button.", "Screen dimmed to protect the TV."],
         connecting: "Connecting",
@@ -3208,6 +3208,8 @@ impl State {
                 let pad = |p: usize| Seat { id: format!("mockup-{p}"), label: "Xbox Wireless Controller".into() };
                 self.seats = std::array::from_fn(|p| (p < n).then(|| pad(p)));
             }),
+            // Preview the glyphs of a particular controller, also in a mixed group.
+            "padLabel" => self.seats[0].as_mut().map(|pad| pad.label = value.to_owned()),
             "wifi" => flag(value).map(|v| self.wifi = v),
             "history" => flag(value).map(|v| self.history = v),
             "library" => Some(self.empty = value == "empty"),

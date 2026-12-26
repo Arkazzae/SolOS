@@ -12,6 +12,15 @@ use crate::model::Tone as Notice;
 use crate::screens::common::*;
 use crate::ui::*;
 
+/// Match the last controller used, falling back to the first seat on hotplug.
+pub(super) fn playstation(s: &State) -> bool {
+    let mut pads = s.seats.iter().flatten();
+    let selected = if s.screen == crate::model::Screen::PairDone { &s.paired_pad } else { &s.pressed_by };
+    let active = selected.as_ref().and_then(|id| pads.clone().find(|p| &p.id == id));
+    let label = active.or_else(|| pads.next()).map(|p| p.label.as_str());
+    !s.handheld && matches!(label, Some("DualShock 4" | "DualSense" | "DualSense Edge"))
+}
+
 /// "Pad Xbox" for an Xbox pad, else what the kernel calls it.
 pub fn pad_name(label: &str) -> String {
     let lower = label.to_lowercase();
@@ -166,7 +175,7 @@ fn done(s: &mut State) {
 /// The game's menu's row: Ustaw graczy, while two pads play.
 pub fn menu_row(s: &State) -> crate::screens::ingame::Row {
     let off = s.pads < 2;
-    let help = if off { tr("Potrzeba co najmniej dwóch padów") } else { tr("Każdy naciska A na swoim padzie, po kolei") };
+    let help = if off { tr("Potrzeba co najmniej dwóch padów") } else { tr("Każdy po kolei naciska A lub krzyżyk") };
     let value = crate::screens::ingame::Value::Next(String::new());
     crate::screens::ingame::Row { icon: "padLine", title: tr("Ustaw graczy"), value, help: help.to_owned(), off }
 }
@@ -181,13 +190,13 @@ pub fn modal(t: &mut Tree, s: &State) {
         t.el("", css(), |t| {
             t.text("h-m", h_m(), tr("Ustaw graczy"));
             let next = (s.seating.len() + 1).min(pads).to_string();
-            let lead_text = trf("Naciśnij A na padzie, który ma być Graczem {0}.", &[&next]);
+            let lead_text = trf("Gracz {0} naciska A lub krzyżyk na swoim padzie.", &[&next]);
             t.text("lead", lead().mt(S3), &lead_text);
             let rows: Vec<(String, String)> = (0..pads)
                 .map(|p| {
                     let title = trf("Gracz {0}", &[&(p + 1).to_string()]);
                     let label = s.seating.get(p).and_then(|id| s.seats.iter().flatten().find(|x| &x.id == id));
-                    (title, label.map_or_else(|| tr("Czeka na A").to_owned(), |x| pad_name(&x.label)))
+                    (title, label.map_or_else(|| tr("Czeka na gracza").to_owned(), |x| pad_name(&x.label)))
                 })
                 .collect();
             let icon = |p: usize| Some((if p < s.seating.len() { "check" } else { "pad" }, Tone::None));

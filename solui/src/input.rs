@@ -320,6 +320,26 @@ const EVIOCGNAME: Opcode = opcode::read::<Text>(b'E', 0x06);
 const EVIOCGPHYS: Opcode = opcode::read::<Text>(b'E', 0x07);
 const EVIOCGUNIQ: Opcode = opcode::read::<Text>(b'E', 0x08);
 
+// EVIOCGID returns struct input_id (bus, vendor, product, version).
+type InputId = [u16; 4];
+const EVIOCGID: Opcode = opcode::read::<InputId>(b'E', 0x02);
+
+fn playstation_model([_, vendor, product, _]: InputId) -> Option<&'static str> {
+    match (vendor, product) {
+        (0x054c, 0x05c4 | 0x09cc | 0x0ba0) => Some("DualShock 4"),
+        (0x054c, 0x0ce6) => Some("DualSense"),
+        (0x054c, 0x0df2) => Some("DualSense Edge"),
+        _ => None,
+    }
+}
+
+fn playstation(fd: &OwnedFd) -> Option<&'static str> {
+    let mut id = [0; 4];
+    // SAFETY: EVIOCGID writes four native u16 fields.
+    unsafe { ioctl(fd, Updater::<EVIOCGID, InputId>::new(&mut id)) }.ok()?;
+    playstation_model(id)
+}
+
 /// A device's switches: which it has (EVIOCGBIT for EV_SW) and which are on (EVIOCGSW), a bit each.
 type Switches = [u8; 8];
 const EVIOCGBIT_SW: Opcode = opcode::read::<Switches>(b'E', 0x20 + EV_SW as u8);
@@ -440,6 +460,8 @@ struct Device {
     greet: bool,
     /// The handheld's own pad (Builtin): always Player 1, its codes following its letters.
     builtin: bool,
+    /// hid-playstation reports Square and Triangle by position.
+    sony: Option<&'static str>,
     /// The left stick's x and y.
     stick: [Stick; 2],
     /// The right stick's x and y, and the axes it has them on: only where
@@ -599,6 +621,14 @@ impl Device {
     /// a keyboard, a touchpad or a motion sensor: those have no stick, whatever axes they report).
     fn is_pad(&self) -> bool {
         self.stick[0].range.is_some()
+    }
+
+    fn swaps(&self, builtin: Option<&Builtin>) -> (bool, bool) {
+        if let Some(b) = builtin.filter(|_| self.builtin) {
+            return (b.swap_ab, b.swap_xy);
+        }
+        // Square is BTN_WEST (BTN_Y), triangle BTN_NORTH (BTN_X).
+        (false, self.sony.is_some())
     }
 
     /// A short rumble, its effect uploaded the first time and kept.
@@ -788,8 +818,14 @@ impl Input {
                     eprintln!("solui: {path} ({label}) has axes but no pad's buttons: not a pad");
                     (stick, right) = Default::default();
                 }
+                let sony = playstation(&fd);
+                // The touchpad and motion sensors have the same VID/PID.
+                // Don't poll those event streams or count them as players.
+                if sony.is_some() && stick[0].range.is_none() {
+                    return;
+                }
                 let device = Device {
-                    name, label, uniq, phys, fd, pad, player, masked, resync, rumble, rumbling, short, greet, builtin, stick, right,
+                    sony, name, label, uniq, phys, fd, pad, player, masked, resync, rumble, rumbling, short, greet, builtin, stick, right,
                     right_axes,
                 };
                 self.place(device)
@@ -924,7 +960,7 @@ impl Input {
     pub fn seats(&self) -> [Option<Seat<'_>>; PLAYERS] {
         let mut seats = [None; PLAYERS];
         for d in self.devices.iter().filter(|d| d.is_pad()) {
-            seats[d.player].get_or_insert(Seat { id: d.id(), label: &d.label });
+            seats[d.player].get_or_insert(Seat { id: d.id(), label: d.sony.unwrap_or(&d.label) });
         }
         seats
     }
@@ -1131,9 +1167,8 @@ impl Input {
         (self.held, self.held_by) = (None, None);
         self.keys = HandheldKeys::default();
         let handheld = self.builtin.is_some();
-        let swaps = self.builtin.as_ref().map(|b| (b.swap_ab, b.swap_xy));
         for d in &mut self.devices {
-            let swap = if d.builtin { swaps.unwrap_or_default() } else { (false, false) };
+            let swap = d.swaps(self.builtin.as_ref());
             // Without the kernel's word the books stand, and what they hold is masked all the same.
             d.sync(kernel, swap, handheld);
             d.masked = d.pad;
@@ -1167,17 +1202,13 @@ impl Input {
     fn read_with(&mut self, kernel: &Kernel) {
         let Input { devices, held, held_by, actions, by, builtin, keys, .. } = self;
         let handheld = builtin.is_some();
-        let builtin_swaps = builtin.as_ref().map(|b| (b.swap_ab, b.swap_xy));
         let mut buf = [0u8; EVENT_SIZE * 64];
         let before = devices.len();
         let mut synced = false;
         // A device that goes takes its buttons with it, and frees its player.
         devices.retain_mut(|device| loop {
             let id = device.is_pad().then(|| device.id().to_owned());
-            let swap = match &builtin_swaps {
-                Some((ab, xy)) if device.builtin => (*ab, *xy),
-                _ => (false, false),
-            };
+            let swap = device.swaps(builtin.as_ref());
             let Device { name, fd, pad, masked, resync, stick, right, right_axes, builtin: own, .. } = device;
             // A device that is an input device does not read empty (it fails with ENODEV when it goes).
             let read = match rustix::io::read(&*fd, &mut buf) {
@@ -1809,7 +1840,7 @@ mod tests {
         let (pad, player, masked, resync, rumble, rumbling, short, greet, builtin) = (0, 0, 0, false, None, false, None, false, false);
         let name = name.into();
         Device {
-            name, label, uniq, phys, fd, pad, player, masked, resync, rumble, rumbling, short, greet, builtin, stick, right: stick,
+            sony: None, name, label, uniq, phys, fd, pad, player, masked, resync, rumble, rumbling, short, greet, builtin, stick, right: stick,
             right_axes,
         }
     }
@@ -1835,6 +1866,28 @@ mod tests {
             bytes.extend(e);
         }
         kernel.write_all(&bytes).unwrap();
+    }
+
+    #[test]
+    fn sony_face_buttons_keep_their_positions_with_an_xbox_pad_beside_them() {
+        assert_eq!(playstation_model([3, 0x054c, 0x05c4, 0]), Some("DualShock 4"));
+        assert_eq!(playstation_model([5, 0x054c, 0x09cc, 0]), Some("DualShock 4"));
+        assert_eq!(playstation_model([5, 0x054c, 0x0df2, 0]), Some("DualSense Edge"));
+        assert_eq!(playstation_model([5, 0x045e, 0x0ce6, 0]), None);
+        let mut input = Input::with(None);
+        let mut ps = wired(&mut input, "ps", true);
+        let mut xbox = wired(&mut input, "xbox", true);
+        input.devices[0].sony = playstation_model([5, 0x054c, 0x0ce6, 0]);
+        assert_eq!(input.seats()[0].unwrap().label, "DualSense");
+        send(&mut ps, &[(EV_KEY, BTN_SOUTH, 1), (EV_KEY, BTN_EAST, 1), (EV_KEY, 0x134, 1), (EV_KEY, 0x133, 1),
+            (EV_KEY, BTN_START, 1), (EV_KEY, BTN_SELECT, 1), (EV_KEY, BTN_MODE, 1), (EV_KEY, BTN_MODE, 0)]);
+        send(&mut xbox, &[(EV_KEY, BTN_X, 1)]);
+        input.read();
+        use Action::*;
+        assert_eq!(input.actions, [Accept, Back, X, Y, Menu, View, Guide, X]);
+        flushed(&mut input, kernel(&[0x134]));
+        assert_eq!(input.devices[0].pad, X.bit());
+        assert_eq!(input.devices[1].pad, Y.bit());
     }
 
     /// What the kernel would say of a pad with these keys down and its sticks centred.

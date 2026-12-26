@@ -36,7 +36,8 @@ pub fn enter(s: &mut State) {
     if !s.play_hinted && !s.host {
         s.play_hinted = true;
         let sub = tr("Zapis i wczytanie stanu, wyjście z gry");
-        let title = if s.handheld { tr("Menu gry pod przyciskiem Menu") } else { tr("Menu gry pod przyciskiem Xbox") };
+        let title = if s.handheld { tr("Menu gry pod przyciskiem Menu") }
+            else if super::players::playstation(s) { tr("Menu gry pod przyciskiem PS") } else { tr("Menu gry pod przyciskiem Xbox") };
         s.toast(Art::Icon("menu"), title, sub, Notice::Plain);
     }
 }
@@ -244,6 +245,7 @@ fn rows(s: &State, p: &Playing) -> Vec<Row> {
     // run fast only while held.
     let (speed, speed_help) = split_line(tr(match s.speed {
         0 if s.handheld => model::SPEED_HELD_HANDHELD,
+        0 if super::players::playstation(s) => "Wyłączone · Przytrzymaj PS + R1, żeby przyspieszyć",
         n => model::SPEED_LINES[n.min(model::SPEED_LINES.len() - 1)],
     }));
     let row = |icon, title, value, help: &str| Row { icon, title: tr(title), value, help: help.to_owned(), off: false };
@@ -255,6 +257,7 @@ fn rows(s: &State, p: &Playing) -> Vec<Row> {
             ..row("save", "Zapisz stan", Value::None, &match () {
                 _ if hard => off_line(),
                 _ if s.handheld => trf("Stan {0} · w grze bez menu: Menu + L1", &[&next.to_string()]),
+                _ if super::players::playstation(s) => trf("Stan {0} · skrót w grze PS + L1", &[&next.to_string()]),
                 _ => trf("Stan {0} · w grze bez menu: Xbox + LB", &[&next.to_string()]),
             })
         },
@@ -266,7 +269,7 @@ fn rows(s: &State, p: &Playing) -> Vec<Row> {
         crate::screens::players::menu_row(s),
         // Holding the Xbox button does the same; here it is to be seen.
         row("moon", "Uśpij", Value::None, if s.handheld { tr("Gra czeka w tym miejscu. Obudzisz ją przyciskiem zasilania.") }
-            else { tr("Gra czeka w tym miejscu, Xbox na padzie ją obudzi") }),
+            else { tr("Gra czeka. Obudzisz konsolę przyciskiem Xbox lub PS.") }),
         row("close", "Wyjdź z gry", Value::None, tr(if hard { "Bez Quick Resume w trybie hardcore" } else { "Quick Resume zapisze, gdzie jesteś" })),
     ];
     if let Some((current, count)) = s.ig.discs {

@@ -888,6 +888,8 @@ pub struct Tree {
     pub wave: Option<Rgba>,
     /// Button hints use the handheld's labels and Menu mark while this tree is built.
     pub handheld: bool,
+    /// Use the face symbols of the controller driving the menu.
+    pub playstation: bool,
 }
 
 impl Tree {
@@ -895,7 +897,7 @@ impl Tree {
     pub fn new() -> Tree {
         let mut tree = Tree {
             taffy: TaffyTree::new(), root: NodeId::new(0), stack: Vec::new(),
-            pill: None, wave: None, handheld: false,
+            pill: None, wave: None, handheld: false, playstation: false,
         };
         tree.clear();
         tree
@@ -915,6 +917,7 @@ impl Tree {
         self.pill = None;
         self.wave = None;
         self.handheld = false;
+        self.playstation = false;
     }
 
     fn add(&mut self, class: &str, css: Css, content: Content) -> NodeId {

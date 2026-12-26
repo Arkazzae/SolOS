@@ -118,7 +118,7 @@ fn pair(t: &mut Tree, s: &State) {
         return dim(t, s, copy.dim[0], copy.dim[1]);
     }
     let (title, lead_text) = if s.lost {
-        (tr("Nie widzę pada"), tr("Żaden znany pad się nie połączył. Włącz swój przyciskiem Xbox albo sparuj nowy. Konsola czeka na oba."))
+        (tr("Nie widzę pada"), tr("Włącz znany pad przyciskiem Xbox lub PS. Nowy sparuj według instrukcji."))
     } else if s.handheld {
         (tr("Pad dla kolejnego gracza"), tr("Wbudowane przyciski zostają Graczem 1, a pad Bluetooth dołączy jako następny gracz."))
     } else {
@@ -196,7 +196,9 @@ fn pair_done(t: &mut Tree, s: &State) {
     let copy = &DONE[usize::from(s.en())];
     let body = |t: &mut Tree| {
         center(t, |t| {
-            illo(t, "illo-md", css().w(600.0).mb(S7), "pad-a");
+            if !t.playstation {
+                illo(t, "illo-md", css().w(600.0).mb(S7), "pad-a");
+            }
             t.text("h-l", h_l(), copy.title);
             // A second pad paired from Settings is not Player 1.
             match crate::screens::players::paired_player(s) {
@@ -205,12 +207,17 @@ fn pair_done(t: &mut Tree, s: &State) {
             }
             let press = css().flex().center().gap(S5).mt(S7).h(H_2XL).pad4(0.0, S7, 0.0, S2).r(R_PILL).bg(SURFACE_2);
             t.el("press-a", press.fs(T_M).fw(700.0), |t| {
+                if t.playstation {
+                    btn(t, Btn::A);
+                    t.text("", css(), tr("Naciśnij krzyżyk, aby przejść dalej"));
+                    return;
+                }
                 // The one place colour teaches the hardware: the pad's green A, in a ring.
                 let a = g_xl(Btn::A).bg(BG).color(PAD_A).ring(3.0, SURFACE_3);
                 t.text("g g-a g-xl g-tint", a, "A");
                 t.text("", css(), copy.press);
             });
-            let wrong = s.wrong_btn.as_ref().map(|b| format!("{}{b}{}", copy.wrong.0, copy.wrong.1));
+            let wrong = s.wrong_btn.as_ref().filter(|_| !t.playstation).map(|b| format!("{}{b}{}", copy.wrong.0, copy.wrong.1));
             t.text("wrong", css().min_h(H_XS).mt(S5).fs(T_S).color(ACCENT), wrong.as_deref().unwrap_or(""));
         });
     };
@@ -224,7 +231,11 @@ fn g_xl(b: Btn) -> Css {
 
 /// The Xbox button drawn: the Xbox sphere (.g-guide).
 fn guide_xl(t: &mut Tree) {
-    t.el("g g-guide g-xl", g_xl(Btn::A), |t| t.icon("", css(), "xbox", 52));
+    if t.playstation {
+        t.text("g g-guide g-xl", g_xl(Btn::A), "PS");
+    } else {
+        t.el("g g-guide g-xl", g_xl(Btn::A), |t| t.icon("", css(), "xbox", 52));
+    }
 }
 
 fn lang(t: &mut Tree, s: &State) {
@@ -465,8 +476,13 @@ fn sleep(t: &mut Tree, s: &State) {
                         } else {
                             tr("Telewizor włącz pilotem. Gra wróci od razu.")
                         };
-                        rule(t, &held, tr("Uśpij: przytrzymaj przycisk Xbox"), sleeps);
-                        rule(t, &pressed, tr("Obudź: naciśnij przycisk Xbox na padzie"), wakes);
+                        if t.playstation {
+                            rule(t, &held, tr("Przytrzymaj PS, żeby uśpić konsolę"), sleeps);
+                            rule(t, &pressed, tr("Naciśnij PS, żeby obudzić konsolę"), wakes);
+                        } else {
+                            rule(t, &held, tr("Uśpij: przytrzymaj przycisk Xbox"), sleeps);
+                            rule(t, &pressed, tr("Obudź: naciśnij przycisk Xbox na padzie"), wakes);
+                        }
                         let power = tr("Bez prądu pad nie obudzi konsoli. Zawieszone gry przetrwają, ale wrócą dopiero z ekranu startowego.");
                         rule(t, &plug, tr("Zostaw zasilanie podłączone"), power);
                     });
@@ -898,6 +914,9 @@ pub fn then(s: &mut State, then: Then) {
             s.first_boot = false;
             let next = s.after_boot.take().unwrap_or(Screen::Home);
             go(s, next);
+            if next == Screen::Pair && s.console && s.pad_on && s.seats.iter().any(Option::is_some) {
+                pair_ok(s);
+            }
         }
         Then::Paired => pair_ok(s),
         Then::Off => go(s, Screen::Off),

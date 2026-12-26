@@ -104,7 +104,7 @@ pub fn build(t: &mut Tree, s: &State, status: Party) {
         });
         let help = match status {
             _ if pads.len() == PLAYERS => tr("Wszystkie pady połączone. Możecie grać!"),
-            Party::Searching => tr("Włącz pad. Na nowym przytrzymaj przycisk parowania."),
+            Party::Searching => tr("Włącz znany pad lub przytrzymaj przycisk parowania na Xbox."),
             Party::Connecting => tr("Paruję pad…"),
             Party::Waiting(_) => tr("Pad sparowany. Czekam na połączenie…"),
             Party::Retry => tr("Spróbuj ponownie. Przytrzymaj przycisk parowania."),
@@ -129,10 +129,14 @@ pub fn build(t: &mut Tree, s: &State, status: Party) {
                 });
             }
         });
-        t.text("", css().mt(S5).fs(T_S), tr("Chcecie zmienić kolejność? Wciskajcie A po kolei."));
+        if pads.len() < PLAYERS {
+            t.text("", css().mt(S3).fs(T_XS).color(TEXT_2), tr("PS4 · SHARE + PS     PS5 · Create + PS     Przytrzymaj, aż pasek zamiga."));
+        }
+        t.text("", css().mt(S5).fs(T_S), tr("A lub krzyżyk ustala kolejność. Wciskajcie po kolei."));
         t.el("hints modal-hints", css().flex().center().gap(S7).h(H_L).mt(S4).fs(T_XS).color(TEXT_2), |t| {
             if !pads.is_empty() {
-                hint(t, &[Btn::Menu], "Gotowe");
+                let label = if t.playstation { tr("Options · Gotowe") } else { tr("Gotowe") };
+                hint(t, &[Btn::Menu], label);
             }
             if status == Party::Offline {
                 hint(t, &[Btn::X], "Spróbuj ponownie");

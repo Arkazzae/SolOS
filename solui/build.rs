@@ -211,8 +211,11 @@ const ICONS: &[(&str, u32)] = &[
     ("power", 32),
     // Ustaw graczy: a player's row, its pad's number taken.
     ("check", 32),
-    // The Xbox button's glyph (Btn::Guide, and setup's large one), and the pad in the status pill,
-    // an outline as its radios are.
+    // Face buttons, Guide and the pad in the status pill.
+    ("psCircle", 24),
+    ("psCross", 24),
+    ("psSquare", 24),
+    ("psTriangle", 24),
     ("xbox", 24),
     ("xbox", 52),
     ("padLine", 40),

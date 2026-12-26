@@ -63,7 +63,7 @@ fn rows(s: &State) -> Vec<(Row, Act)> {
         }
     }
     let sleep = if s.handheld { tr("Ekran zgaśnie. Obudzisz go przyciskiem zasilania.") }
-        else { tr("Ekran zgaśnie, a Xbox na padzie ją obudzi") };
+        else { tr("Ekran zgaśnie. Naciśnij Xbox lub PS, żeby wrócić.") };
     rows.push((row("moon", "Uśpij", Value::None, sleep.into()), Act::Sleep));
     let restart = tr("Gry, zapisy i ustawienia zostają na karcie").into();
     rows.push((row("restart", "Uruchom ponownie", Value::None, restart), Act::Ask(Modal::SysRestart)));

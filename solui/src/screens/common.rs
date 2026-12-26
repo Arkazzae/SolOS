@@ -75,7 +75,24 @@ pub fn g_css(b: Btn) -> Css {
 
 /// A glyph in its own style (g_css, changed where it sits).
 pub fn btn_as(t: &mut Tree, b: Btn, css: Css) {
-    if t.handheld {
+    if t.playstation {
+        let icon = match b {
+            Btn::A => Some("psCross"),
+            Btn::B => Some("psCircle"),
+            Btn::X => Some("psSquare"),
+            Btn::Y => Some("psTriangle"),
+            _ => None,
+        };
+        if let Some(icon) = icon {
+            t.el(b.class(), css, |t| t.icon("", css_none(), icon, I_S));
+            return;
+        }
+        if b == Btn::Guide {
+            t.text("g g-guide", css.pad(0.0, S2), "PS");
+            return;
+        }
+    }
+    if t.handheld || t.playstation {
         let label = match b {
             Btn::Lb => Some("L1"), Btn::Rb => Some("R1"),
             Btn::Lt => Some("L2"), Btn::Rt => Some("R2"),

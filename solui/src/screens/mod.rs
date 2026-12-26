@@ -1524,6 +1524,10 @@ impl App {
             }
             return true;
         }
+        // A pad connected by USB needs no BlueZ pairing result.
+        if pads > 0 && !s.setup_done && s.screen == Screen::Pair {
+            setup::pair_ok(s);
+        }
         // At the start a paired pad comes back a few seconds after the screen: not
         // "no pad" until it has had the time.
         if was.is_none() && pads == 0 && s.paired {
@@ -1872,6 +1876,7 @@ impl App {
 /// the picture is fitted to the TV, the whole screen shrinks with it.
 fn build(t: &mut Tree, s: &State) {
     t.handheld = s.handheld;
+    t.playstation = players::playstation(s);
     crate::model::set_english(s.setting("system.lang") == Some(1));
     t.set_scale(if s.screen == Screen::EdgesFit { s.cal_draft } else { s.cal } / 100.0);
     // Dimmed to protect the TV (idleDimHtml): when the console falls asleep, if it does. A
@@ -1923,7 +1928,7 @@ fn build(t: &mut Tree, s: &State) {
                     common::ic(t, "padOff", common::Tone::Accent, true, css());
                     t.el("", css(), |t| {
                         t.text("h-m", common::h_m(), tr("Pad rozłączony"));
-                        let lead = tr("Włącz go przyciskiem Xbox. Parować ponownie nie trzeba, a wszystko czeka w tym samym miejscu.");
+                        let lead = tr("Włącz pad przyciskiem Xbox lub PS. Gra na Ciebie czeka.");
                         t.text("lead", common::lead().mt(S3), lead);
                     });
                 });
@@ -2086,7 +2091,7 @@ fn input(s: &mut State, a: Action) -> bool {
         if s.screen == Screen::PairLost {
             s.lost = false;
             go(s, Screen::Home);
-            s.toast(Art::Icon("tv"), tr("Sterujesz pilotem"), tr("Pad połączy się przyciskiem Xbox"), Tone::Plain);
+            s.toast(Art::Icon("tv"), tr("Sterujesz pilotem"), tr("Naciśnij Xbox lub PS, żeby połączyć pad"), Tone::Plain);
             return true;
         }
     }
@@ -2867,6 +2872,27 @@ mod tests {
             fresh.update(&mut spare);
             assert_eq!(app.dump(), ui::dump(&fresh, &app.motions), "after {a:?}, on {:?}", app.state.screen);
         }
+    }
+
+    #[test]
+    fn wired_pad_at_first_boot_and_mixed_controller_hints() {
+        let mut app = App::new(Path::new("/nonexistent"), State::fresh());
+        app.state.console = true;
+        let ds = crate::input::Seat { id: "ps5", label: "DualSense" };
+        let xbox = crate::input::Seat { id: "x", label: "Xbox Wireless Controller" };
+        app.pads_now(1, [Some(ds), None, None, None]);
+        setup::then(&mut app.state, Then::Boot);
+        assert_eq!(app.state.screen, Screen::PairDone);
+        assert!(players::playstation(&app.state));
+        app.input(Action::Accept);
+        assert_eq!(app.state.screen, Screen::Lang);
+        app.pads_now(2, [Some(ds), Some(xbox), None, None]);
+        app.state.pressed_by = Some("x".into());
+        assert!(!players::playstation(&app.state));
+        app.state.pressed_by = Some("ps5".into());
+        assert!(players::playstation(&app.state));
+        app.pads_now(1, [Some(xbox), None, None, None]);
+        assert!(!players::playstation(&app.state));
     }
 
     /// No pad back by the end of the grace: the screen of a lost pad, which

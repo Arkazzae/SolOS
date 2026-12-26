@@ -68,6 +68,10 @@ Touch gestures, motion controls and adaptive trigger effects are outside
 the input mapping. To preview mixed hints in the frontend, run
 `solui --headless ui --state pads=2 --state padLabel=DualSense --do guide,down,down,a --shot pads.ppm`.
 
+The paired pad, pairing buttons, confirmation and sleep diagrams are
+rendered from `solui/tools/controllers.svg`. Run `solui/tools/controllers.sh`
+with librsvg and ImageMagick to regenerate the eight WebP assets.
+
 ## The network side
 
 `net.rs` asks the system service and reads its answers: scans and joins, the web panel's code

@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 720 480" width="1080" height="720" fill="#141519" stroke="#f6f6f5" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+  <!-- Controller diagrams. The stylesheet in controllers.sh selects the model and highlights. -->
+  <defs>
+    <linearGradient id="shell" x2="0" y2="1">
+      <stop stop-color="#34363d"/><stop offset="1" stop-color="#15161b"/>
+    </linearGradient>
+    <linearGradient id="ivory" x2=".15" y2="1">
+      <stop stop-color="#f8f8fc"/><stop offset=".6" stop-color="#dadce4"/><stop offset="1" stop-color="#9195a3"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#ff7a45" stop-opacity=".23"/><stop offset="1" stop-color="#ff7a45" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1" fill="#babcc4" stroke="none"/>
+    </pattern>
+    <g id="stick">
+      <circle r="49" stroke="#747782"/>
+      <circle r="38" stroke="#dadbe1" fill="#25272d"/>
+      <circle r="31" stroke="#777a84" fill="#18191e" stroke-width="2"/>
+      <circle r="34" stroke="#777a84" stroke-dasharray="1 5" stroke-width="1.5"/>
+    </g>
+    <path id="direction" d="M-14 -52 Q-14 -55 -9 -55 H9 Q14 -55 14 -52 V-24 L0 -10 L-14 -24 Z"/>
+    <g id="dpad">
+      <use xlink:href="#direction"/>
+      <use xlink:href="#direction" transform="rotate(90)"/>
+      <use xlink:href="#direction" transform="rotate(180)"/>
+      <use xlink:href="#direction" transform="rotate(270)"/>
+    </g>
+    <g id="buttons">
+      <circle cx="-47" r="21"/><circle cy="-47" r="21"/>
+      <circle cx="47" r="21"/><circle cy="47" r="21"/>
+      <g fill="none" stroke-width="3">
+        <path class="square" d="M-56 -9 H-38 V9 H-56 Z"/>
+        <path class="triangle" d="M0 -59 L12 -39 H-12 Z"/>
+        <circle class="circle" cx="47" r="11"/>
+        <path class="cross" d="M-8 39 L8 55 M-8 55 L8 39"/>
+      </g>
+    </g>
+    <g id="target" stroke="none">
+      <circle r="53" fill="url(#glow)"/>
+      <circle r="32" fill="#ff7a45" fill-opacity=".04" stroke="#ff7a45" stroke-width="5"/>
+      <circle r="37" fill="none" stroke="#151519" stroke-width="2"/>
+    </g>
+    <g id="home">
+      <circle r="18" stroke-width="2.5"/>
+      <path d="M-10 6 V-6 H-6 A3 3 0 1 1 -6 0 H-10 M9 -5 Q1 -8 2 -3 Q2 -1 6 0 Q11 1 10 4 Q10 7 2 5" fill="none" stroke-width="2.3"/>
+    </g>
+    <g id="speaker" stroke="none" fill="#838893">
+      <path id="holes" d="M-30 0 H30" fill="none" stroke="#9698a3" stroke-width="4" stroke-dasharray=".1 10"/>
+      <use xlink:href="#holes" transform="translate(0 7) scale(.8 1)"/>
+      <use xlink:href="#holes" transform="translate(0 14) scale(.65 1)"/>
+    </g>
+    <g id="share">
+      <rect x="-8" y="-17" width="16" height="34" rx="8" stroke-width="2.5"/>
+    </g>
+    <g id="options" stroke-width="2">
+      <use xlink:href="#share"/>
+      <path d="M-7 -26 H7 M-7 -31 H7 M-7 -36 H7"/>
+    </g>
+    <g id="left4">
+      <path d="M112 108 L123 72 Q129 58 151 57 L188 57 Q209 58 216 85 L220 94"/>
+      <path d="M362 74 H263 Q205 73 153 89 Q80 107 64 191 L26 349 Q14 416 59 427 Q103 441 133 379 L170 305 Q196 262 248 300 H362" stroke="none" fill="url(#shell)"/>
+      <path d="M360 74 H263 Q205 73 153 89 Q80 107 64 191 L26 349 Q14 416 59 427 Q103 441 133 379 L170 305 Q196 262 248 300 H360" fill="none"/>
+      <circle cx="155" cy="188" r="85" fill="#24252b" stroke="#6b6d77" stroke-width="2"/>
+      <path d="M69 196 Q78 265 159 276 Q166 284 171 302" stroke="#858791" fill="none" stroke-width="2"/>
+      <use xlink:href="#stick" x="257" y="268"/>
+    </g>
+    <g id="left5">
+      <path d="M100 121 L134 60 Q149 45 189 45 Q216 45 222 62 L183 110"/>
+      <path d="M361 61 Q215 53 154 72 Q100 88 71 158 Q20 266 30 400 Q33 445 70 447 Q94 448 126 391 Q173 305 219 315 L361 315" fill="url(#ivory)" stroke="none"/>
+      <path d="M360 61 Q215 53 154 72 Q100 88 71 158 Q20 266 30 400 Q33 445 70 447 Q94 448 126 391 Q173 305 219 315 L360 315" fill="none"/>
+      <path d="M360 78 H235 L253 173 Q254 202 225 210 Q185 223 165 271 Q115 408 67 445 Q100 448 131 385 Q168 305 231 314 H361" fill="#14151a" stroke="none"/>
+      <path d="M60 442 Q111 399 159 269 Q181 216 220 205 Q249 198 245 170 L228 79" fill="none" stroke="#747886" stroke-width="3"/>
+      <path d="M227 78 L244 169 Q247 189 230 198" stroke="#467eff" stroke-width="6" fill="none"/>
+      <use xlink:href="#stick" x="251" y="267"/>
+    </g>
+  </defs>
+  <g class="ps4">
+    <use xlink:href="#left4"/><use xlink:href="#left4" transform="translate(720 0) scale(-1 1)"/>
+    <path d="M247 83 Q360 69 473 83 V171 Q473 188 457 188 H263 Q247 188 247 171 Z" fill="#17181e" stroke="#a9abb3"/>
+    <path d="M255 94 H465 V180 H255 Z" fill="url(#dots)" opacity=".32" stroke="none"/>
+    <path d="M291 98 H429" stroke="#6597ff" stroke-width="5"/>
+    <use xlink:href="#dpad" x="155" y="188"/>
+    <use xlink:href="#buttons" x="565" y="188"/>
+    <use xlink:href="#speaker" x="360" y="209"/>
+    <use xlink:href="#share" x="219" y="121" transform="rotate(8 219 121)"/>
+    <use xlink:href="#share" x="501" y="121" transform="rotate(-8 501 121)"/>
+    <use xlink:href="#home" x="360" y="266"/>
+    <use xlink:href="#target" x="219" y="121" class="pair"/>
+    <use xlink:href="#target" x="360" y="266" class="power"/>
+    <use xlink:href="#target" x="565" y="235" class="accept"/>
+  </g>
+  <g class="ps5">
+    <use xlink:href="#left5"/><use xlink:href="#left5" transform="translate(720 0) scale(-1 1)"/>
+    <path d="M233 70 Q360 56 487 70 L463 169 Q458 186 441 186 H279 Q262 186 257 169 Z" fill="url(#ivory)" stroke="#fff"/>
+    <g fill="#e1e2e8" stroke="#474952" stroke-width="2.8">
+      <use xlink:href="#dpad" x="149" y="176"/>
+      <use xlink:href="#buttons" x="571" y="176"/>
+    </g>
+    <use xlink:href="#speaker" x="360" y="202"/>
+    <g stroke="#31333e">
+      <use xlink:href="#share" x="210" y="116" transform="rotate(12 210 116)"/>
+      <path d="M202 89 L198 83 M215 87 L216 79 M226 93 L233 87" stroke-width="2.6"/>
+      <use xlink:href="#options" x="510" y="116" transform="rotate(-12 510 116)"/>
+    </g>
+    <use xlink:href="#home" x="360" y="249"/>
+    <rect x="342" y="287" width="36" height="8" rx="4" stroke="#919399" stroke-width="2"/>
+    <use xlink:href="#target" x="210" y="116" class="pair"/>
+    <use xlink:href="#target" x="360" y="249" class="power"/>
+    <use xlink:href="#target" x="571" y="223" class="accept"/>
+  </g>
+</svg>

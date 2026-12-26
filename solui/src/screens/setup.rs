@@ -6,6 +6,7 @@
 
 use crate::batch::Rgba;
 use crate::input::Action;
+use super::players::{self, Layout};
 use crate::model::{self, Art, DONE, PAIR, Screen, State, fmt, gier, progress, tr, trf};
 use crate::screens::common::*;
 use crate::screens::{Then, go};
@@ -125,26 +126,50 @@ fn pair(t: &mut Tree, s: &State) {
         (copy.title, copy.lead)
     };
     let body = |t: &mut Tree| {
-        split(
-            t,
-            |t| {
-                t.el("", css(), |t| {
-                    t.text("h-l", h_l(), title);
-                    t.text("lead", lead(), lead_text);
-                    steps(t, &copy.steps);
-                    if s.pair_error {
-                        let error = css().flex().center().gap(S5).mt(S7).fs(T_S).color(DANGER);
-                        t.el("pair-status is-error", error, |t| {
-                            t.icon("", css(), "warn", I_L);
-                            t.text("", css(), copy.err);
-                        });
-                    } else {
-                        seeking(t, s, copy.seeking);
-                    }
+        let status = |t: &mut Tree| {
+            if s.pair_error {
+                let error = css().flex().center().gap(S5).mt(S7).fs(T_S).color(DANGER);
+                t.el("pair-status is-error", error, |t| {
+                    t.icon("", css(), "warn", I_L);
+                    t.text("", css(), copy.err);
                 });
-            },
-            |t| illo(t, "", css().w(720.0), if s.handheld { "tsp-pad" } else { "pair-pad" }),
-        );
+            } else {
+                seeking(t, s, copy.seeking);
+            }
+        };
+        if s.handheld {
+            split(
+                t,
+                |t| {
+                    t.el("", css(), |t| {
+                        t.text("h-l", h_l(), title);
+                        t.text("lead", lead(), lead_text);
+                        steps(t, &copy.steps);
+                        status(t);
+                    });
+                },
+                |t| illo(t, "", css().w(720.0), "tsp-pad"),
+            );
+        } else {
+            // With no pad yet, every model's instructions must be visible without input.
+            t.text("h-l", h_l(), title);
+            t.text("lead", lead().max_w_none().mt(S3), lead_text);
+            let cards = css().grid().cols(vec![taffy::prelude::fr(1.0); 3]).gap(S5).mt(S6);
+            t.el("pair-models", cards, |t| {
+                let models = [("Xbox Series", "pair-pad"), ("DualShock 4", "ps4-pair"), ("DualSense", "ps5-pair")];
+                for ((name, image), instruction) in models.into_iter().zip(copy.steps) {
+                    let card = css().col().center().pad(S5, S6).r(R_PANEL).bg(SURFACE);
+                    t.el("pair-model", card, |t| {
+                        t.text("", css().fs(T_M).fw(700.0), name);
+                        let width = if s.pair_hints { 240.0 } else { 360.0 };
+                        illo(t, "", css().w(width).mt(S3).mb(S4), image);
+                        let text = instruction.split_once(" · ").map_or(instruction, |(_, text)| text);
+                        t.text("", css().fs(T_S).w_full().text_center(), text);
+                    });
+                }
+            });
+            status(t);
+        }
         if s.pair_hints && !s.handheld {
             let bx = css().mt(S6).max_w(MEASURE_L).pad(S5, S6).r(R_PANEL).bg(SURFACE).fs(T_XS).color(TEXT_2);
             t.el("hints-box", bx, |t| {
@@ -196,9 +221,12 @@ fn pair_done(t: &mut Tree, s: &State) {
     let copy = &DONE[usize::from(s.en())];
     let body = |t: &mut Tree| {
         center(t, |t| {
-            if !t.playstation {
-                illo(t, "illo-md", css().w(600.0).mb(S7), "pad-a");
-            }
+            let picture = match players::current(s) {
+                Some(Layout::Ps4) => "ps4-accept",
+                Some(Layout::Ps5) => "ps5-accept",
+                None => "pad-a",
+            };
+            illo(t, "illo-md", css().w(600.0).mb(S7), picture);
             t.text("h-l", h_l(), copy.title);
             // A second pad paired from Settings is not Player 1.
             match crate::screens::players::paired_player(s) {
@@ -491,7 +519,14 @@ fn sleep(t: &mut Tree, s: &State) {
                     }
                 });
             },
-            |t| illo(t, "", css().w(720.0), "power-on"),
+            |t| {
+                let picture = match players::current(s) {
+                    Some(Layout::Ps4) => "ps4-power",
+                    Some(Layout::Ps5) => "ps5-power",
+                    None => "power-on",
+                };
+                illo(t, "", css().w(720.0), picture);
+            },
         );
     };
     setup(t, s, Some(3), body, |t| {

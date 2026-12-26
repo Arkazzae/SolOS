@@ -126,11 +126,26 @@ pub fn build(t: &mut Tree, s: &State, status: Party) {
                     t.text("", css().fs(T_S).fw(700.0), &trf("Gracz {0}", &[&(i + 1).to_string()]));
                     let label = pads.get(i).map_or_else(|| tr("Wolne miejsce").into(), |&p| players::row(s, p));
                     t.text("", css().grow(1.0).shrinks().ellipsis().fs(T_S), &label);
+                    if let Some(seat) = pads.get(i).and_then(|&p| s.seats[p].as_ref()) {
+                        let picture = match players::layout(&seat.label) {
+                            Some(players::Layout::Ps4) => "ps4-pad",
+                            Some(players::Layout::Ps5) => "ps5-pad",
+                            None if seat.label.to_lowercase().contains("xbox") => "pair-pad",
+                            None => return,
+                        };
+                        illo(t, "", css().rigid().w(120.0), picture);
+                    }
                 });
             }
         });
         if pads.len() < PLAYERS {
-            t.text("", css().mt(S3).fs(T_XS).color(TEXT_2), tr("PS4 · SHARE + PS     PS5 · Create + PS     Przytrzymaj, aż pasek zamiga."));
+            t.el("pair-sony", css().flex().center().gap(S5).mt(S4), |t| {
+                for (image, keys) in [("ps4-pair", "SHARE + PS"), ("ps5-pair", "Create + PS")] {
+                    illo(t, "", css().rigid().w(156.0), image);
+                    t.text("", css().fs(T_XS).fw(700.0).nowrap(), keys);
+                }
+                t.text("", css().fs(T_XS).color(TEXT_2).shrinks(), tr("Przytrzymaj, aż pasek zamiga."));
+            });
         }
         t.text("", css().mt(S5).fs(T_S), tr("A lub krzyżyk ustala kolejność. Wciskajcie po kolei."));
         t.el("hints modal-hints", css().flex().center().gap(S7).h(H_L).mt(S4).fs(T_XS).color(TEXT_2), |t| {

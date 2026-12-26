@@ -12,13 +12,35 @@ use crate::model::Tone as Notice;
 use crate::screens::common::*;
 use crate::ui::*;
 
-/// Match the last controller used, falling back to the first seat on hotplug.
-pub(super) fn playstation(s: &State) -> bool {
+/// The schematics of the two PlayStation controller layouts.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Layout {
+    Ps4,
+    Ps5,
+}
+
+pub(super) fn layout(label: &str) -> Option<Layout> {
+    match label {
+        "DualShock 4" => Some(Layout::Ps4),
+        "DualSense" | "DualSense Edge" => Some(Layout::Ps5),
+        _ => None,
+    }
+}
+
+/// Match the controller just paired on its confirmation screen. Elsewhere,
+/// follow the last pad used and fall back to the first seat on hotplug.
+pub(super) fn current(s: &State) -> Option<Layout> {
+    if s.handheld {
+        return None;
+    }
     let mut pads = s.seats.iter().flatten();
     let selected = if s.screen == crate::model::Screen::PairDone { &s.paired_pad } else { &s.pressed_by };
     let active = selected.as_ref().and_then(|id| pads.clone().find(|p| &p.id == id));
-    let label = active.or_else(|| pads.next()).map(|p| p.label.as_str());
-    !s.handheld && matches!(label, Some("DualShock 4" | "DualSense" | "DualSense Edge"))
+    layout(&active.or_else(|| pads.next())?.label)
+}
+
+pub(super) fn playstation(s: &State) -> bool {
+    current(s).is_some()
 }
 
 /// "Pad Xbox" for an Xbox pad, else what the kernel calls it.
@@ -240,6 +262,21 @@ mod tests {
 
     fn seats(ids: &[&'static str]) -> [Option<Pad<'static>>; PLAYERS] {
         std::array::from_fn(|p| ids.get(p).map(|&id| Pad { id, label: X }))
+    }
+
+    #[test]
+    fn confirmation_shows_the_new_pad_then_returns_to_the_active_pad() {
+        let mut s = console(&["aa", "bb", "cc"]);
+        s.seats[1].as_mut().unwrap().label = "DualShock 4".into();
+        s.seats[2].as_mut().unwrap().label = "DualSense Edge".into();
+        s.screen = Screen::PairDone;
+        s.paired_pad = Some("bb".into());
+        s.pressed_by = Some("cc".into());
+        assert_eq!(current(&s), Some(Layout::Ps4));
+        s.screen = Screen::Home;
+        assert_eq!(current(&s), Some(Layout::Ps5));
+        s.pressed_by = Some("aa".into());
+        assert_eq!(current(&s), None);
     }
 
     /// Every notification, the one shown first.

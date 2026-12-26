@@ -94,7 +94,7 @@ pub fn seats_now(s: &mut State, seats: [Option<crate::input::Seat>; PLAYERS], sa
     let was = std::mem::replace(&mut s.seats, seats.map(|x| x.map(|x| Seat { id: x.id.into(), label: x.label.into() })));
     let ids = |seats: &[Option<Seat>; PLAYERS]| seats.iter().flatten().map(|x| x.id.clone()).collect::<Vec<_>>();
     let (before, now) = (ids(&was), ids(&s.seats));
-    if say && !before.is_empty() && !now.is_empty() {
+    if say && !matches!(s.modal, Some(Modal::Party(_))) && !before.is_empty() && !now.is_empty() {
         let came: Vec<usize> = (0..PLAYERS).filter(|&p| s.seats[p].as_ref().is_some_and(|x| !before.contains(&x.id))).collect();
         for p in came {
             let sub = who(s, p);
@@ -118,18 +118,24 @@ pub fn open(s: &mut State) {
     s.modal = Some(Modal::Players);
 }
 
+/// Take the next number once per connected controller.
+pub(super) fn claim(s: &mut State) -> bool {
+    let Some(id) = &s.pressed_by else { return false };
+    if s.seating.contains(id) || !s.seats.iter().flatten().any(|x| x.id == *id) {
+        return false;
+    }
+    s.seating.push(id.clone());
+    s.buzz.push(id.clone());
+    true
+}
+
 /// Its buttons: A on a pad gives it the next number (and a buzz); once
 /// every pad has one, they are the players. B, or the Xbox button, leaves
 /// them as they were.
 pub fn input(s: &mut State, a: Action) -> bool {
     match a {
         Action::Accept => {
-            if let Some(id) = s.pressed_by.clone()
-                && !s.seating.contains(&id)
-                && s.seats.iter().flatten().any(|x| x.id == id)
-            {
-                s.seating.push(id.clone());
-                s.buzz.push(id);
+            if claim(s) {
                 done(s);
             }
         }
@@ -318,11 +324,12 @@ mod tests {
     fn focus_leaves_a_row_gone() {
         let mut s = console(&["aa", "bb"]);
         s.set_idx = crate::model::SETTINGS.iter().position(|c| c.name == "Pady i gracze").unwrap();
-        (s.screen, s.in_page, s.set_opt) = (Screen::Settings, true, 5);
-        assert_eq!(crate::model::SETTINGS[s.set_idx].opts[5].id, "pad.seat");
+        let opts = crate::model::SETTINGS[s.set_idx].opts;
+        let seat = opts.iter().position(|o| o.id == "pad.seat").unwrap();
+        (s.screen, s.in_page, s.set_opt) = (Screen::Settings, true, seat);
         s.pads = 1;
         seats_now(&mut s, seats(&["aa"]), true);
-        assert_eq!(s.set_opt, 1);
+        assert_eq!(opts[s.set_opt].id, "pad.player-1");
     }
 
     /// Drawn with a number taken (its row's check, an icon baked at that

@@ -39,6 +39,16 @@ console's white mark, drawn on covers and headers at half its file's size (a tes
 `users.rs` keeps the player profiles; each player's saves, states and play time are theirs. The
 UI's words are Polish as written; `lang.rs` carries their English (Settings › System › Język).
 
+## Party mode
+
+On a TV, open **Xbox → Tryb imprezy** before starting a game, or find it under
+**Ustawienia → Pady i gracze**. Turn on known pads and hold the pairing button
+on each new one in turn. The window stays open as each pad connects and stops
+searching at four. To change the order, press A on each pad in turn. X clears
+the selection. Menu confirms the displayed order and B leaves the previous
+order in place. Bluetooth bonds survive either choice. The in-game menu still
+allows changing the order of connected pads.
+
 ## The network side
 
 `net.rs` asks the system service and reads its answers: scans and joins, the web panel's code

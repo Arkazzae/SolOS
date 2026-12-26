@@ -14,6 +14,7 @@ pub(crate) use ingame::corner;
 mod library;
 mod matching;
 mod overclock;
+mod party;
 pub(crate) mod players;
 pub(crate) mod network;
 mod settings;
@@ -411,6 +412,7 @@ pub fn event(s: &mut State, name: &str) -> bool {
             });
             go(s, Screen::Boot);
         }
+        "pad-off" if matches!(s.modal, Some(Modal::Party(_))) => s.pad_on = false,
         "pad-off" if s.handheld => return false,
         "pad-off" if !matches!(s.screen, Screen::Boot | Screen::Pair | Screen::PairConnecting | Screen::Off) => {
             s.modal = Some(Modal::PadOff);
@@ -1445,7 +1447,7 @@ impl App {
         let later = s.later.iter().map(|&(left, _)| left).reduce(f32::min);
         // sold's answers are looked for ten times a second.
         let net = self.net.as_ref().filter(|n| n.busy()).map(|_| 0.1);
-        let pairing = (self.sold.is_some() && pairing_open(s)).then_some(0.1);
+        let pairing = (self.sold.is_some() && (pairing_open(s) || party::poll(s))).then_some(0.1);
         let sleep = sleep_after(s).filter(|_| s.console && sleeps(s)).map(|after| after - s.idle);
         // Not asleep: the pads are off then, and the console rests.
         let asks = (s.net && s.screen != Screen::Asleep).then(|| self.charge_in.min(self.link_in));
@@ -1489,10 +1491,14 @@ impl App {
         // The first pad there, for the profile it chooses (after the count: a pad that wakes the console).
         let first = seats.iter().flatten().map(|seat| seat.id.to_owned()).find(|id| id != crate::input::BUILTIN);
         let changed = self.pads_counted(pads, seats);
-        match first {
-            Some(pad) => self.pad_chose(&pad) | changed,
-            None => changed,
+        if first.is_some_and(|pad| self.pad_chose(&pad)) {
+            return true;
         }
+        // A hotplug can be the only event in a frame, with no press to rebuild the list.
+        if changed {
+            self.rebuild();
+        }
+        changed
     }
 
     /// The pads counted and seated (pads_now), before the first of them chooses.
@@ -1584,9 +1590,12 @@ impl App {
     /// Pairing a pad, in the console's own run: sold looks for one while a
     /// pairing screen is open and is stopped when it closes; what it hears
     /// moves the screens on as the mockup's events do. True when it did.
-    fn pads(&mut self) -> bool {
+    fn pads(&mut self, secs: f32) -> bool {
         let App { state: s, sold, pairing, .. } = self;
         let Some(sold) = sold else { return false };
+        if let Some(Modal::Party(status)) = s.modal {
+            return party::discovery(s, status, pairing, sold, secs);
+        }
         if !pairing_open(s) {
             *pairing = None;
             return false;
@@ -1622,7 +1631,7 @@ impl App {
             return false;
         }
         self.follow_tv();
-        let mut changed = self.pads();
+        let mut changed = self.pads(secs);
         changed |= self.suspend();
         self.pads_asleep();
         changed |= self.overclock(secs);
@@ -1901,6 +1910,7 @@ fn build(t: &mut Tree, s: &State) {
         t.el("", css().fill(), |t| match modal {
             Modal::SaveConflict | Modal::SaveDelete | Modal::GameFresh => game::modal(t, s, modal),
             Modal::IgReset => ingame::modal(t, s),
+            Modal::Party(status) => party::build(t, s, status),
             Modal::Players => players::modal(t, s),
             Modal::SysRestart | Modal::SysOff | Modal::ResChange | Modal::ResKeep | Modal::RaOut | Modal::ProfileDelete => {
                 settings::modal(t, s, modal)
@@ -2093,6 +2103,9 @@ fn input(s: &mut State, a: Action) -> bool {
     }
     if s.modal == Some(Modal::IgReset) {
         return ingame::modal_input(s, a);
+    }
+    if matches!(s.modal, Some(Modal::Party(_))) {
+        return party::input(s, a);
     }
     if s.modal == Some(Modal::Players) {
         return players::input(s, a);

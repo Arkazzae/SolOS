@@ -661,6 +661,7 @@ pub enum OnA {
     Ask(Modal),
     /// Pairing a new pad (the console's own run; the mockup only says so).
     Pair,
+    Party,
     /// Ustaw graczy (Modal::Players).
     Players,
     /// Settings › Podkręcanie (screens::overclock): asked first, as it may cost a start.
@@ -1103,6 +1104,10 @@ pub static SETTINGS: [Category; 10] = [
                     Kind::Action,
                     "Przytrzymaj przycisk parowania na nowym padzie. Obecny pad zostaje Graczem 1.",
                 )
+            },
+            Setting {
+                on_a: OnA::Party,
+                ..setting("pad.party", "Tryb imprezy", Kind::Action, "Sparuj do czterech padów i wybierz kolejność graczy.")
             },
             Setting {
                 value: |s| crate::screens::players::row(s, 0),
@@ -2017,6 +2022,16 @@ impl Panel {
     }
 }
 
+/// Bluetooth discovery in the TV's party window. A bond may precede the input device.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Party {
+    Searching,
+    Connecting,
+    Waiting(f32),
+    Retry,
+    Offline,
+}
+
 /// The modals over a screen; the screen under them dims.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Modal {
@@ -2034,6 +2049,7 @@ pub enum Modal {
     RaOut,
     /// Deleting the current profile and all it holds, from Settings › Profile.
     ProfileDelete,
+    Party(Party),
     /// Ustaw graczy: each pad presses A in turn for its number.
     Players,
     /// Settings › Obraz › Rozdzielczość: switching, asked first, and once

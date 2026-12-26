@@ -90,8 +90,8 @@ pub(crate) const OC: &str = "Podkręcanie";
 /// card has profiles (State::profiles), not in the mockup's.
 pub(crate) const PROFILES: &str = "Profile";
 
-/// How many profile rows the TV's page shows at once, round the one in focus.
-const PROFILES_SHOWN: usize = 6;
+/// How many profile or controller rows the TV's page shows at once, round the one in focus.
+const ROWS_SHOWN: usize = 6;
 
 /// Whether a row of a category shows: Pady i gracze's players while their
 /// pads are here (screens::players::shown), Profile's rows of the profiles there are.
@@ -169,7 +169,7 @@ pub fn build(t: &mut Tree, s: &State) {
                     let opts: Vec<_> = c.opts.iter().enumerate().filter(|&(i, _)| shown_opt(s, s.set_idx, i)).collect();
                     let take = match () {
                         _ if s.handheld => 5,
-                        _ if c.name == PROFILES => PROFILES_SHOWN,
+                        _ if matches!(c.name, PROFILES | "Pady i gracze") => ROWS_SHOWN,
                         _ => opts.len(),
                     };
                     let at = opts.iter().position(|(i, _)| *i == s.set_opt).unwrap_or(0);
@@ -407,6 +407,7 @@ fn action(s: &mut State, o: &Setting, icon: &'static str) {
             go(s, Screen::Pair);
         }
         OnA::Wifi => open_wifi(s, Screen::Settings),
+        OnA::Party => super::party::open(s),
         OnA::Players => crate::screens::players::open(s),
         OnA::Overclock => crate::screens::overclock::open(s),
         OnA::Cloud => match s.cloud.clone() {

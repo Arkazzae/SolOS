@@ -20,6 +20,7 @@ enum Act {
     Start,
     Wifi,
     Pads,
+    Party,
     Profiles,
     Sleep,
     Ask(Modal),
@@ -49,7 +50,12 @@ fn rows(s: &State) -> Vec<(Row, Act)> {
         };
         rows.push((row(icon, "Wi-Fi", Value::Next(s.wifi_net.clone().unwrap_or_default()), help), Act::Wifi));
         let pads = super::players(s);
-        rows.push((row("padLine", "Pady i gracze", Value::Next(pads.clone()), pads), Act::Pads));
+        if s.handheld || over_game(s) {
+            rows.push((row("padLine", "Pady i gracze", Value::Next(pads.clone()), pads), Act::Pads));
+        } else {
+            let help = tr("Sparuj do czterech padów i wybierz kolejność graczy.");
+            rows.push((row("padLine", "Tryb imprezy", Value::Next(pads), help.into()), Act::Party));
+        }
         // Whose it is, with two profiles or more; it opens their list.
         if let Some(whose) = s.profiles.iter().find(|p| p.id == s.user).filter(|_| s.profiles.len() > 1) {
             let title = interned(trf("Profil: {0}", &[&crate::users::display_name(whose)]));
@@ -141,6 +147,7 @@ pub fn input(s: &mut State, a: Action) -> bool {
                 }
                 Act::Start => go(s, Screen::Home),
                 Act::Wifi => network::open_wifi(s, if over_game(s) { Screen::InGame } else { Screen::Home }),
+                Act::Party => super::party::open(s),
                 Act::Pads if over_game(s) => super::players::open(s),
                 Act::Pads => network::back_to_settings(s, "Pady i gracze", 0),
                 // Over a game waiting in the host it is left first, as Start leaves it, and the list

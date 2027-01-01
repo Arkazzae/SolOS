@@ -6,7 +6,8 @@
 #   make                    build the release SD card image for Zero 2 W
 #   make update             build the image and the web panel update tarball
 #   make VARIANT=dev SOL_SSH_KEY=/path/to/key.pub   USB development image
-#   make BOARD=<board>      the same for another board (BOARDS below), in its own output
+#   make BOARD=rpi5 update  build the Pi 5 release in output/rpi5-release
+#   make BOARD=rpi5 test-image   verify the Pi 5 image and both update slots
 #   make menuconfig         Buildroot configuration
 #   make linux-menuconfig   kernel configuration
 #   make savedefconfig      write the Buildroot config back to external/configs
@@ -132,8 +133,8 @@ update: all
 	cd $(OUT)/images && sha256sum sdcard.img sol-update-$(BOARD).tar > SHA256SUMS
 
 test-image:
-	@test "$(BOARD)-$(VARIANT)" = zero2w-release || { echo "test-image requires the Zero 2 W release" >&2; exit 1; }
-	$(EXTERNAL)/board/common/tests/image.sh $(OUT)/images
+	@test "$(BOARD)-$(VARIANT)" = zero2w-release || test "$(BOARD)-$(VARIANT)" = rpi5-release || { echo "test-image requires a Raspberry Pi release" >&2; exit 1; }
+	$(EXTERNAL)/board/common/tests/image.sh "$(OUT)/images" $(BOARD)
 
 # The console's UI on this PC: same screens and drawing, keyboard or pad.
 sim:

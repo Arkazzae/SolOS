@@ -5,7 +5,7 @@
 <p align="center">
   <a href="#play-in-a-browser">Browser Edition</a> ·
   <a href="#the-emulator-cores">Emulator Cores</a> ·
-  <a href="#built-for-the-pi-zero-2-w">Pi Zero 2 W</a> ·
+  <a href="#raspberry-pi-images">Pi Zero 2 W and Pi 5</a> ·
   <a href="#building-from-source">Building</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="#license">License</a>
@@ -24,7 +24,7 @@ Each emulator core is a pure, I/O-free library crate. Give it a game and control
 
 - **Original Rust cores.** Game Boy Advance and PlayStation ship with their own built-in BIOS implementations, and Game Boy starts directly in post-boot state. Some [SNES boards and adapters](docs/snes.md#cartridge-firmware) need firmware.
 - **One codebase for console and browser.** The cores in `cores/` compile natively for Linux/ARM and to `wasm32-unknown-unknown` in `web/core/`.
-- **Built for modest hardware.** Designed around the Raspberry Pi Zero 2 W with custom 32-bit/64-bit ARM dynarecs, NEON acceleration, and multithreaded software rendering where needed.
+- **Built for modest hardware.** Runs on Raspberry Pi Zero 2 W and Raspberry Pi 5 with custom 32-bit/64-bit ARM dynarecs, NEON acceleration, and multithreaded software rendering where needed.
 - **Verified against hardware test suites.** Checked against Blargg, Mooneye, `acid2`, `nestest`, jsmolka, FuzzARM, ARMWrestler, Tonc, GSUTest, and all 821,967 non-address-error 68000, 1,604,000 Z80, 508,400 65C816, 256,000 SPC700 and 640,000 HuC6280 SingleStepTests cases.
 
 ---
@@ -93,13 +93,41 @@ On the console itself, `solui/` is the front: the screens a pad drives, laid out
 
 ---
 
-## Built for the Pi Zero 2 W
+## Raspberry Pi images
+
+Sol OS supports Raspberry Pi Zero 2 W and Raspberry Pi 5 Model B. Choose
+the files for your board from a [release](https://github.com/Arkazzae/SolOS/releases)
+that lists it. Each board has its own kernel, drivers and update package.
+
+| Board | Userspace | Fresh SD card | Web panel update |
+| --- | --- | --- | --- |
+| Pi Zero 2 W | 32-bit ARM | `sdcard.img` | `sol-update-zero2w.tar` |
+| Pi 5 Model B | 64-bit ARM | `sdcard-rpi5.img` | `sol-update-rpi5.tar` |
+
+Verify downloads against the release’s `SHA256SUMS`. For a fresh install,
+write the matching image to a spare microSD card. **Writing an image erases
+the card.** To update an existing installation, upload the matching tar file
+through the console web panel. Release images have SSH disabled.
+
+[Build and test both images](docs/raspberry-pi.md) or use the latest successful
+[Build and test run](https://github.com/Arkazzae/SolOS/actions/workflows/build.yml)
+on `main`. Each Actions artifact contains its own `sdcard.img` and checksum file.
+
+### Pi 5 performance
+
+On a Pi 5 Model B, the ARM64 host passed Quick Resume and manual slot
+restoration for all 19 native systems using offscreen EGL. The PSP hardware
+renderer ran a Tekken 6 fight at about 32 fps. PS2 performance varies greatly
+by scene. Mister Mosquito reached about 41 fields/s during startup and slowed
+significantly at the title screen. PS2, Xbox and PSP remain experimental.
+
+### Pi Zero 2 W performance
 
 <p align="center">
   <img src="docs/assets/performance.png" alt="Measured headless frame rates on Raspberry Pi Zero 2 W" width="100%" />
 </p>
 
-The target hardware is the Raspberry Pi Zero 2 W. In headless benchmarks:
+Headless measurements on the Zero 2 W vary by game.
 - **PICO-8** runs Celeste Classic at **322 fps**, **Game Boy / GBC** runs at **170–300 fps**, **NES** at **107–113 fps**, and **GBA** at **96–120 fps** in commercial games.
 - **PlayStation** runs Crash Bandicoot 2 gameplay at **95–112 fps** using the ARM JIT.
 - **Nintendo 64** runs at **60 fps or more** in six of eight measured scenes (Ocarina of Time at 34 fps and the Super Mario 64 title scene at 46 fps are still below target).

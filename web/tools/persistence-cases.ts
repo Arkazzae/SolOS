@@ -321,7 +321,7 @@ async function gameCube(): Promise<void> {
   input.keyboard = true;
   for (const code of ['KeyI', 'KeyJ', 'KeyY', 'Digit3']) target.dispatchEvent(new KeyboardEvent('keydown', { code }));
   const poll = input.poll();
-  check(poll.sticks?.[0] === 0x7f800000 && (poll.gc?.axes[0]! >>> 0) === 0xff0080ff && !poll.fast,
+  check(poll.sticks?.[0] === 0x7f800000 && (poll.analog?.axes[0]! >>> 0) === 0xff0080ff && !poll.fast,
     'GameCube main stick, C stick or R mapping');
   input.keyboard = false;
   const header = new Uint8Array(0x124);
@@ -373,6 +373,79 @@ async function gameCube(): Promise<void> {
       if (step === 'boot') {
         // A save made after both snapshots must survive both restores.
         card[0xa000] = 0x42;
+        await store.putSram(game.id, card);
+      }
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
+}
+
+// A minimal ISO 9660 volume like cores/dreamcast/tests/disc.rs, with an SH-4 idle loop.
+async function dreamcast(): Promise<void> {
+  const iso = new Uint8Array(32 * 2048);
+  const bytes = new DataView(iso.buffer);
+  const text = new TextEncoder();
+  iso.set(text.encode('SEGA SEGAKATANA '));
+  iso.set(text.encode('JUE'), 0x30);
+  iso.set(text.encode('1ST_READ.BIN'), 0x60);
+  const pvd = 16 * 2048;
+  iso[pvd] = 1;
+  iso.set(text.encode('CD001'), pvd + 1);
+  const root = pvd + 156;
+  iso[root] = 34;
+  bytes.setUint32(root + 2, 20, true);
+  bytes.setUint32(root + 10, 2048, true);
+  iso[root + 25] = 2;
+  const entry = 20 * 2048;
+  iso[entry] = 48;
+  bytes.setUint32(entry + 2, 21, true);
+  bytes.setUint32(entry + 10, 4, true);
+  iso[entry + 32] = 14;
+  iso.set(text.encode('1ST_READ.BIN;1'), entry + 33);
+  iso.set([0xfe, 0xaf, 0x09, 0x00], 21 * 2048); // BRA . / NOP
+
+  const target = new EventTarget();
+  const input = new Input(target);
+  input.system = 'dc';
+  input.keyboard = true;
+  for (const code of ['KeyI', 'KeyJ', 'KeyZ', 'Digit1', 'Digit3']) target.dispatchEvent(new KeyboardEvent('keydown', { code }));
+  const poll = input.poll();
+  check(poll.sticks?.[0] === 0x7f800000 && (poll.analog?.axes[0]! >>> 16) === 0xffff &&
+    (poll.pads[0]! & Pad.south) && !poll.fast, 'Dreamcast stick, A or trigger mapping');
+  input.keyboard = false;
+
+  check(detect('test.iso', iso.subarray(1)) === null, 'invalid Dreamcast header accepted');
+  const { game } = await store.add(new File([iso], 'dreamcast.iso'));
+  check(game.system === 'dc', 'wrong console for Dreamcast ISO');
+  const speaker = await Speaker.start();
+  try {
+    for (const step of ['boot', 'resume', 'slot'] as const) {
+      if (step === 'slot') await store.dropResumeState(game.id);
+      const current = await store.game(game.id);
+      check(current, 'Dreamcast disc missing');
+      const { session, said, done } = await openSession(current, speaker);
+      try {
+        check(session.resumed === (step === 'resume'), 'unexpected Dreamcast resume status');
+        if (step === 'slot') check(await session.loadSlot(), 'Dreamcast slot restore failed');
+        const now = performance.now();
+        session.frame(now, poll);
+        session.frame(now + 35, poll);
+        if (step === 'boot') check(await session.saveSlot(), 'Dreamcast slot save failed');
+        check(await session.leave() && !said.failed.length, 'Dreamcast exit failed');
+      } finally {
+        session.stop();
+        done();
+      }
+      const saved = await store.game(game.id);
+      check(saved?.resume && saved.shot, 'Dreamcast resume picture missing');
+      const card = await store.sram(game.id);
+      check(card?.length === 128 * 1024 && card[255 * 512] === 0x55, 'missing formatted Dreamcast VMU');
+      check(card[0] === 0, 'wrong VMU contents after ' + step);
+      if (step !== 'slot') {
+        // Both snapshots should restore the original VMU over a later change.
+        card[0] = 0x42;
         await store.putSram(game.id, card);
       }
     }
@@ -1042,6 +1115,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],
     ['GameCube ISO, GCM, 251-block card, slot and Quick Resume', gameCube],
+    ['Dreamcast ISO, controls, 128 KiB VMU, slot and Quick Resume', dreamcast],
     ['Saturn ISO, BIN, backup RAM, slot and Quick Resume', saturn],
     ['PlayStation disc, memory card, restart, slot and Quick Resume', playStation],
     ['Nintendo 64 input, byte orders, video, SRAM, slot and Quick Resume', nintendo64],

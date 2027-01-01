@@ -37,7 +37,7 @@ function same(a: Uint8Array | null, b: Uint8Array | null): boolean {
 }
 
 // The synchronous reader is available only in dedicated workers. Cache a window
-// for neighbouring reads, keeping the complete GameCube disc in IndexedDB.
+// for neighbouring reads, keeping the complete disc in IndexedDB.
 declare const FileReaderSync: new () => { readAsArrayBuffer(blob: Blob): ArrayBuffer };
 
 function discReader(blob: Blob) {
@@ -60,9 +60,9 @@ function discReader(blob: Blob) {
 async function power(source: NonNullable<typeof game>, sram: Uint8Array | null): Promise<Machine> {
   const next = await Machine.load(await compiled);
   if (source.rom instanceof Blob) {
-    if (source.system !== 'gamecube') throw new Error('Unexpected disc type');
-    if (typeof FileReaderSync === 'function') next.openGameCube(discReader(source.rom));
-    else next.openGameCube(new Uint8Array(await source.rom.arrayBuffer()));
+    if (source.system !== 'gamecube' && source.system !== 'dc') throw new Error('Unexpected disc type');
+    if (typeof FileReaderSync === 'function') next.openDisc(source.system, discReader(source.rom));
+    else next.openDisc(source.system, new Uint8Array(await source.rom.arrayBuffer()));
   } else {
     next.open(source.system, source.rom, source.media);
   }
@@ -89,7 +89,7 @@ function run(frames: number, pads: number[], speed: number, budget: number): num
     if (budget > 0 && ran > 0 && performance.now() - start + last > budget) break;
     const frameStart = performance.now();
     // A slow field should not queue several more before a menu or save request.
-    if (ran && game?.system === 'gamecube' && performance.now() - start > 16) break;
+    if (ran && (game?.system === 'gamecube' || game?.system === 'dc') && performance.now() - start > 16) break;
     m.runFrame(pads);
     last = performance.now() - frameStart;
     ran++;
@@ -249,7 +249,7 @@ scope.onmessage = ({ data: message }) => {
           scope.postMessage({ kind: 'ran', frames: message.fresh });
           return;
         case 'run':
-          if (message.gc) machine?.gamecubeAxes(message.gc.players, message.gc.axes);
+          if (message.analog) machine?.padAxes(message.analog.players, message.analog.axes);
           if (message.touch) machine?.stylus(...message.touch);
           scope.postMessage({ kind: 'ran', frames: run(message.frames, message.pads, message.speed, message.budget) });
           return;

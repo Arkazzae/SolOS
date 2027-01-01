@@ -79,7 +79,7 @@ impl<R: Read + Seek> Core for GameCube<R> {
         60.0
     }
 
-    fn gamecube_axes(&mut self, players: u32, axes: [u32; 4]) {
+    fn pad_axes(&mut self, players: u32, axes: [u32; 4]) {
         for (i, (pad, packed)) in self.pads.iter_mut().zip(axes).enumerate() {
             pad.connected = i == 0 || i < players as usize;
             [pad.c_stick_x, pad.c_stick_y, pad.trigger_l, pad.trigger_r] = packed.to_le_bytes();

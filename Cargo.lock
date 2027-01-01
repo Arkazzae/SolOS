@@ -1350,6 +1350,7 @@ name = "solweb"
 version = "0.1.0"
 dependencies = [
  "disc",
+ "dreamcast",
  "gamecube",
  "gb",
  "gba",

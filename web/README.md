@@ -12,6 +12,10 @@ Super Nintendo accepts `.sfc`, `.smc`, `.swc`, `.fig`, Sufami Turbo (`.st`) and 
 This experimental port can run well below real time. Each game has its own 251-block
 card per profile. Use single-disc images. Import requires enough memory to read the file.
 
+[Dreamcast](../docs/dreamcast.md) (experimental) accepts GD-ROM CHD v5 and bootable single-track ISO.
+Games may run slowly with gaps in the audio. Each game has a 128 KiB VMU per profile.
+Loading a slot or Quick Resume also restores the VMU from that point.
+
 Sega Saturn (experimental) accepts single-track `.iso` and `.bin` files and CD images in CHD v5.
 Use CHD for games with audio tracks. Each game has 32 KiB of backup RAM per profile.
 See [Sega Saturn](../docs/saturn.md) for compatibility and controls.
@@ -158,6 +162,9 @@ Pads and keyboard lists them for every console):
 On GameCube, I/J/K/L move the main stick, T/R/G/Y move the C stick and arrows control
 the D-pad. Z/A/X/S press A/B/X/Y, W presses Z, 1/3 press L/R and Enter presses Start.
 Up to four standard controllers can use both sticks and analog triggers.
+
+On Dreamcast use I/J/K/L for the stick, arrows for the D-pad, Z/X/A/S for A/B/X/Y,
+1/3 for the triggers and Enter for Start. Up to four gamepads are supported.
 
 On Sega Saturn press A/Z/X for A/B/C, Q/S/W for X/Y/Z and 1/3 for L/R. Enter starts the game.
 The triggers control L/R on a gamepad. Use Tab to fast-forward.

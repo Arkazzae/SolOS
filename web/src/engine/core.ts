@@ -11,10 +11,11 @@ interface Exports {
   attach(key: number, keyLen: number, data: number, len: number): void;
   open(sys: number, sysLen: number, rom: number, romLen: number): number;
   open_gamecube(len: number): number;
-  gamecube_axes(players: number, a: number, b: number, c: number, d: number): void;
+  open_dc(len: number): number;
+  pad_axes(players: number, a: number, b: number, c: number, d: number): void;
   open_ps1(len: number): number;
   open_saturn(len: number): number;
-  is_saturn_disc(len: number): number;
+  cd_system(len: number): number;
   open_nds(rom: number, romLen: number): number;
   close(): void;
   run_frame(pad1: number, pad2: number, pad3: number, pad4: number): void;
@@ -104,16 +105,18 @@ export class Machine {
   }
 
   /** Probe a compressed CD on a fresh instance, before choosing a system. */
-  static async isSaturnDisc(module: WebAssembly.Module, bytes: Uint8Array): Promise<boolean> {
+  static async cdSystem(module: WebAssembly.Module, bytes: Uint8Array): Promise<'saturn' | 'ps1' | 'dc'> {
     const probe = await Machine.load(module);
     probe.disc = bytes;
-    return !!probe.x.is_saturn_disc(bytes.length);
+    const system = probe.x.cd_system(bytes.length);
+    return system === 2 ? 'dc' : system === 1 ? 'saturn' : 'ps1';
   }
 
-  openGameCube(disc: DiscSource): void {
+  openDisc(system: 'gamecube' | 'dc', disc: DiscSource): void {
     this.disc = disc;
     this.ds = false;
-    if (this.x.open_gamecube(disc.length) !== 0) throw new Error(this.outText());
+    const result = system === 'dc' ? this.x.open_dc(disc.length) : this.x.open_gamecube(disc.length);
+    if (result !== 0) throw new Error(this.outText());
   }
 
   /** Powers on a game on a console (systems.ts's ids); throws why not. */
@@ -122,7 +125,7 @@ export class Machine {
       this.pass(encode.encode(name), (k, n) => this.pass(data, (p, len) => this.x.attach(k, n, p, len)));
     }
     let result: number;
-    if (system === 'gamecube') return this.openGameCube(rom);
+    if (system === 'gamecube' || system === 'dc') return this.openDisc(system, rom);
     this.disc = system === 'ps1' || system === 'saturn' ? rom : undefined;
     if (this.disc) {
       if (system === 'saturn') result = this.x.open_saturn(this.disc.length);
@@ -151,8 +154,8 @@ export class Machine {
   }
 
   /** Update the C sticks and analog triggers before the next batch of fields. */
-  gamecubeAxes(players: number, axes: readonly number[]): void {
-    this.x.gamecube_axes(players, axes[0]!, axes[1]!, axes[2]!, axes[3]!);
+  padAxes(players: number, axes: readonly number[]): void {
+    this.x.pad_axes(players, axes[0]!, axes[1]!, axes[2]!, axes[3]!);
   }
 
   /** Runs a frame with each player's buttons held (bits of Pad). */

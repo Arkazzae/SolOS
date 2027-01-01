@@ -412,6 +412,15 @@ impl Machine {
         self.jit.set_enabled(enabled)
     }
 
+    /// Attach an optional host renderer. Its resources stay out of snapshots.
+    pub fn set_renderer(&mut self, renderer: Box<dyn crate::pgraph::Renderer>) {
+        self.pgraph.set_renderer(renderer);
+    }
+
+    pub fn renderer_stats(&self) -> crate::pgraph::RendererStats {
+        self.pgraph.renderer_stats()
+    }
+
     pub fn jit_stats(&self) -> crate::jit::JitStats {
         self.jit.stats()
     }
@@ -973,6 +982,7 @@ impl Machine {
         // row while a failed read can still leave the running machine intact.
         next.scanout(&mut Vec::new())?;
         next.kernel.reconnect(&mut self.kernel)?;
+        next.pgraph.reconnect_renderer(&mut self.pgraph);
         next.jit = std::mem::take(&mut self.jit);
         next.jit.flush();
         *self = next;

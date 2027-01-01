@@ -1,0 +1,12 @@
+[package]
+name = "xbox-gl"
+version = "0.1.0"
+edition = "2024"
+description = "OpenGL ES 3.1 acceleration for Sol OS NV2A surface draws"
+license = "MIT"
+publish = false
+
+[dependencies]
+glow = "0.18"
+sol-egl = { path = "../../shared/egl" }
+xbox = { path = "../xbox" }

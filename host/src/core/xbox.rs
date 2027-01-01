@@ -32,6 +32,15 @@ impl Xbox {
                 eprintln!("solhost: Xbox recompiler unavailable, using interpreter");
             }
         }
+        if std::env::var("SOL_XBOX_GPU").as_deref() == Ok("1") {
+            match xbox_gl::Renderer::new() {
+                Ok(renderer) => {
+                    eprintln!("solhost: Xbox GLES blits on {}", renderer.name());
+                    machine.set_renderer(Box::new(renderer));
+                }
+                Err(error) => eprintln!("solhost: Xbox software rendering, GLES unavailable: {error}"),
+            }
+        }
         Ok(Self::from_machine(machine, pad))
     }
 

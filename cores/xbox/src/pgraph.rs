@@ -27,6 +27,9 @@ mod draw;
 mod swizzle;
 mod texture;
 
+use draw::blit;
+pub use blit::{Blit, Renderer, RendererStats};
+
 pub mod method {
     pub const SET_OBJECT: u16 = 0x0000;
     pub const NO_OPERATION: u16 = 0x0100;
@@ -306,6 +309,10 @@ pub struct Pgraph {
     survey: bool,
     /// Draw what the survey counts (implies the survey).
     render: bool,
+    /// Host resources and diagnostics have no guest-visible state. Every
+    /// accelerated operation writes back to physical RAM before returning.
+    #[serde(skip)]
+    device: blit::Device,
     #[serde(skip)]
     draw_log: Vec<DrawRecord>,
     inline_words: Vec<u32>,
@@ -330,6 +337,20 @@ impl Pgraph {
         if on {
             self.survey = true;
         }
+    }
+
+    /// Attach an optional accelerator for supported draws in render mode.
+    pub fn set_renderer(&mut self, renderer: Box<dyn Renderer>) {
+        self.device = blit::Device::new(renderer);
+    }
+
+    pub fn renderer_stats(&self) -> RendererStats {
+        self.device.stats
+    }
+
+    /// Carry the live renderer and its diagnostics over to a restored machine.
+    pub fn reconnect_renderer(&mut self, live: &mut Self) {
+        self.device = std::mem::take(&mut live.device);
     }
 
     /// The first `DRAW_LOG_LIMIT` draws of a survey.
@@ -545,7 +566,7 @@ impl Pgraph {
                     let mut pixels = 0;
                     if self.render {
                         let attributes = gather(state, memory, &draw)?;
-                        pixels = self::draw::draw(state, memory, draw.primitive, &attributes)?;
+                        pixels = self::draw::draw(state, memory, draw.primitive, &attributes, &mut self.device)?;
                     }
                     if self.draw_log.len() < DRAW_LOG_LIMIT {
                         self.draw_log.push(DrawRecord {

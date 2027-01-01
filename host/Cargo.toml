@@ -15,6 +15,7 @@ cheevos = { path = "../cheevos" }
 # The emulation cores, as they are in cores/.
 ps2 = { path = "../cores/ps2", features = ["chd"] }
 xbox = { path = "../cores/xbox" }
+xbox-gl = { path = "../cores/xbox-gl" }
 dreamcast = { path = "../cores/dreamcast" }
 gamecube = { path = "../cores/gamecube" }
 gamecube-gl = { path = "../cores/gamecube-gl" }

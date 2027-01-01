@@ -17,6 +17,11 @@ use crate::raster::{self, Bounds};
 use crate::xvs::{self, Vec4, output};
 use std::collections::BTreeMap;
 
+pub(super) mod blit;
+
+#[cfg(test)]
+mod transparent;
+
 /// A vertex after its program has run.
 #[derive(Clone, Copy, Debug)]
 struct Vertex {
@@ -198,6 +203,28 @@ struct Pipeline {
 }
 
 impl Pipeline {
+    /// With zero source alpha, both supported equations preserve all four
+    /// destination bytes (including alpha). Retain coverage accounting and
+    /// fall back to normal scan order if a texture or surface access can fault.
+    fn transparent_strip(&self, memory: &Memory, primitive: u32, vertices: &[Vertex]) -> bool {
+        primitive == 6 && vertices.len() == 4
+            && matches!(self.blend, Some((0x302, 1 | 0x303, 0x8006 | 0xf006, _)))
+            && self.alpha_test.is_none() && self.zeta.is_none() && self.cull.is_none()
+            && self.keep == 0 && self.color_format == 8 && self.color.swizzle.is_none()
+            && self.color.base.is_multiple_of(4) && self.color.pitch.is_multiple_of(4)
+            && self.color.pitch >= self.bounds.right as u32 * 4
+            && self.texture_modes == [1, 0, 0, 0] && self.combiner.modulates_texture()
+            && vertices.iter().all(|v| {
+                v.diffuse[3] == 0.0 && v.position[3] == 1.0 && v.textures[0][3] == 1.0
+                    && v.position.iter().chain(&v.diffuse).chain(&v.textures[0]).all(|n| n.is_finite())
+            })
+            && self.stages[0].as_ref().is_some_and(|s| s.byte_texture_mapped(memory))
+            && memory.check_write(
+                0x8000_0000 | self.color.base,
+                self.color.pitch as usize * self.bounds.bottom as usize,
+            ).is_ok()
+    }
+
     fn new(state: &State, memory: &Memory) -> Result<Self, Error> {
         let r = Registers(&state.latch);
         let (color, color_format, width, height) = color_surface(state, memory)?;
@@ -393,12 +420,18 @@ pub(super) fn draw(
     memory: &mut Memory,
     primitive: u32,
     attributes: &[[Vec4; 16]],
+    device: &mut blit::Device,
 ) -> Result<u64, Error> {
     if attributes.is_empty() {
+        device.fallback();
         return Ok(0);
     }
     let pipeline = Pipeline::new(state, memory)?;
     let vertices = transform(state, attributes)?;
+    if let Some(pixels) = device.draw(&pipeline, memory, primitive, &vertices)? {
+        return Ok(pixels);
+    }
+    let transparent = pipeline.transparent_strip(memory, primitive, &vertices);
     let mut written = 0;
     for triangle in assemble(primitive, vertices.len())? {
         let v = triangle.map(|i| &vertices[i]);
@@ -414,6 +447,10 @@ pub(super) fn draw(
             } {
                 continue;
             }
+        }
+        if transparent {
+            raster::triangle(screen, pipeline.bounds, |_, _, _| written += 1);
+            continue;
         }
         raster::try_triangle(screen, pipeline.bounds, |x, y, weights| {
             written += u64::from(fragment(&pipeline, memory, &v, x, y, weights)?);

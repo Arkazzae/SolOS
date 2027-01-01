@@ -1370,6 +1370,7 @@ dependencies = [
  "snes",
  "solui",
  "xbox",
+ "xbox-gl",
 ]
 
 [[package]]
@@ -1832,6 +1833,15 @@ dependencies = [
  "savestate",
  "serde",
  "serde-big-array",
+]
+
+[[package]]
+name = "xbox-gl"
+version = "0.1.0"
+dependencies = [
+ "glow",
+ "sol-egl",
+ "xbox",
 ]
 
 [[package]]

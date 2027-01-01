@@ -24,6 +24,63 @@ The game writes to its own E: volume in each profile. Sol backs up that volume
 as a single file. Manual states and Quick Resume restore the volume as it was
 when the state was taken. Keep the original game mounted when resuming.
 
+## Experimental acceleration
+
+The native host defaults to the interpreter and software NV2A. Two independent
+settings enable the experimental paths for a single launch.
+
+```sh
+SOL_XBOX_JIT=1 SOL_XBOX_GPU=1 solhost xbox /games/xbox/Title.iso
+```
+
+- `SOL_XBOX_JIT=1` translates short, frequently used x86 integer and MMX
+  sequences on little-endian Linux AArch64. Other instructions, device
+  accesses and exceptions go through the interpreter. Compiled code stays
+  on the host. A successful restore clears the translations.
+- `SOL_XBOX_GPU=1` runs selected full-surface bilinear ARGB8888 draws on
+  OpenGL ES 3.1. On Pi 5 the worker opens a private GBM render node.
+  It writes finished draws back into Xbox RAM before returning. Unsupported
+  draws use the software renderer. A device failure disables GPU submission
+  for the rest of the session.
+
+The host logs the active paths. It can start without either accelerator.
+The browser continues to use the software paths.
+
+## Measuring a game
+
+Build the scene benchmark with `cargo build --locked --release -p xbox-gl --example bench-xbox`.
+Run it on the target machine with an image you own. These commands create
+a checkpoint and replay the next 60 refreshes twice with the same input.
+Use a fresh output directory for each comparison.
+
+```sh
+bench=target/release/examples/bench-xbox
+game=/games/xbox/Title.iso
+"$bench" "$game" 300 --save scene.state
+"$bench" "$game" 60 --load scene.state --pad-at 0 start --pad-at 15 0 \
+  --save reference.state --trace reference.tsv
+"$bench" "$game" 60 --load scene.state --pad-at 0 start --pad-at 15 0 \
+  --jit --gpu --save candidate.state --trace candidate.tsv
+cmp reference.state candidate.state
+cut -f1-7 reference.tsv > reference.trace
+cut -f1-7 candidate.tsv > candidate.trace
+cmp reference.trace candidate.trace
+```
+
+A pad on port 1 starts neutral. `--pad-at` replaces its entire state at a
+zero-based offset from the start of this run, using the controls accepted by
+`run-xbox`. The two accelerator flags require successful initialization.
+Check the counters to see how much work reached each backend.
+
+Timing includes emulation, pad input, audio mixing and copying the displayed
+pixels. It excludes display presentation, audio playback, pacing and trace
+output. `speed=1.0x` means 60 emulated display refreshes per wall second.
+Games can reuse a frame or flip at a different rate. `late` counts samples
+taking over 1/60 s. The last TSV column contains the elapsed microseconds.
+Compare the other columns within a build to check CPU steps, flips, pad
+reports, pixel and audio hashes and stereo sample counts. The hashes use
+Rust's default hasher and can change between toolchains.
+
 ## Tests
 
 Run `cargo test --locked -p xbox` and `cargo test --locked -p solhost --bin solhost core::xbox`.
@@ -31,3 +88,9 @@ On Linux with x86 GCC and GNU binutils, `cargo test --release -p xbox --test bea
 builds a small homebrew game and tests play, resume and a cold boot with saved data.
 The [browser tests](web.md) generate a tiny XBE that changes the first displayed pixel
 between fields to distinguish a restored session from a reboot.
+
+`cargo test --locked -p xbox --test jit` compares the recompiler and
+interpreter on Linux AArch64 and checks the interpreter fallback elsewhere.
+`cargo test --locked -p xbox-gl --test blit -- --include-ignored` requires
+GLES 3.1. It compares the final RAM contents and exercises rounding, mixed
+software and hardware submissions, and recovery after a failed readback.

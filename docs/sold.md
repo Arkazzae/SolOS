@@ -40,7 +40,7 @@ directory for scripts.
 - **games** recognizes what is on the card from the tables in `sold/gamedb` — a trimmed copy
   of [libretro-database](https://github.com/libretro/libretro-database) (CC BY-SA 4.0, see the
   folder's README; `tools/gamedb.py` regenerates them from a pinned commit). A game is what
-  the player said it is, else its CRC (N64 in any byte order) or its PlayStation disc's serial,
+  the player said it is, else its CRC (N64 in any byte order) or the serial on a PlayStation or [GameCube](gamecube.md) disc,
   else its name without the dump tags; the findings go to the
   console folder's `media/games.tsv`, which the front and the host then read. **covers**
   fetches box art and frames from libretro-thumbnails. The description tables cite the
@@ -68,7 +68,7 @@ directory for scripts.
 
 ## Verification
 
-`cargo test -p sold` — 202 tests in the code itself: the cloud protocol against a fake server
+`cargo test -p sold` covers the cloud protocol against a fake server
 (that a synced file is not resent, conflicts, resolutions, the journal), the game tables'
 matching (CRCs in every byte order, tags, translations, the archive crate's and the scan's
 file lists agreeing), the achievement login and queue against a fake Connect API (a password

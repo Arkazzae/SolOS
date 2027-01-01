@@ -7,7 +7,8 @@ next; when the game ends the display is the front's again. `solhost --consoles` 
 consoles it runs, which is how the front learns what it can play: the ids in
 `core::CONSOLES` — the cartridge cores read whole (or out of a `.zip`, `.rar`, `.7z` through
 [shared/archive](../shared/archive)), the PlayStation from a CHD or a Redump CUE with its LBAs
-as a CHD would have them (`cue.rs`), and PICO-8. A *native*
+as a CHD would have them (`cue.rs`), [GameCube](gamecube.md) from an ISO, GCM or RVZ image,
+and PICO-8. A *native*
 game (`native.rs`) is a program of its own that draws and plays by itself: the host gives it
 the display, speaks to it over a control socket and carries the pad across as `pad` lines.
 

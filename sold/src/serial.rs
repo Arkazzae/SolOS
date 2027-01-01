@@ -5,6 +5,7 @@
 //! .cue (raw 2352-byte sectors, as PlayStation discs are dumped), a plain
 //! image or an EBOOT.PBP (emu/disc), or the first disc of an .m3u.
 //! PSP discs carry their serial in UMD_DATA.BIN.
+//! A GameCube disc has the game code, disc number and revision in its first eight bytes.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -51,6 +52,22 @@ pub fn psp(path: &Path) -> Option<String> {
     let data = file(&mut disc::image(path).ok()?, "UMD_DATA.BIN")?;
     let id = data.split(|&b| b == b'|' || b == 0).next()?;
     disc_serial(std::str::from_utf8(id).ok()?.trim().to_ascii_uppercase())
+}
+
+/// GameCube header fields also present in the Redump table. Bytes 4 and 5 are the maker code.
+pub struct GameCube {
+    pub code: [u8; 4],
+    pub disc: u8,
+    pub revision: u8,
+}
+
+pub fn gamecube(path: &Path) -> Option<GameCube> {
+    let mut disc = disc::gamecube::Disc::open(path).ok()?;
+    let mut header = [0; 8];
+    disc.read_at(0, &mut header).ok()?;
+    let mut code: [u8; 4] = header[..4].try_into().ok()?;
+    code.make_ascii_uppercase();
+    code.iter().all(u8::is_ascii_alphanumeric).then_some(GameCube { code, disc: header[6], revision: header[7] })
 }
 
 /// Bound nested playlists, including cycles, before they can exhaust the process's stack.
@@ -140,6 +157,15 @@ fn disc_serial(serial: String) -> Option<String> {
 pub(crate) mod tests {
     use super::*;
     use std::fs;
+
+    pub(crate) fn gamecube_image(code: &[u8; 4], disc: u8, revision: u8) -> Vec<u8> {
+        let mut image = vec![0; 0x440];
+        image[..4].copy_from_slice(code);
+        image[6] = disc;
+        image[7] = revision;
+        image[0x1c..0x20].copy_from_slice(&0xc233_9f3du32.to_be_bytes());
+        image
+    }
 
     #[test]
     fn cyclic_playlists_are_not_discs() {

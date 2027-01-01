@@ -194,12 +194,20 @@ fn hero(t: &mut Tree, s: &State, e: &Entry) {
             Some(sys) if sys.id == "psp" => {
                 Some(tr("Obsługa PSP jest eksperymentalna. Niektóre gry mogą zwalniać lub się nie uruchomić."))
             }
-            Some(sys) if sys.partial && !s.handheld => {
+            Some(sys) if sys.id == "gamecube" => {
+                Some(tr("Obsługa GameCube jest eksperymentalna. Szybkość zależy od gry i urządzenia. Niektóre gry mogą działać wolno lub się nie uruchomić."))
+            }
+            Some(sys) if sys.id == "n64" && !s.handheld => {
                 Some(tr("Ta konsola uciągnie tylko część gier N64. Gry, które zwalniają, mają oznaczenie w przeglądarce gier."))
             }
             _ => None,
         };
-        t.text("lead", lead().rel().max_w(width), tr(e.tagline));
+        // On the handheld the warning takes the tagline's place.
+        if let Some(why) = why.filter(|_| s.handheld) {
+            t.text("lead", text().mt(S2).fs(T_XS).color(TEXT_2), why);
+        } else {
+            t.text("lead", lead().rel().max_w(width), tr(e.tagline));
+        }
         let last = model::recent().iter().find(|h| Some(h.sys) == e.system.map(|x| x.id)).filter(|_| s.history);
         let count = gier(model::games_of_entry(e.id, &s.favs).len());
         let total: u64 = model::time_in(Period::All).iter().map(|p| p.2).sum();
@@ -208,8 +216,8 @@ fn hero(t: &mut Tree, s: &State, e: &Entry) {
             Some(h) => trf("{0} · ostatnio {1}", &[&count, h.title]),
             None => count,
         };
-        t.text("hero-meta", text().mt(if s.handheld { S2 } else { S4 }).fs(T_S).color(TEXT_2), &meta);
-        if let Some(why) = why {
+        t.text("hero-meta", text().ellipsis().mt(if s.handheld { S2 } else { S4 }).fs(T_S).color(TEXT_2), &meta);
+        if let Some(why) = why.filter(|_| !s.handheld) {
             tip(t, "tip", "info", Tone::None, &[(why, None)], css().mt(S6).rel().max_w(1000.0));
         }
     });

@@ -97,6 +97,9 @@ fn folder_of(req_dir: Option<&String>, req_file: Option<&String>) -> Result<Path
     if sys == "psp" {
         return Err((400, "wspólne dane gier PSP".into()));
     }
+    if data::shared_save(sys, stem(file)) {
+        return Err((400, "wspólna karta pamięci GameCube".into()));
+    }
     Ok(data::saves().join(sys).join(stem(file)))
 }
 
@@ -258,6 +261,9 @@ pub(super) fn put(req: &Request, stream: &mut TcpStream) -> Answer {
         }
     };
     let length = req.header("content-length").and_then(|l| l.parse::<u64>().ok()).ok_or((411, "Brak długości pliku".to_owned()))?;
+    if slot == "sram" && dir.parent().is_some_and(|p| p.ends_with("gamecube")) {
+        return Err((415, "GameCube zapisuje gry na wspólnej karcie pamięci.".into()));
+    }
     if length > MOST {
         return Err((413, "Ten plik jest za duży, żeby był zapisem".into()));
     }
@@ -336,6 +342,12 @@ mod tests {
             assert!(bmp(format!("P6\n{head}\n255\n\0\0\0").as_bytes()).is_none(), "{head}");
         }
         assert!(bmp(b"P6\n1 1\n255\n\x01\x02\x03").is_some());
+    }
+
+    #[test]
+    fn gamecube_slots_cannot_address_the_shared_card() {
+        assert!(folder_of(Some(&"GC".into()), Some(&"card-a.raw.iso".into())).is_err());
+        assert!(folder_of(Some(&"ngc".into()), Some(&"Game.rvz".into())).unwrap().ends_with("gamecube/Game"));
     }
 
     #[test]

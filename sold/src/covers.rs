@@ -33,7 +33,7 @@ type Res<T> = Result<T, Box<dyn Error>>;
 const BASE: &str = "https://thumbnails.libretro.com";
 
 /// Each console's directory in libretro-thumbnails.
-const SYSTEMS: [(&str, &str); 12] = [
+const SYSTEMS: &[(&str, &str)] = &[
     ("nes", "Nintendo - Nintendo Entertainment System"),
     ("snes", "Nintendo - Super Nintendo Entertainment System"),
     ("md", "Sega - Mega Drive - Genesis"),
@@ -46,6 +46,7 @@ const SYSTEMS: [(&str, &str); 12] = [
     ("ps1", "Sony - PlayStation"),
     ("psp", "Sony - PlayStation Portable"),
     ("n64", "Nintendo - Nintendo 64"),
+    ("gamecube", "Nintendo - GameCube"),
 ];
 
 /// The kinds of pictures, as the card's folders and libretro-thumbnails'

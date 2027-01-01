@@ -5,7 +5,8 @@
 //! Redump or FBNeo name, else by what is in it: a cartridge by its CRC (an
 //! N64 dump in any byte order, without an iNES or a copier's header), a DS
 //! card by the game code in its header, a PlayStation disc by the serial its
-//! SYSTEM.CNF boots, a PSP disc by UMD_DATA.BIN (serial.rs), an arcade set by its zip's name;
+//! SYSTEM.CNF boots, a PSP disc by UMD_DATA.BIN and a GameCube disc by its header
+//! (serial.rs), an arcade set by its zip's name,
 //! else by its name without the tags (a translation is its game). Its
 //! description is its game's (<console>.about.tsv). A console folder's own
 //! media/gamedb.pack (from the owner's cloud, sold/tools/enrich.py) fills in
@@ -95,6 +96,8 @@ pub struct Table {
     names: HashMap<String, usize>,
     crcs: HashMap<u32, usize>,
     serials: HashMap<String, usize>,
+    /// A GameCube game code and disc number can cover several regions and revisions.
+    gamecube: HashMap<([u8; 4], u8), Vec<usize>>,
     zips: HashMap<String, usize>,
     /// Every dump of a game, by its name without the tags.
     games: HashMap<String, Vec<usize>>,
@@ -229,7 +232,14 @@ impl Table {
                 table.zips.entry(zip.to_lowercase()).or_insert(i);
             }
             for serial in get(serial).split(' ').filter(|s| !s.is_empty()) {
-                table.serials.entry(serial.to_owned()).or_insert(i);
+                if let Some(key) = gamecube_key(serial) {
+                    let rows = table.gamecube.entry(key).or_default();
+                    if rows.last() != Some(&i) {
+                        rows.push(i);
+                    }
+                } else {
+                    table.serials.entry(serial.to_owned()).or_insert(i);
+                }
             }
             let fields = fields.iter().map(|&f| get(f).to_owned()).collect();
             table.entries.push(Entry { name: get(name).to_owned(), fields, ..Entry::default() });
@@ -249,6 +259,12 @@ impl Table {
     /// PlayStation disc's (SCUS-94154).
     fn serial(&self, serial: &str) -> Option<&Entry> {
         self.serials.get(serial).map(|&i| &self.entries[i])
+    }
+
+    fn gamecube_disc(&self, id: crate::serial::GameCube) -> Option<&Entry> {
+        let dumps = self.gamecube.get(&(id.code, id.disc))?;
+        let revision = format!("(Rev {})", id.revision);
+        dumps.iter().map(|&i| &self.entries[i]).min_by_key(|e| (!e.name.contains(&revision), rank(&e.name)))
     }
 
     fn zip(&self, set: &str) -> Option<&Entry> {
@@ -303,6 +319,15 @@ impl Table {
         found.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then_with(|| order(a.2).cmp(&order(b.2))));
         found.into_iter().take(most).map(|(.., e)| e).collect()
     }
+}
+
+/// Redump serials such as DL-DOL-GALE-USA and DL-DOL-GKBE-1-USA include the four-byte
+/// code and, for multi-disc sets, a zero-based disc number before the region.
+fn gamecube_key(serial: &str) -> Option<([u8; 4], u8)> {
+    let serial = serial.strip_prefix("DL-DOL-").or_else(|| serial.strip_prefix("BB-BMP-"))?;
+    let (code, rest) = serial.split_once('-')?;
+    let disc = rest.split('-').next()?.parse().unwrap_or(0);
+    Some((code.as_bytes().try_into().ok()?, disc))
 }
 
 /// A name as the dumps of one game share it: without its tags in brackets,
@@ -885,6 +910,10 @@ fn identify<'t>(table: &'t Table, sys: &str, file: &Path, crc: Option<u32>) -> (
     if sys == "psp" {
         // Avoid hashing an entire ISO. Redump identifies PSP games by serial.
         let entry = crate::serial::psp(file).and_then(|s| table.serial(&s));
+        return (entry.or_else(|| table.game(stem)), crc);
+    }
+    if sys == "gamecube" {
+        let entry = crate::serial::gamecube(file).and_then(|id| table.gamecube_disc(id));
         return (entry.or_else(|| table.game(stem)), crc);
     }
     if sys == "ps1" {
@@ -1691,6 +1720,29 @@ mod tests {
         let path = dir.join("Game (USA) [modified].iso");
         fs::write(&path, b"no UMD data").unwrap();
         let (entry, crc) = identify(&t, "psp", &path, None);
+        assert_eq!((entry.map(|e| e.name.as_str()), crc), (Some("Game (USA)"), None));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn gamecube_identifies_a_renamed_disc_by_code_number_and_revision_without_crc() {
+        let t = Table::parse("name\tserial\nGame (Korea)\tDL-DOL-GALE-KOR\nGame (USA)\tDL-DOL-GALE-USA\n\
+                              Game (USA) (Rev 2)\tDL-DOL-GALE-USA\nOther (Disc 1)\tDL-DOL-GKBE-0-USA\n\
+                              Other (Disc 2)\tDL-DOL-GKBE-1-USA DL-DOL-GKBE-1-USA-1\n");
+        let dir = data::scratch("gamedb-gamecube");
+        let path = dir.join("renamed.gcm");
+        for (code, disc, revision, want) in [
+            (b"GALE", 0, 0, "Game (USA)"),
+            (b"GALE", 0, 2, "Game (USA) (Rev 2)"),
+            (b"GKBE", 1, 0, "Other (Disc 2)"),
+        ] {
+            fs::write(&path, crate::serial::tests::gamecube_image(code, disc, revision)).unwrap();
+            let (entry, crc) = identify(&t, "gamecube", &path, None);
+            assert_eq!((entry.map(|e| e.name.as_str()), crc), (Some(want), None));
+        }
+        let path = dir.join("Game [modified].rvz");
+        fs::write(&path, b"bad header").unwrap();
+        let (entry, crc) = identify(&t, "gamecube", &path, None);
         assert_eq!((entry.map(|e| e.name.as_str()), crc), (Some("Game (USA)"), None));
         fs::remove_dir_all(dir).unwrap();
     }

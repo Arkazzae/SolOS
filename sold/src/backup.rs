@@ -28,7 +28,7 @@ fn profile_id(name: &str) -> bool {
     name.parse::<u32>().is_ok_and(|id| id > 0 && id.to_string() == name)
 }
 
-/// Whether a path in a backup is one it may hold: settings, or one of a profile's files, or a save as the
+/// Whether a path in a backup is one it may hold: settings, a profile file, the shared card or a save as the
 /// cloud takes them (users/<id>/saves/console/game/file, no dot files, no .cloud).
 fn allowed(path: &Path) -> bool {
     let parts: Option<Vec<&str>> =
@@ -37,8 +37,10 @@ fn allowed(path: &Path) -> bool {
         Some(["settings"]) => true,
         Some(["users", id, rest @ ..]) if profile_id(id) => match rest {
             [file] => PROFILE_FILES.contains(file),
+            ["saves", "gamecube", "card-a.raw"] => true,
             ["saves", save @ ..] => {
-                save.len() == 3 && save.iter().all(|s| !s.starts_with('.')) && !save[2].ends_with(".cloud")
+                save.len() == 3 && !data::shared_save(save[0], save[1])
+                    && save.iter().all(|s| !s.starts_with('.')) && !save[2].ends_with(".cloud")
             }
             _ => false,
         },
@@ -88,7 +90,7 @@ fn pack(root: &Path) -> Res<Vec<u8>> {
     for id in profiles(root)? {
         let user = format!("users/{id}");
         paths.extend(PROFILE_FILES.iter().map(|f| format!("{user}/{f}")).filter(|p| root.join(p).is_file()));
-        let saves = data::walk_saves(&root.join(&user).join("saves"))?;
+        let saves = data::walk_saves(&root.join(&user).join("saves"), true)?;
         paths.extend(saves.into_iter().map(|p| format!("{user}/saves/{p}")));
     }
     let mut tar = tar::Builder::new(Vec::new());
@@ -232,6 +234,26 @@ mod tests {
         assert_eq!(fs::read(back.join("users/10/profile")).unwrap(), b"name=Ania\nkey=ania\n");
         assert_eq!(fs::read(back.join("users/1/activity")).unwrap(), b"1\t60\tnes\tDuck Hunt\n");
         assert!(!back.join("users/1/cloud").exists() && !back.join("users/1/ra").exists());
+    }
+
+    #[test]
+    fn gamecube_card_is_backed_up_once_beside_the_games() {
+        let root = data::scratch("gc-pack");
+        let card = "users/1/saves/gamecube/card-a.raw";
+        let state = "users/1/saves/gamecube/Game/qr";
+        write(&root, card, b"card");
+        write(&root, state, b"state");
+        write(&root, "users/1/saves/gamecube/stray.raw", b"unrelated");
+        let tar = pack(&root).unwrap();
+        assert_eq!(names(&tar), [state, card]);
+        let back = data::scratch("gc-back");
+        assert_eq!(unpack(&back, &tar).unwrap(), (2, vec![]));
+        assert_eq!(fs::read(back.join(card)).unwrap(), b"card");
+        assert_eq!(fs::read(back.join(state)).unwrap(), b"state");
+        assert!(!allowed(Path::new("users/1/saves/gamecube/card-a.raw/qr")));
+        assert!(!allowed(Path::new("users/1/saves/gamecube/stray.raw")));
+        fs::remove_dir_all(root).unwrap();
+        fs::remove_dir_all(back).unwrap();
     }
 
     #[test]

@@ -458,6 +458,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "gamecube"
+version = "0.1.0"
+dependencies = [
+ "disc",
+ "savestate",
+]
+
+[[package]]
+name = "gamecube-gl"
+version = "0.1.0"
+dependencies = [
+ "disc",
+ "gamecube",
+ "glow",
+]
+
+[[package]]
 name = "gb"
 version = "0.1.0"
 dependencies = [
@@ -1276,6 +1293,8 @@ dependencies = [
  "archive",
  "cheevos",
  "disc",
+ "gamecube",
+ "gamecube-gl",
  "gb",
  "gba",
  "glow",

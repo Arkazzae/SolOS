@@ -120,6 +120,7 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/n64.webp", "image/webp", include_bytes!("../web/img/n64.webp")),
     ("/img/saturn.webp", "image/webp", include_bytes!("../web/img/saturn.webp")),
     ("/img/pce.webp", "image/webp", include_bytes!("../web/img/pce.webp")),
+    ("/img/gamecube.webp", "image/webp", include_bytes!("../web/img/gamecube.webp")),
     ("/img/pico8.webp", "image/webp", include_bytes!("../web/img/pico8.webp")),
 ];
 
@@ -569,14 +570,19 @@ const BIOS: &str = "To BIOS, a Sol go nie potrzebuje: plik nie trafił na kartę
 
 /// Why a disc in an archive stays off the card: a game reads its disc sector by sector, which a
 /// compressed archive cannot give (sold/web/panel.js has these words).
-const ARCHIVED_DISC: &str = "Rozpakuj obraz płyty i wgraj .iso, .chd albo .cue z .bin.";
+const ARCHIVED_DISC: &str = "Rozpakuj obraz płyty i wgraj .iso, .chd, .gcm, .rvz albo .cue z .bin.";
 
 /// A large DS card is mapped from its file and must be unpacked.
 const NDS_FILES: &str = "Wgraj rozpakowany plik Nintendo DS (.nds lub .srl).";
 
 fn check_destination(sys: &str, file: &str) -> Result<(), (u16, String)> {
     if data::shared_save(sys, stem(file)) {
-        return Err((400, "Ta nazwa jest zarezerwowana dla PSP. Zmień nazwę pliku gry.".into()));
+        let reason = if sys == "psp" {
+            "Ta nazwa jest zarezerwowana dla PSP. Zmień nazwę pliku gry."
+        } else {
+            "Ta nazwa jest zarezerwowana dla GameCube. Zmień nazwę pliku gry."
+        };
+        return Err((400, reason.into()));
     }
     if sys == "psp" && extension(file) != "iso" {
         return Err((415, "PSP obsługuje tylko obrazy .iso.".into()));
@@ -586,6 +592,12 @@ fn check_destination(sys: &str, file: &str) -> Result<(), (u16, String)> {
     }
     if archive::is_archive(file) && archive::extensions(sys).is_none() {
         return Err((415, ARCHIVED_DISC.into()));
+    }
+    if sys == "saturn" && !matches!(extension(file).as_str(), "iso" | "bin" | "chd") {
+        return Err((415, "Sega Saturn obsługuje tylko obrazy .iso, .bin i .chd.".into()));
+    }
+    if sys == "gamecube" && !matches!(extension(file).as_str(), "gcm" | "rvz" | "iso") {
+        return Err((415, "GameCube obsługuje tylko obrazy .gcm, .rvz i .iso.".into()));
     }
     Ok(())
 }
@@ -612,7 +624,7 @@ fn place(games: &Path, file: &str) -> Place {
     }
     let ext = extension(file);
     // A disc image of another console has the same name: looked into once it is here (place_disc).
-    if ["iso", "img", "mdf", "chd"].contains(&ext.as_str()) {
+    if ["iso", "img", "mdf", "chd", "rvz"].contains(&ext.as_str()) {
         return Place::Unsorted;
     }
     if ext == "bin" {
@@ -627,8 +639,8 @@ fn place(games: &Path, file: &str) -> Place {
     // A console's own extension before one it also reads: a .gbc to the Game Boy Color.
     let of = |first: bool| CONSOLES.iter().find(|(_, _, exts)| crate::games::is_game(if first { &exts[..1] } else { exts }, file));
     match of(true).or_else(|| of(false)) {
-        Some(&(sys, ..)) => Place::Console(sys, "rozszerzeniu"),
-        None => Place::Unsorted,
+        Some(&(sys, ..)) if !data::shared_save(sys, stem(file)) => Place::Console(sys, "rozszerzeniu"),
+        _ => Place::Unsorted,
     }
 }
 
@@ -658,7 +670,7 @@ fn place_archive(games: &Path, file: &str) -> Result<Place, (u16, String)> {
         let _ = fs::remove_file(&path);
         return Err((415, NDS_FILES.into()));
     }
-    if holds(&["cue", "chd", "pbp", "iso", "img", "m3u"]) {
+    if holds(&["cue", "chd", "pbp", "iso", "img", "m3u", "mdf", "gcm", "rvz"]) {
         let _ = fs::remove_file(&path);
         return Err((415, ARCHIVED_DISC.into()));
     }
@@ -674,13 +686,15 @@ fn follow_parts(parts: Vec<PathBuf>, dir: &Path) {
     }
 }
 
-/// PSP, PlayStation and Saturn share image extensions. Leave unknown images for the user to assign.
+/// PlayStation, PSP, Saturn and GameCube share extensions. Check the image before
+/// moving it, including RVZ which can also contain a Wii disc.
 fn place_disc(games: &Path, file: &str) -> Result<Place, (u16, String)> {
     let path = games.join(UNSORTED).join(file);
     let sys = match extension(file).as_str() {
         "iso" | "bin" | "chd" if fs::File::open(&path).is_ok_and(disc::is_saturn) => "saturn",
         "chd" => "ps1",
         "iso" if crate::serial::psp(&path).is_some() => "psp",
+        "iso" | "rvz" if disc::gamecube::Disc::open(&path).is_ok() => "gamecube",
         "iso" | "img" | "mdf" | "bin" if crate::serial::ps1(&path).is_some() => "ps1",
         _ => return Ok(Place::Unsorted),
     };
@@ -741,7 +755,7 @@ fn how_known(web: &Web, sys: &'static str, file: &str, known: Option<&BTreeMap<S
         () if sys == "pico8" => "cart",
         () if fact("chosen") == "1" => "chosen",
         () if fact("name").is_empty() => "none",
-        () if matches!(sys, "ps1" | "psp" | "saturn") => "disc",
+        () if matches!(sys, "ps1" | "psp" | "saturn" | "gamecube") => "disc",
         () if stem(file) == fact("name") => "named",
         () if u32::from_str_radix(fact("crc"), 16).is_ok_and(|crc| web.knows_crc(sys, crc)) => "crc",
         () => "name",
@@ -854,10 +868,11 @@ fn state(web: &Web, req: &Request) -> String {
     let events: Vec<String> = web.events.lock().unwrap().iter().map(|e| {
         format!("{{\"at\":{},\"kind\":{},\"sys\":{},\"file\":{},\"how\":{}}}", e.at, q(e.kind), q(&e.sys), q(&e.file), q(&e.how))
     }).collect();
+    let gamecube_card = data::saves().join("gamecube/card-a.raw").is_file();
     let tv = |key: &str| data::setting(key).as_deref() != Some("off");
     out += &format!(
         "],\"free\":{free},\"total\":{total},\"gamesSize\":{games_size},\"mediaSize\":{media_size},\"savesSize\":{},\"version\":{},\
-         \"pspStick\":{},\"board\":{},\"wifi\":{},\"address\":{},\"cloud\":{},\"cloudWait\":{cloud_wait},\"ra\":{},\"raWait\":{},\"trial\":{},\
+         \"pspStick\":{},\"gamecubeCard\":{gamecube_card},\"board\":{},\"wifi\":{},\"address\":{},\"cloud\":{},\"cloudWait\":{cloud_wait},\"ra\":{},\"raWait\":{},\"trial\":{},\
          \"mcpOn\":{mcp_on},\"mcpWait\":{mcp_wait},\"up\":{},\"browsers\":[{}],\"events\":[{}],\"tv\":{{\"wake\":{},\"sleep\":{},\"input\":{}}}}}",
         used(&data::saves()),
         q(env!("CARGO_PKG_VERSION")),
@@ -1778,6 +1793,10 @@ mod tests {
         put("Crash.zip", archive::zip(&[("Crash.cue", b"FILE"), ("Crash.bin", b"disc")], false));
         assert_eq!(place_archive(&games, "Crash.zip").unwrap_err(), (415, ARCHIVED_DISC.to_owned()));
         assert!(!games.join(UNSORTED).join("Crash.zip").exists());
+        for file in ["Game.rvz", "Game.gcm"] {
+            put("Game.zip", archive::zip(&[(file, b"disc")], false));
+            assert_eq!(place_archive(&games, "Game.zip").unwrap_err().0, 415);
+        }
         put("Stuff.zip", archive::zip(&[("dump.bin", b"what")], false));
         assert_eq!(place_archive(&games, "Stuff.zip").unwrap(), Place::Unsorted);
         // The later part of a set goes where its first did, whichever came first. A .zip's bytes
@@ -2216,6 +2235,35 @@ mod tests {
     }
 
     #[test]
+    fn gamecube_uploads_respect_the_disc_header_and_shared_card() {
+        let games = data::scratch("web-place-gc");
+        let waiting = games.join(UNSORTED);
+        fs::create_dir_all(&waiting).unwrap();
+        fs::create_dir_all(games.join("NGC")).unwrap();
+        let mut disc = crate::serial::tests::gamecube_image(b"GALE", 0, 2);
+        for file in ["Game.iso", "Game.RVZ"] {
+            assert_eq!(place(&games, file), Place::Unsorted);
+            fs::write(waiting.join(file), &disc).unwrap();
+            assert_eq!(place_disc(&games, file).unwrap(), Place::Console("gamecube", "zawartości"));
+            assert!(games.join("NGC").join(file).is_file());
+        }
+        fs::write(waiting.join("card-a.raw.iso"), &disc).unwrap();
+        assert_eq!(place_disc(&games, "card-a.raw.iso").unwrap(), Place::Unsorted);
+        disc[0x18..0x1c].copy_from_slice(&0x5d1c_9ea3u32.to_be_bytes());
+        fs::write(waiting.join("Wii.iso"), &disc).unwrap();
+        assert_eq!(place_disc(&games, "Wii.iso").unwrap(), Place::Unsorted);
+        assert_eq!(place(&games, "Game.GCM"), Place::Console("gamecube", "rozszerzeniu"));
+        assert_eq!(place(&games, "CARD-A.RAW.gcm"), Place::Unsorted);
+        for file in ["Game.zip", "Game.wia", "Game.bin", "Card-A.Raw.rvz"] {
+            assert!(check_destination("gamecube", file).is_err());
+        }
+        for file in ["Game.GCM", "Game.rvz", "Game.iso"] {
+            assert!(check_destination("gamecube", file).is_ok());
+        }
+        fs::remove_dir_all(games).unwrap();
+    }
+
+    #[test]
     fn files_find_their_consoles() {
         let games = data::scratch("web-place");
         fs::create_dir_all(games.join("psx")).unwrap();
@@ -2262,6 +2310,15 @@ mod tests {
         fs::write(waiting.join("four.iso"), saturn).unwrap();
         assert_eq!(place_disc(&games, "four.iso").unwrap(), Place::Console("saturn", "zawartości"));
         assert!(games.join("saturn/four.iso").is_file());
+        let mut track = vec![0; 2352 * 32];
+        track[1..11].fill(0xff);
+        track[15] = 1;
+        track[16..32].copy_from_slice(b"SEGA SEGASATURN ");
+        fs::write(waiting.join("track.BIN"), track).unwrap();
+        assert_eq!(place(&games, "track.BIN"), Place::Unsorted);
+        assert_eq!(place_disc(&games, "track.BIN").unwrap(), Place::Console("saturn", "zawartości"));
+        assert!(check_destination("saturn", "Game.rvz").is_err());
+        assert!(check_destination("saturn", "Game.CHD").is_ok());
         fs::copy(waiting.join("one.ISO"), waiting.join("Memory-Stick.iso")).unwrap();
         assert_eq!(place_disc(&games, "one.ISO").unwrap(), Place::Console("psp", "zawartości"));
         assert_eq!(place_disc(&games, "two.iso").unwrap(), Place::Console("ps1", "zawartości"));

@@ -237,7 +237,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     // A quick save: whether states may be saved, and the last one's note and when it was saved.
     let states = core.supports_states() && std::env::var("SOLHOST_STATES").as_deref() != Ok("0");
     let mut saved: Option<(String, Instant)> = None;
-    let quick_save_at: Option<u64> = std::env::var("SOLHOST_QUICK_SAVE_AT").ok().and_then(|n| n.parse().ok());
+    let mut quick_save_at: Option<u64> = std::env::var("SOLHOST_QUICK_SAVE_AT").ok().and_then(|n| n.parse().ok());
     // The players as solui had them, the first player's pad first; in the
     // game each keeps its seat (solui::input).
     let mut input = Input::open();
@@ -280,21 +280,23 @@ fn main() -> Result<(), Box<dyn Error>> {
     // one shown or skipped is due, so that skipping never runs the game ahead of its console.
     let (mut presented, mut skipped, mut skipped_since) = (Vec::<u16>::new(), 0u32, 0u32);
     let mut field_at = Instant::now();
+    let mut partial_time = Duration::ZERO;
+    let mut last_note = None::<Instant>;
     // What ends the loop other than leaving, a failure of the display or the screen: the game is saved on the
     // way out all the same, and the failure returned after.
     let mut failed: Option<Box<dyn Error>> = None;
-    macro_rules! or_leave {
-        ($result:expr) => {
-            match $result {
-                Ok(value) => value,
-                Err(e) => {
-                    failed = Some(e.into());
-                    break;
-                }
-            }
-        };
-    }
     'play: loop {
+        macro_rules! or_leave {
+            ($result:expr) => {
+                match $result {
+                    Ok(value) => value,
+                    Err(e) => {
+                        failed = Some(e.into());
+                        break 'play;
+                    }
+                }
+            };
+        }
         let pressed = input.wait(Some(Duration::ZERO)).to_vec();
         let mut guide = pressed.contains(&Action::Guide);
         let power = handheld.is_some() && pressed.contains(&Action::Power);
@@ -308,7 +310,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         // The Xbox button with LB (the handheld's Menu with L1): a new state where the game is, with
         // the frame on the screen, without the menu; its note a moment in the corner.
-        if states && (pressed.contains(&Action::QuickSave) || quick_save_at == Some(frames)) {
+        if states && (pressed.contains(&Action::QuickSave) || quick_save_at.take_if(|at| *at == frames).is_some()) {
             let note = match saves.save_state(core.as_ref(), &saves::Frame { pixels: &frame, size }, saves.played()) {
                 Ok(n) => {
                     say(&format!("quick save, state {n}"));
@@ -416,6 +418,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 After::Quit => break,
                 after @ (After::Resume | After::Moved | After::Restart) => {
                     let after = if let After::Restart = after {
+                        partial_time = Duration::ZERO;
+                        last_note = None;
                         core = match restart(core, &sys, std::path::Path::new(&path), rumble, &display) {
                             Ok(core) => core,
                             // The old machine is gone: what is on the card is the menu's checkpoint.
@@ -462,7 +466,6 @@ fn main() -> Result<(), Box<dyn Error>> {
                 }
             }
         }
-        frames += 1;
         saves.run();
         let t0 = Instant::now();
         // Fast forward held on a pad (Xbox with RB or RT, the handheld's Menu with R1 or R2): as fast
@@ -493,19 +496,57 @@ fn main() -> Result<(), Box<dyn Error>> {
             } else {
                 input.players()
             };
-            pads = game_buttons(pads, input.builtin_player(), letters && core.lettered());
+            pads = if sys == "gamecube" {
+                core.triggers(input.triggers());
+                gamecube_buttons(pads, input.builtin_player(), letters)
+            } else {
+                game_buttons(pads, input.builtin_player(), letters && core.lettered())
+            };
             while ran < due && (ran == 0 || pace::fits(Instant::now(), one_frame, by)) {
                 let started = Instant::now();
-                core.run_frame_players(pads);
+                let complete = core.run_slice(pads);
                 if let Some(outcome) = core.outcome() {
+                    // Finish the session and release the display as on quit, even during fast forward.
                     failed = outcome.err().map(Into::into);
                     break 'play;
+                }
+                if !complete {
+                    // A field can take seconds on a small board. Keep servicing the menu,
+                    // signals and periodic saves without counting or playing a partial field.
+                    let elapsed = started.elapsed();
+                    partial_time += elapsed;
+                    spent[0] += elapsed;
+                    saves.keep(core.as_ref());
+                    if last_note.is_none_or(|t| t.elapsed() >= Duration::from_millis(500))
+                        && let Some(note) = core.startup_note()
+                    {
+                        or_leave!(display.finish());
+                        // A restart can leave the old game's dimensions and pixels here
+                        // until the new core completes its first field.
+                        if size != core.size() || screen.size() != core.size() {
+                            size = core.size();
+                            frame.resize(size.0 * size.1, 0);
+                            or_leave!(screen.reshape(&gl, shape(core.as_ref()), output_size));
+                        }
+                        core.picture(&mut frame);
+                        screen.draw(&gl, &frame);
+                        if overlay.is_none() {
+                            overlay = Some(or_leave!(solui::handheld_run::Overlay::new(&gl, device.view())));
+                        }
+                        let corner = solui::screens::Corner {
+                            fast: None, perf: Some(note), saved: None, unlocked: None,
+                        };
+                        overlay.as_mut().unwrap().draw(&gl, handheld.as_ref().map(|h| &h.state), &corner, dt);
+                        or_leave!(display.present());
+                        last_note = Some(Instant::now());
+                    }
+                    continue 'play;
                 }
                 // After every emulated frame, fast forward's too, and in the frame's time.
                 if let Some(cheevos) = &mut cheevos {
                     cheevos.frame(core.as_ref(), &mut unlocks);
                 }
-                one_frame = started.elapsed();
+                one_frame = started.elapsed() + std::mem::take(&mut partial_time);
                 core_time += one_frame;
                 ran += 1;
             }
@@ -514,6 +555,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
             if let Some(h) = &mut handheld { h.rumble(input.builtin_player(), core.motors(), rumble); }
         }
+        frames += 1;
         ran_since += ran;
         field_at += pace::REFRESH * ran;
         saves.keep(core.as_ref());
@@ -572,13 +614,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         if unlocked.is_none() && !unlocks.is_empty() {
             unlocked = Some((unlocks.remove(0), Instant::now()));
         }
-        if overlay.is_none() && (perf || speed.fast() || saved.is_some() || unlocked.is_some()) {
+        let startup = core.startup_note();
+        if overlay.is_none() && (startup.is_some() || perf || speed.fast() || saved.is_some() || unlocked.is_some()) {
             overlay = Some(or_leave!(solui::handheld_run::Overlay::new(&gl, device.view())));
         }
         if let Some(overlay) = &mut overlay {
             let corner = solui::screens::Corner {
                 fast: speed.fast().then(|| speed.label()),
-                perf: perf.then(|| meter.reading.map_or_else(String::new, |r| r.line())).filter(|line| !line.is_empty()),
+                perf: startup.or_else(|| perf.then(|| meter.reading.map_or_else(String::new, |r| r.line())).filter(|line| !line.is_empty())),
                 saved: saved.as_ref().map(|(note, _)| note.clone()),
                 unlocked: unlocked.as_ref().map(|(lines, _)| lines.clone()),
             };
@@ -624,18 +667,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn swap_buttons(pad: u32, one: Action, other: Action) -> u32 {
+    let (a, b) = (one.bit(), other.bit());
+    let swapped = if pad & a != 0 { b } else { 0 } | if pad & b != 0 { a } else { 0 };
+    pad & !(a | b) | swapped
+}
+
 /// The pad's buttons for the game by their letters (SOLHOST_BUTTONS=xbox,
 /// Settings › Pady i gracze › Przyciski w grach): the cores put the console's
 /// buttons where they sit on its pad, the Xbox's bottom one its bottom one
 /// (Nintendo's B), so A and B change places and A is A; X and Y too (the
 /// Super Nintendo's).
 fn by_letters(pad: u32) -> u32 {
-    let swap = |pad: u32, one: Action, other: Action| {
-        let (a, b) = (one.bit(), other.bit());
-        let swapped = if pad & a != 0 { b } else { 0 } | if pad & b != 0 { a } else { 0 };
-        pad & !(a | b) | swapped
-    };
-    swap(swap(pad, Action::Accept, Action::Back), Action::X, Action::Y)
+    swap_buttons(swap_buttons(pad, Action::Accept, Action::Back), Action::X, Action::Y)
 }
 
 /// Input normalises the handheld to its printed letters. The cores expect Xbox positions:
@@ -644,6 +688,19 @@ fn by_letters(pad: u32) -> u32 {
 fn game_buttons(mut pads: [u32; solui::input::PLAYERS], builtin: Option<usize>, letters: bool) -> [u32; solui::input::PLAYERS] {
     for (p, pad) in pads.iter_mut().enumerate() {
         if builtin == Some(p) || letters { *pad = by_letters(*pad); }
+    }
+    pads
+}
+
+/// On GameCube the bottom button already means A. For printed letters only B and X
+/// change places. The built-in pad reports printed letters even in positional mode.
+fn gamecube_buttons(mut pads: [u32; solui::input::PLAYERS], builtin: Option<usize>, letters: bool) -> [u32; solui::input::PLAYERS] {
+    for (i, pad) in pads.iter_mut().enumerate() {
+        if letters {
+            *pad = swap_buttons(*pad, Action::Back, Action::X);
+        } else if builtin == Some(i) {
+            *pad = by_letters(*pad);
+        }
     }
     pads
 }
@@ -894,6 +951,14 @@ mod tests {
     fn a_state_that_does_not_load_leaves_the_game_where_it_was() {
         assert!(matches!(after_load(Ok(())), After::Moved));
         assert!(matches!(after_load(Err("state-3: too short".into())), After::Resume));
+    }
+
+    #[test]
+    fn gamecube_letters_exchange_only_b_and_x() {
+        let [a, b, x, y] = [Action::Accept, Action::Back, Action::X, Action::Y].map(Action::bit);
+        assert_eq!(gamecube_buttons([a, b, x, y], Some(1), true), [a, x, b, y]);
+        assert_eq!(gamecube_buttons([a, b, x, y], Some(2), false), [a, b, y, y]);
+        assert_eq!(gamecube_buttons([a, b, x, y], None, false), [a, b, x, y]);
     }
 
     #[test]

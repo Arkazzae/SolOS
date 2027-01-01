@@ -11,6 +11,7 @@ use std::path::Path;
 
 use solui::input::Action;
 
+mod gamecube;
 #[path = "../../cores/snes/msu_files.rs"]
 mod msu_files;
 mod p8;
@@ -49,6 +50,12 @@ pub trait Core {
     }
     /// Runs a frame with these buttons held (Input::pad's bits).
     fn run_frame(&mut self, pad: u32);
+    /// Return false to poll input again before finishing an expensive field.
+    fn run_slice(&mut self, pads: [u32; solui::input::PLAYERS]) -> bool {
+        self.run_frame_players(pads);
+        true
+    }
+    fn startup_note(&self) -> Option<String> { None }
     /// A guest can exit normally or fail. Either ends the session, even in fast forward.
     fn outcome(&self) -> Option<Result<(), String>> {
         None
@@ -72,6 +79,8 @@ pub trait Core {
     fn lettered(&self) -> bool {
         true
     }
+    /// Trigger travel independent of the buttons, from released to fully pressed.
+    fn triggers(&mut self, _at: [(u8, u8); solui::input::PLAYERS]) {}
     /// A console with an analog stick takes the pad's left stick, -1 to 1
     /// each way (right and down positive), before each frame; its d-pad is
     /// then the pad's own, not the stick's directions too.
@@ -172,13 +181,16 @@ fn local_unix_time() -> u64 {
 }
 
 /// The consoles the host runs, by their ids.
-pub const CONSOLES: [&str; 15] =
-    ["nes", "snes", "md", "gb", "gbc", "gba", "nds", "ps1", "psp", "n64", "pico8", "sms", "gg", "pce", "saturn"];
+pub const CONSOLES: [&str; 16] =
+    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "psp", "n64", "pce", "saturn", "gamecube", "pico8"];
 
 /// A core for a console, by its id, with its game's file: a cartridge read
 /// whole, a disc's image (hundreds of MB) as the game reads its sectors;
 /// or why not.
 pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
+    if sys == "gamecube" {
+        return Ok(Box::new(gamecube::GameCube::new(path)?));
+    }
     if sys == "ps1" {
         return Ok(Box::new(Ps1::new(path)?));
     }

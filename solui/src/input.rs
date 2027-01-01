@@ -393,21 +393,26 @@ fn sticks_of(fd: &OwnedFd) -> ([Stick; 2], [Stick; 2], (u16, u16)) {
     (stick, right, right_axes)
 }
 
-/// Some pads have no LT/RT keys. Treat their analog travel as a button
-/// with separate press and release thresholds, including for the DS stylus.
+/// GameCube reads the full travel. Devices without LT/RT keys also
+/// generate button presses for the menus and other consoles, including the DS stylus.
 #[derive(Clone, Copy)]
 struct Trigger {
     code: u16,
     min: i32,
     max: i32,
     button: u16,
+    synthesize: bool,
     action: Action,
+    at: u8,
 }
 
 impl Trigger {
-    fn down(self, value: i32, pad: u32) -> bool {
+    fn update(&mut self, value: i32, pad: u32) -> bool {
+        let travel = i64::from(value.clamp(self.min, self.max)) - i64::from(self.min);
+        let range = i64::from(self.max) - i64::from(self.min);
+        self.at = ((travel * 255 + range / 2) / range) as u8;
         let threshold = if pad & self.action.bit() != 0 { STICK_RELEASE } else { STICK_PRESS };
-        (value as f32 - self.min as f32) >= threshold * (self.max as f32 - self.min as f32)
+        travel as f32 >= threshold * range as f32
     }
 }
 
@@ -435,15 +440,13 @@ fn trigger_axes(
     ];
     axes.map(|(pedal, z, button, action)| {
         // A pad reporting both a key and an axis must give only one press.
-        if bit(keys, button) {
-            return None;
-        }
+        let synthesize = !bit(keys, button);
         [pedal, z].into_iter().find_map(|code| {
             if code == right_axes.0 || code == right_axes.1 {
                 return None;
             }
             let (min, max) = range(code)?;
-            Some(Trigger { code, min, max, button, action })
+            Some(Trigger { code, min, max, button, synthesize, action, at: 0 })
         })
     })
 }
@@ -761,9 +764,12 @@ impl Device {
                 _ => 0.0,
             };
         }
-        for (trigger, value) in self.triggers.into_iter().zip(now.triggers) {
-            if let (Some(t), Some(value)) = (trigger, value) && t.down(value, self.pad) {
-                pad |= t.action.bit();
+        for (trigger, value) in self.triggers.iter_mut().zip(now.triggers) {
+            if let Some(t) = trigger {
+                let down = t.update(value.unwrap_or(t.min), self.pad);
+                if down && t.synthesize {
+                    pad |= t.action.bit();
+                }
             }
         }
         self.pad = pad;
@@ -1197,6 +1203,32 @@ impl Input {
         self.furthest(|d| (d.right[0].at, d.right[1].at))
     }
 
+    /// LT and RT for each player, from released to fully pressed. A pad
+    /// with keys only reports 0 or 255. A pad with both gives its axes.
+    pub fn triggers(&self) -> [(u8, u8); PLAYERS] {
+        let mut triggers = [(0u8, 0u8); PLAYERS];
+        for d in &self.devices {
+            if d.pad & Action::Guide.bit() != 0 || (d.builtin && self.keys.menu) {
+                continue;
+            }
+            let travel = |index: usize, action: Action| {
+                if d.masked & action.bit() != 0 {
+                    0
+                } else if let Some(t) = d.triggers[index] {
+                    t.at
+                } else if d.pad & action.bit() != 0 {
+                    255
+                } else {
+                    0
+                }
+            };
+            let (lt, rt) = &mut triggers[d.player];
+            *lt = (*lt).max(travel(0, Action::PrevPage));
+            *rt = (*rt).max(travel(1, Action::NextPage));
+        }
+        triggers
+    }
+
     fn furthest(&self, at: impl Fn(&Device) -> (f32, f32)) -> [(f32, f32); PLAYERS] {
         let far = |s: &(f32, f32)| s.0.hypot(s.1);
         let mut sticks = [(0.0, 0.0); PLAYERS];
@@ -1304,10 +1336,10 @@ impl Input {
                             // Send only threshold crossings through the usual key handling,
                             // including fast forward, masking on resume and menu navigation.
                             let (kind, code, value) = if kind == EV_ABS
-                                && let Some(t) = triggers.iter().flatten().find(|t| t.code == code)
+                                && let Some(t) = triggers.iter_mut().flatten().find(|t| t.code == code)
                             {
-                                let down = t.down(value, *pad);
-                                if down == (*pad & t.action.bit() != 0) {
+                                let down = t.update(value, *pad);
+                                if !t.synthesize || down == (*pad & t.action.bit() != 0) {
                                     break 'event;
                                 }
                                 (EV_KEY, t.button, i32::from(down))
@@ -1827,12 +1859,12 @@ mod tests {
             });
             send(&mut pad, &[(EV_ABS, right.1, 65535), (EV_ABS, lt, max), (EV_ABS, rt, max)]);
             input.read();
-            let drag = PrevPage.bit() | NextPage.bit();
-            assert_eq!(input.player_buttons()[0], drag);
+            assert_eq!(input.triggers()[0], (255, 255));
+            assert_eq!(input.player_buttons()[0], PrevPage.bit() | NextPage.bit());
             assert_eq!(input.right_sticks()[0].1, 1.0);
             send(&mut pad, &[(EV_ABS, rt, max / 2), (EV_ABS, rt, max), (EV_ABS, lt, 0)]);
             input.read();
-            assert_eq!(input.actions, [PrevPage, NextPage], "no repeated presses while dragging");
+            assert_eq!(input.actions, [PrevPage, NextPage], "no repeated presses while held");
             assert_eq!(input.player_buttons()[0], NextPage.bit());
 
             let mut now = kernel(&[]);
@@ -1840,20 +1872,40 @@ mod tests {
             send(&mut pad, &[(EV_SYN, SYN_DROPPED, 0)]);
             read(&mut input, now);
             assert_eq!(input.player_buttons()[0], PrevPage.bit());
+            assert_eq!(input.triggers()[0], (255, 0));
             send(&mut pad, &[(EV_ABS, lt, 0), (EV_KEY, BTN_MODE, 1), (EV_ABS, rt, max)]);
             input.read();
             assert!(input.fast_forward());
             assert_eq!(input.player_buttons()[0], 0);
+            assert_eq!(input.triggers()[0], (0, 0));
         }
     }
 
     #[test]
-    fn trigger_axes_skip_existing_keys_and_axes_used_by_the_right_stick() {
-        let z = |code| matches!(code, ABS_Z | ABS_RZ).then_some((0, 255));
-        let stick = trigger_axes(&bits(&[]), (ABS_Z, ABS_RZ), z);
+    fn analog_travel_wins_over_the_key_only_where_there_is_an_axis() {
+        let mut input = Input::with(None);
+        let mut pad = wired(&mut input, "mixed", true);
+        let device = &mut input.devices[0];
+        let keys = bits(&[BTN_TL2, BTN_TR2]);
+        let z = |code| (code == ABS_Z).then_some((-512, 512));
+        let stick = trigger_axes(&keys, (ABS_Z, ABS_RZ), z);
         assert!(stick.iter().all(Option::is_none));
-        let digital = trigger_axes(&bits(&[BTN_TL2, BTN_TR2]), (ABS_RX, ABS_RY), z);
-        assert!(digital.iter().all(Option::is_none));
+        device.right_axes = (ABS_RX, ABS_RY);
+        device.triggers = trigger_axes(&keys, device.right_axes, z);
+        send(&mut pad, &[(EV_ABS, ABS_Z, 0), (EV_KEY, BTN_TL2, 1), (EV_KEY, BTN_TR2, 1)]);
+        input.read();
+        assert_eq!(input.triggers()[0], (128, 255));
+        send(&mut pad, &[(EV_ABS, ABS_Z, 540)]);
+        input.read();
+        assert_eq!(input.triggers()[0], (255, 255));
+        assert_eq!(input.actions, [Action::PrevPage, Action::NextPage]);
+        let mut now = kernel(&[BTN_TL2, BTN_TR2]);
+        now.triggers = [Some(512), None];
+        flushed(&mut input, now);
+        assert_eq!(input.triggers()[0], (0, 0));
+        send(&mut pad, &[(EV_ABS, ABS_Z, -512), (EV_KEY, BTN_TL2, 0), (EV_ABS, ABS_Z, -256)]);
+        input.read();
+        assert_eq!(input.triggers()[0], (64, 0));
     }
 
     /// A held direction repeats at 9 Hz, and each repeat counts as input: it ends with the device that

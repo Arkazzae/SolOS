@@ -58,6 +58,10 @@ impl Ge {
         })));
     }
 
+    pub(crate) fn detach_scene_renderer(&mut self) -> bool {
+        self.scene.take().is_some()
+    }
+
     pub(crate) fn scene_frame(&mut self, screen: &Screen) -> Result<Option<Vec<u8>>, GeError> {
         let frame = self.try_scene_frame(screen);
         if frame.is_err() {

@@ -1,0 +1,12 @@
+[package]
+name = "xbox"
+version = "0.1.0"
+edition = "2024"
+description = "Original Xbox format readers and reference CPU diagnostics for Sol OS"
+publish = false
+license = "MIT"
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+serde-big-array = "0.5"
+savestate = { path = "../../shared/savestate", features = ["snapshot"] }

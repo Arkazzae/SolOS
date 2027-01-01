@@ -13,6 +13,8 @@ solui = { path = "../solui", default-features = false }
 # RetroAchievements: a game's set judged after every frame, its unlocks queued for the account's owner.
 cheevos = { path = "../cheevos" }
 # The emulation cores, as they are in cores/.
+ps2 = { path = "../cores/ps2", features = ["chd"] }
+xbox = { path = "../cores/xbox" }
 dreamcast = { path = "../cores/dreamcast" }
 gamecube = { path = "../cores/gamecube" }
 gamecube-gl = { path = "../cores/gamecube-gl" }

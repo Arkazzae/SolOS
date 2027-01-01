@@ -11,14 +11,14 @@ use std::collections::BTreeMap;
 pub const MAIN_MODULE_ID: u32 = 0x10;
 const PROBE_BASE: u32 = 0x0880_4000;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ModuleState {
     Loaded,
     Started,
     Stopped,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Module {
     pub id: u32,
     pub executable: Executable,
@@ -106,14 +106,14 @@ impl From<MemoryError> for ModuleError {
 }
 
 /// Placement for relocatable modules; fixed-address ELF ranges remain fixed.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ModulePlacement {
     #[default]
     Low,
     High,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ModuleManager {
     modules: BTreeMap<u32, Module>,
 }

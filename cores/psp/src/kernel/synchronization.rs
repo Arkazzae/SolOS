@@ -57,7 +57,7 @@ impl SyncCall {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Synchronization {
     mutexes: mutexes::Mutexes,
     vpls: vpl::Vpls,
@@ -73,7 +73,7 @@ impl Synchronization {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct EventFlag {
     name: String,
     attributes: u32,
@@ -82,7 +82,7 @@ struct EventFlag {
     waiters: VecDeque<u32>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Fpl {
     name: String,
     attributes: u32,
@@ -107,7 +107,7 @@ impl Fpl {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Timeout {
     deadline: u64,
     pointer: u32,

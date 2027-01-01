@@ -9,7 +9,7 @@
 use super::{CALLBACK_RETURN, Kernel, KernelError, ThreadState, read_string};
 use crate::{Cpu, Import, Memory};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Callback {
     pub(super) owner: u32,
     pub(super) entry: u32,
@@ -19,7 +19,7 @@ pub(super) struct Callback {
     pub(super) gp: u32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct CallbackFrame {
     pub(super) thread: u32,
     /// Zero denotes the separate GE interrupt callback path.

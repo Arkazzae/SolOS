@@ -6,7 +6,7 @@
 //! PSP seed, phase, exact clock, pitch interaction and cross-voice correlation
 //! have NOT been measured. This is real generated PCM, not a hardware golden.
 //! https://psx-spx.consoledev.net/soundprocessingunitspu/#spu-noise-generator
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Noise {
     level: u16,
     timer: i32,

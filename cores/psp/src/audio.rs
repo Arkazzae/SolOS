@@ -71,7 +71,7 @@ impl AudioCall {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioStats {
     pub submitted_frames: u64,
     pub rendered_frames: u64,
@@ -79,7 +79,7 @@ pub struct AudioStats {
     pub dropped_host_frames: u64,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 struct Key {
     thread: u32,
     stub: u32,
@@ -88,7 +88,7 @@ struct Key {
     resource: u32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Buffer {
     frames: Vec<[i16; 2]>,
     position: usize,
@@ -110,7 +110,7 @@ impl Buffer {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Channel {
     reserved: bool,
     count: u32,
@@ -122,7 +122,7 @@ struct Channel {
     null_remaining: u32,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Src {
     reserved: bool,
     count: u32,
@@ -133,7 +133,7 @@ struct Src {
     completion: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Token {
     channel: usize,
     ready: bool,
@@ -142,7 +142,7 @@ struct Token {
     volume: [i32; 2],
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Audio {
     channels: [Channel; CHANNELS],
     src: Src,

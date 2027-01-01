@@ -46,7 +46,7 @@ const ICONS: [(&str, usize); 4] = [
     ("SND0.AT3", 1460),
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SavedataState {
     None,
     Initializing,
@@ -54,12 +54,12 @@ pub enum SavedataState {
     Finished,
     ShuttingDown,
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SavedataSlot {
     pub name: String,
     pub exists: bool,
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SavedataRequest {
     pub token: u64,
     pub mode: u32,
@@ -69,7 +69,7 @@ pub struct SavedataRequest {
     /// PSPSDK common.buttonSwap: 0 accepts Circle, 1 accepts Cross.
     pub confirm_cross: bool,
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SavedataChoice {
     Cancel,
     Select {
@@ -115,13 +115,13 @@ struct Encoding<'a> {
     host: Option<&'a mut crate::console_crypto::ConsoleCrypto>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Buffer {
     address: u32,
     capacity: u32,
     size: u32,
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Request {
     address: u32,
     size: usize,
@@ -131,6 +131,7 @@ struct Request {
     filename: String,
     list: Vec<String>,
     data: Buffer,
+    #[serde(with = "serde_big_array::BigArray")]
     sfo: [u8; 1284],
     icons: [Buffer; 4],
     secure: bool,
@@ -144,7 +145,7 @@ struct Request {
     id_list: u32,
     file_list: u32,
 }
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Savedata {
     local_plain: bool,
     state: SavedataState,

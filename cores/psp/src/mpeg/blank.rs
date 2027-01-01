@@ -27,7 +27,7 @@ impl DecoderFactory for Blank {
 
 /// One frame of silence for each ATRAC block or MP3 frame: 1024 samples a channel for ATRAC3, 2048 for
 /// ATRAC3plus, 1152 for MPEG-1 layer III and 576 for MPEG-2 and 2.5 (their rates are under 32 kHz).
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Silence {
     samples: usize,
     channels: u16,
@@ -52,6 +52,10 @@ impl Silence {
     }
 }
 impl Decoder for Silence {
+    fn checkpoint(&self) -> Option<crate::codecs::Checkpoint<'_>> {
+        Some(crate::codecs::Checkpoint::Silence(self))
+    }
+
     fn submit(&mut self, au: EncodedAu<'_>) -> Result<SubmitStatus, DecoderError> {
         if self.queue.len() >= 8 {
             return Ok(SubmitStatus::NeedOutput);
@@ -84,13 +88,17 @@ impl Decoder for Silence {
 
 /// One black picture for each H.264 access unit, at the size of the stream's sequence parameter set. A
 /// picture before any SPS is corrupt data, reported when it is received, as a real decoder does.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Black {
     info: Option<VideoInfo>,
     queue: VecDeque<Option<Option<i64>>>,
     draining: bool,
 }
 impl Decoder for Black {
+    fn checkpoint(&self) -> Option<crate::codecs::Checkpoint<'_>> {
+        Some(crate::codecs::Checkpoint::Black(self))
+    }
+
     fn submit(&mut self, au: EncodedAu<'_>) -> Result<SubmitStatus, DecoderError> {
         if self.queue.len() >= 8 {
             return Ok(SubmitStatus::NeedOutput);

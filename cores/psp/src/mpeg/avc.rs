@@ -13,7 +13,7 @@ pub enum AvcError {
     Capacity,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct VideoInfo {
     pub width: u32,
     pub height: u32,
@@ -30,7 +30,7 @@ impl VideoInfo {
         self.height - self.crop_top - self.crop_bottom
     }
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AccessUnit {
     pub bytes: Vec<u8>,
     pub pts: Option<i64>,
@@ -42,7 +42,7 @@ pub struct AccessUnit {
     /// functional YCbCr bank model handles progressive pictures only.
     pub interlaced: bool,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Sps {
     info: VideoInfo,
     frame_bits: u32,
@@ -51,12 +51,12 @@ struct Sps {
     delta_zero: bool,
     frame_only: bool,
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Pps {
     sps: u32,
     bottom_poc: bool,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Picture {
     frame: u32,
     pps: u32,
@@ -70,21 +70,21 @@ struct Picture {
     delta0: i32,
     delta1: i32,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Piece {
     start: u64,
     end: u64,
     source_start: u64,
     source_end: u64,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Stamp {
     at: u64,
     end: u64,
     pts: Option<i64>,
     dts: Option<i64>,
 }
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Assembler {
     pending: Vec<u8>,
     base: u64,

@@ -14,8 +14,8 @@ use std::{
 };
 
 #[derive(Debug)]
-pub struct DiscFs {
-    input: File,
+pub struct DiscFs<R = File> {
+    input: R,
     index: IsoIndex,
     entries: BTreeMap<String, IsoFile>,
     raw_size: u64,
@@ -25,10 +25,15 @@ impl DiscFs {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, InputError> {
         // File::open is read-only. In particular, no guest flags can turn a
         // NAS ISO into a writable file or refer to another host pathname.
-        let mut input = File::open(path)?;
+        Self::from_reader(File::open(path)?)
+    }
+}
+
+impl<R: Read + Seek> DiscFs<R> {
+    pub fn from_reader(mut input: R) -> Result<Self, InputError> {
         let index = IsoIndex::open(&mut input)?;
         // Only complete sectors from this already-open validated ISO image.
-        let raw_size = input.metadata()?.len() / 2048 * 2048;
+        let raw_size = input.seek(SeekFrom::End(0))? / 2048 * 2048;
         Ok(Self {
             input,
             index,
@@ -100,7 +105,7 @@ fn info(entry: IsoFile) -> FileInfo {
     }
 }
 
-impl FileSystem for DiscFs {
+impl<R: Read + Seek + std::fmt::Debug> FileSystem for DiscFs<R> {
     fn start_sector(&mut self, path: &str) -> Result<u32, u32> {
         let entry = self.resolve(path)?;
         u32::try_from(entry.offset / 2048).map_err(|_| INVALID)

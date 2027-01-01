@@ -243,7 +243,7 @@ fn psp_disc() -> Vec<u8> {
 }
 
 #[test]
-fn psp_boots_a_disc_restarts_and_returns_without_machine_states() {
+fn psp_saves_while_running_and_keeps_the_memory_stick_across_restarts() {
     let root = std::env::temp_dir().join(format!("solhost-psp-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
@@ -279,14 +279,16 @@ fn psp_boots_a_disc_restarts_and_returns_without_machine_states() {
     host.stdin.take().unwrap().write_all(b"save\nreset\n").unwrap();
     line.clear();
     stdout.read_line(&mut line).unwrap();
-    assert_eq!(line, "save-failed\n");
+    assert_eq!(line, "saved\t2\n");
     let output = host.wait_with_output().unwrap();
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     assert!(!root.join("late.ppm").exists(), "the guest exited before the host's frame limit");
     assert_eq!(fs::read(file).unwrap(), b"StripeStripe");
     assert!(psp.join("console-key").is_file());
     assert!(psp.join("Stripe/time").is_file());
-    assert_eq!(fs::read_dir(psp.join("Stripe")).unwrap().count(), 1, "only play time");
+    for slot in ["state-1", "state-2"] {
+        assert!(fs::metadata(psp.join("Stripe").join(slot)).unwrap().len() > 1024);
+    }
     fs::remove_dir_all(root).unwrap();
 }
 

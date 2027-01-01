@@ -16,6 +16,8 @@ mod gamecube;
 #[path = "../../cores/snes/msu_files.rs"]
 mod msu_files;
 mod p8;
+mod ps2;
+mod xbox;
 mod psp;
 mod saturn;
 mod snes_gun;
@@ -182,8 +184,8 @@ fn local_unix_time() -> u64 {
 }
 
 /// The consoles the host runs, by their ids.
-pub const CONSOLES: [&str; 17] =
-    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "psp", "n64", "pce", "saturn", "gamecube", "dc", "pico8"];
+pub const CONSOLES: [&str; 19] =
+    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "ps2", "psp", "n64", "pce", "saturn", "gamecube", "xbox", "dc", "pico8"];
 
 /// A core for a console, by its id, with its game's file: a cartridge read
 /// whole, a disc's image (hundreds of MB) as the game reads its sectors;
@@ -200,6 +202,12 @@ pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
     }
     if sys == "saturn" {
         return Ok(Box::new(saturn::Saturn::new(path)?));
+    }
+    if sys == "ps2" {
+        return Ok(Box::new(ps2::PlayStation2::new(path)?));
+    }
+    if sys == "xbox" {
+        return Ok(Box::new(xbox::Xbox::new(path)?));
     }
     if sys == "psp" {
         return Ok(Box::new(psp::Psp::new(path)?));

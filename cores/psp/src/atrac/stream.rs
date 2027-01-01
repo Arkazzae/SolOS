@@ -14,14 +14,14 @@ use crate::mpeg::decoder::{
     AudioFrame, Decoder, DecoderError, DecoderFactory, EncodedAu, Receive, SubmitStatus,
 };
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Mode {
     Full,
     Halfway,
     Ring,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Stream {
     pub info: Info,
     pub mode: Mode,

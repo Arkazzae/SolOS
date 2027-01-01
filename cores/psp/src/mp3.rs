@@ -79,7 +79,7 @@ impl fmt::Display for Mp3Error {
 impl std::error::Error for Mp3Error {}
 
 /// An MPEG audio frame header.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Header {
     /// The version bits: 3 MPEG-1, 2 MPEG-2, 0 MPEG-2.5.
     pub version: u32,
@@ -150,7 +150,7 @@ fn find_header(bytes: &[u8]) -> Option<(usize, Header)> {
     bytes.windows(4).enumerate().find_map(|(at, word)| Some((at, Header::parse(word.try_into().unwrap())?)))
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Handle {
     start: i64,
     end: i64,
@@ -281,9 +281,10 @@ impl Handle {
 }
 
 /// The library's resource and its two handles.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Mp3 {
-    factory: Option<Box<dyn DecoderFactory>>,
+    #[serde(skip)]
+    pub(crate) factory: Option<Box<dyn DecoderFactory>>,
     resource: bool,
     handles: BTreeMap<u32, Handle>,
 }

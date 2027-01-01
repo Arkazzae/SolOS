@@ -356,3 +356,7 @@ mod tests {
         assert!(!distinct(&["a", "ab", "a"]) && !distinct(&["cpu.cop2", "x", "cpu.cop2"]));
     }
 }
+
+/// Checked snapshots for cores with variable-sized device state.
+#[cfg(feature = "snapshot")]
+pub mod snapshot;

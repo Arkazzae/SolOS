@@ -115,7 +115,7 @@ pub(super) fn unescape(payload: &[u8]) -> Vec<u8> {
     out
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Sps {
     pub width_mbs: usize,
     pub height_mbs: usize,
@@ -210,7 +210,7 @@ impl Sps {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Pps {
     pub sps: u32,
     pub bottom_field_pic_order: bool,

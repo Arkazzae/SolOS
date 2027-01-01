@@ -99,21 +99,21 @@ impl From<atrac::AtracError> for MpegError {
         Self::Atrac(e)
     }
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct BoundAudioAu {
     id: u64,
     channel: u8,
     unit: atrac::AccessUnit,
     submitted: bool,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct BoundAu {
     id: u64,
     channel: u8,
     unit: avc::AccessUnit,
     submitted: bool,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct GuestCallback {
     pub token: u64,
     pub thread: u32,
@@ -133,7 +133,7 @@ impl MpegCall {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Au {
     pub pts: Option<i64>,
     pub dts: Option<i64>,
@@ -181,7 +181,7 @@ impl Au {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Ring {
     address: u32,
     capacity: u32,
@@ -200,13 +200,13 @@ impl Ring {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Stream {
     kind: u32,
     channel: u32,
     skip_copy: bool,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Context {
     /// The bytes from the context's (64-byte aligned) start to the end of the area the game gave
     /// sceMpegCreate: what the library may use, and what the game's other buffers must stay out of.
@@ -227,13 +227,13 @@ struct Context {
     atrac: BTreeMap<u8, atrac::Assembler>,
     audio_aus: BTreeMap<u32, BoundAudioAu>,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Pending {
     action: GuestCallback,
     remaining: u32,
     accepted: u32,
 }
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct State {
     now_us: u64,
     initialized: u32,
@@ -255,7 +255,7 @@ struct State {
     audio_frames_written: u64,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MpegStats {
     pub contexts: usize,
     pub rings: usize,
@@ -274,10 +274,11 @@ pub struct MpegStats {
     pub audio_frames_written: u64,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Mpeg {
     state: State,
-    factory: Option<Box<dyn DecoderFactory>>,
+    #[serde(skip)]
+    pub(crate) factory: Option<Box<dyn DecoderFactory>>,
     sessions: BTreeMap<(u32, u8), video::Session>,
     audio_sessions: BTreeMap<(u32, u8), audio::Session>,
 }

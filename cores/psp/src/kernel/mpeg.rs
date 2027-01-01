@@ -7,7 +7,7 @@ use crate::{
     mpeg::{GuestCallback, MpegCall},
 };
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Frame {
     context: Cpu,
     action: GuestCallback,

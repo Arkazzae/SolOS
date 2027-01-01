@@ -159,3 +159,24 @@ fn fixed_address_elf_loads_and_executes_the_same_program() {
     assert_eq!(machine.instructions(), 46);
     assert_eq!(machine.memory().read_u32(USER_BASE + 0x1000).unwrap(), 55);
 }
+
+#[test]
+fn quick_resume_preserves_a_delay_slot_and_rejects_bad_states_atomically() {
+    let mut machine = Psp::new(USER_BASE);
+    inject(&mut machine, &SUM_PROGRAM);
+    machine.run(7).unwrap();
+    let mut state = machine.save_state();
+    let expected = machine.run(100).unwrap();
+
+    let mut resumed = Psp::new(USER_BASE);
+    resumed.cpu_mut().r[8] = 123;
+    state[32] ^= 1;
+    assert!(resumed.load_state(&state).is_err());
+    assert_eq!(resumed.cpu().r[8], 123);
+    state[32] ^= 1;
+    assert!(Psp::new(USER_BASE + 4).load_state(&state).is_err());
+    resumed.load_state(&state).unwrap();
+    assert_eq!(resumed.run(100).unwrap(), expected);
+    assert_eq!(resumed.memory().read_u32(USER_BASE + 0x1000).unwrap(), 55);
+    assert_eq!(resumed.cpu().r[11], 10);
+}

@@ -24,14 +24,14 @@ fn sign_extend(value: i32, bits: u32) -> i32 {
 }
 
 /// The gain control points of one subband: up to seven levels and their locations.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Gain {
     pub(super) points: usize,
     pub(super) level: [i32; 7],
     pub(super) location: [i32; 7],
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Envelope {
     pub(super) has_start: bool,
     pub(super) has_stop: bool,
@@ -41,7 +41,7 @@ pub(super) struct Envelope {
 
 /// The tones of one subband: the envelope sent for the next frame, the one in effect, and which of the
 /// unit's waves are theirs.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Tones {
     pub(super) pending: Envelope,
     pub(super) current: Envelope,
@@ -49,7 +49,7 @@ pub(super) struct Tones {
     pub(super) start: usize,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Wave {
     pub(super) frequency: i32,
     pub(super) amplitude_sf: i32,
@@ -58,7 +58,7 @@ pub(super) struct Wave {
 }
 
 /// A unit's sine waves for one frame.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct WaveSynth {
     pub(super) present: bool,
     pub(super) amplitude_mode: bool,
@@ -67,6 +67,7 @@ pub(super) struct WaveSynth {
     pub(super) master: [bool; SUBBANDS],
     pub(super) invert_phase: [bool; SUBBANDS],
     pub(super) index: usize,
+    #[serde(with = "serde_big_array::BigArray")]
     pub(super) waves: [Wave; 48],
 }
 
@@ -85,7 +86,7 @@ impl Default for WaveSynth {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Channel {
     coded_values: usize,
     fill_mode: i32,
@@ -94,6 +95,7 @@ pub(super) struct Channel {
     pub(super) wordlen: [i32; 32],
     pub(super) sf_index: [i32; 32],
     table_index: [i32; 32],
+    #[serde(with = "serde_big_array::BigArray")]
     pub(super) spectrum: [i16; FRAME_SAMPLES],
     pub(super) power_levels: [u8; 5],
     pub(super) window: [bool; SUBBANDS],
@@ -129,7 +131,7 @@ impl Channel {
 }
 
 /// One channel unit (mono or stereo) and what it keeps from frame to frame.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Unit {
     pub(super) stereo: bool,
     quant_units: usize,

@@ -283,13 +283,13 @@ impl Face {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Slot {
     font: Option<usize>,
     references: u32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Library {
     slots: Vec<Slot>,
     alternative: u16,
@@ -315,7 +315,7 @@ impl std::fmt::Display for FontError {
 }
 impl std::error::Error for FontError {}
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Fonts {
     /// Libraries by their address in AREA.
     libraries: BTreeMap<u32, Library>,

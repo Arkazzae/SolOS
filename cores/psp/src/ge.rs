@@ -174,6 +174,7 @@ impl std::error::Error for GeError {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u32)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum ListStatus {
     Done = 0,
     Queued = 1,
@@ -210,13 +211,13 @@ pub struct GeStats {
     pub run_nanos: u64,
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 struct CallFrame {
     pc: u32,
     offset: u32,
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct DisplayList {
     pc: u32,
     stall: u32,
@@ -238,45 +239,57 @@ struct DisplayList {
     pause_signal: Option<u16>,
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Ge {
+    #[serde(with = "serde_big_array::BigArray")]
     registers: [u32; 256],
+    #[serde(skip, default = "empty_counts")]
     command_counts: [u64; 256],
     world: [f32; 12],
     view: [f32; 12],
     projection: [f32; 16],
     texture_matrix: [f32; 12],
+    #[serde(with = "serde_big_array::BigArray")]
     bones: [f32; 96],
     matrix_indices: [usize; 5],
     vertex_address: u32,
     index_address: u32,
+    #[serde(with = "serde_big_array::BigArray")]
     clut: [u8; 2048],
     palette_version: u64,
     /// The base CLUT8 level depends only on the loaded bytes and CLUTFORMAT.
     /// Small triangle fans often share it across hundreds of draws.
+    #[serde(skip)]
     clut8: std::sync::OnceLock<Box<[Option<[u8; 4]>]>>,
     lists: BTreeMap<u32, DisplayList>,
     queue: VecDeque<u32>,
     next_id: u32,
     current_pc: u32,
     current_word: u32,
+    #[serde(skip)]
     stats: GeStats,
     immediate_vertices: Vec<raster::Vertex>,
     immediate_primitive: Option<u32>,
     immediate_flags: u32,
     immediate_count: u64,
     /// The sprite draws' buffers, kept warm from one draw to the next.
+    #[serde(skip)]
     sprite_scratch: raster::SpriteScratch,
     /// Cores a large sprite's rows are drawn on.
+    #[serde(skip)]
     draw_threads: usize,
     /// The threads behind them, parked between draws.
+    #[serde(skip, default = "empty_pool")]
     pool: Arc<pool::Pool>,
     /// The GPU renderer, once attached, and the pixels it holds back (docs/psp.md, the
     /// GPU path). Every clone of the device shares it.
+    #[serde(skip)]
     renderer: Arc<Mutex<RendererSlot>>,
+    #[serde(skip)]
     scene: Option<Arc<Mutex<raster::scene::Recorder>>>,
     /// With `PSP_GE_STATES` set: for each way of drawing (a state signature), the draw calls, the pixels
     /// and the wall nanoseconds they took.
+    #[serde(skip)]
     pub state_stats: BTreeMap<String, (u64, u64, u64)>,
 }
 
@@ -390,6 +403,7 @@ impl Ge {
 
     /// The machine's cores, at most four; `PSP_GE_THREADS=N` says otherwise.
     fn default_threads() -> usize {
+        if cfg!(target_arch = "wasm32") { return 1; }
         std::env::var("PSP_GE_THREADS")
             .ok()
             .and_then(|value| value.parse().ok())
@@ -747,9 +761,11 @@ impl Ge {
                 reason: GeStop::Idle,
             });
         }
+        #[cfg(not(target_arch = "wasm32"))]
         let started = std::time::Instant::now();
         let result = self.run_commands(memory, budget);
-        self.stats.run_nanos += started.elapsed().as_nanos() as u64;
+        #[cfg(not(target_arch = "wasm32"))]
+        { self.stats.run_nanos += started.elapsed().as_nanos() as u64; }
         // The machine reads the framebuffer once the GE stops (the display, a copy, the
         // CPU): what the GPU renderer held back goes back to memory before `run` returns.
         match (result, self.renderer_flush(memory)) {
@@ -1144,5 +1160,23 @@ impl Ge {
         }
         list.pc = next;
         Ok(None)
+    }
+}
+
+fn empty_counts() -> [u64; 256] {
+    [0; 256]
+}
+
+fn empty_pool() -> Arc<pool::Pool> {
+    Arc::new(pool::Pool::new(0))
+}
+
+impl Ge {
+    // At a host frame boundary the GE has already returned its draws to memory.
+    pub(crate) fn restore_host(&mut self, live: &mut Ge) {
+        self.draw_threads = live.draw_threads;
+        self.pool = live.pool.clone();
+        self.renderer = live.renderer.clone();
+        self.scene = live.scene.take();
     }
 }

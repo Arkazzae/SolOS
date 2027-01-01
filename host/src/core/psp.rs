@@ -6,41 +6,20 @@
 //!
 //! The system dialogs a game opens (messages, the save and load list, the keyboard) are the core's
 //! `host::dialogs`: answered with the pad once a frame while the game runs on beneath, and drawn over
-//! its picture. The core has no save states, so there is no Quick Resume.
+//! its picture. Quick Resume leaves the profile’s Memory Stick mounted.
 
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use psp::host::{console_crypto_host::ConsoleCryptoHost, dialogs::Dialogs, iso, storage_fs::GameFs};
-use psp::codecs::Codecs;
+use psp::host::{console_crypto_host::ConsoleCryptoHost, player::Player, iso, storage_fs::GameFs};
 use solui::input::Action;
 
 use super::{Core, buttons};
 
-/// The PSP's frame: its display runs at 60000/1001 Hz.
-const FRAME_US: f64 = 1_001_000.0 / 60.0;
-/// A frame's instructions at most, should the clock stop (it moves with every instruction, so a frame
-/// takes about four million at 222 MHz).
-const FRAME_BUDGET: u64 = 20_000_000;
-
 pub struct Psp {
-    psp: psp::Psp,
-    /// The PSP time the next frame ends at.
-    until: f64,
-    picture: Vec<u16>,
-    sound: Vec<i16>,
-    /// Sound the core has made and the host has not had yet: the core hands it over in blocks as the
-    /// game queues them, the host wants a frame's worth (800 or 801) each frame.
-    queued: std::collections::VecDeque<[i16; 2]>,
-    /// The 48 kHz frames handed to the host so far, and the PSP frames run.
-    handed: u64,
-    frames: u64,
-    /// The nub, as the core takes it (128 in the middle).
+    player: Player,
     nub: (u8, u8),
-    /// Return to the library on a guest exit or a fatal emulation error.
     stopped: Option<Result<(), String>>,
-    /// The system dialog open, if any.
-    dialogs: Dialogs,
 }
 
 /// All the PSP games in the current profile share a Memory Stick.
@@ -68,6 +47,16 @@ fn use_gpu(file: &mut (impl Read + Seek), setting: Option<&str>) -> bool {
         && &prefix == TEKKEN_6
 }
 
+fn attach_gpu(psp: &mut psp::Psp) {
+    match psp_gl::fast::FastRenderer::new() {
+        Ok(renderer) => {
+            psp.set_scene_renderer(Box::new(renderer));
+            eprintln!("solhost: PSP graphics on the GPU");
+        }
+        Err(e) => eprintln!("solhost: using PSP software rendering, GPU initialization failed: {e}"),
+    }
+}
+
 impl Psp {
     pub fn new(path: &Path) -> Result<Psp, String> {
         Self::open_in(path, &crate::saves::root())
@@ -88,32 +77,14 @@ impl Psp {
         psp.attach_filesystem(Box::new(GameFs::open(path, &stick).map_err(|e| fail(&e))?)).map_err(|e| fail(&e))?;
         let key = ConsoleCryptoHost::open(&stick, root.join("console-key")).map_err(|e| fail(&e))?;
         psp.attach_console_crypto(Box::new(key)).map_err(|e| fail(&e))?;
-        psp.attach_atrac_decoder(Box::new(Codecs)).map_err(|e| fail(&e))?;
-        psp.attach_mpeg_decoder(Box::new(Codecs)).map_err(|e| fail(&e))?;
-        psp.attach_mp3_decoder(Box::new(Codecs)).map_err(|e| fail(&e))?;
         psp.set_rtc(super::unix_time(), 0).map_err(|e| fail(&e))?;
         if use_gpu(&mut file, std::env::var("SOL_PSP_GPU").ok().as_deref()) {
-            match psp_gl::fast::FastRenderer::new() {
-                Ok(renderer) => {
-                    psp.set_scene_renderer(Box::new(renderer));
-                    eprintln!("solhost: PSP graphics on the GPU");
-                }
-                Err(e) => eprintln!("solhost: using PSP software rendering, GPU initialization failed: {e}"),
-            }
+            attach_gpu(&mut psp);
         }
-        // The game runs on under a dialog; `run_frame` answers it between frames.
-        psp.set_pause_for_dialogs(false);
         Ok(Psp {
-            psp,
-            until: 0.0,
-            picture: vec![0; 480 * 272],
-            sound: Vec::new(),
-            queued: std::collections::VecDeque::new(),
-            handed: 0,
-            frames: 0,
+            player: Player::new(psp)?,
             nub: (128, 128),
             stopped: None,
-            dialogs: Dialogs::default(),
         })
     }
 }
@@ -131,10 +102,6 @@ impl Core for Psp {
     /// The left stick is the nub; the d-pad stays the d-pad.
     fn takes_stick(&self) -> bool {
         true
-    }
-
-    fn supports_states(&self) -> bool {
-        false
     }
 
     fn outcome(&self) -> Option<Result<(), String>> {
@@ -167,76 +134,40 @@ impl Core for Psp {
             (Left, b::LEFT),
             (Right, b::RIGHT),
         ];
-        self.sound.clear();
-        if self.stopped.is_some() {
-            return;
-        }
-        let held = buttons(pad, &map);
-        self.psp.set_input(held, self.nub.0, self.nub.1);
-        if let Err(e) = self.dialogs.update(&mut self.psp, held) {
-            self.stopped = Some(Err(format!("PSP dialog: {e}")));
-            return;
-        }
-        self.until += FRAME_US;
-        // The HLE handles syscalls and wakes threads with deadlines itself. An unhandled
-        // trap or a kernel with no runnable thread would otherwise show the last frame forever.
-        use psp::StopReason;
-        self.stopped = match self.psp.run_until(self.until as u64, FRAME_BUDGET) {
-            Ok(result) => match result.reason {
-                StopReason::BudgetExhausted => None,
-                StopReason::Exited { status: 0 } => Some(Ok(())),
-                reason => Some(Err(format!("PSP stopped at {:#010x}: {reason:?}", self.psp.cpu().pc))),
-            },
-            Err(e) => Some(Err(format!("PSP stopped: {e}"))),
-        };
-        if self.stopped.is_some() {
-            return;
-        }
-        // A frame's worth of sound, whatever came: silence when the game made less, and at most a quarter
-        // of a second waiting, so a burst does not turn into a delay.
-        self.queued.extend(self.psp.drain_audio(48_000));
-        let excess = self.queued.len().saturating_sub(12_000);
-        self.queued.drain(..excess);
-        self.frames += 1;
-        let due = (self.frames as f64 * FRAME_US * 0.048) as u64;
-        for _ in self.handed..due {
-            self.sound.extend(self.queued.pop_front().unwrap_or([0; 2]));
-        }
-        self.handed = due;
-        // Only the dialog compositor needs an intermediate RGBA image.
-        if !self.dialogs.showing() {
-            if let Err(e) = self.psp.frame_rgb565(&mut self.picture) {
-                eprintln!("solhost: the PSP's picture: {e}");
-            }
-            return;
-        }
-        match self.psp.frame() {
-            Ok(Some(mut frame)) if frame.width == 480 && frame.height == 272 => {
-                self.dialogs.composite(&mut frame);
-                for (o, p) in self.picture.iter_mut().zip(frame.rgba.chunks_exact(4)) {
-                    *o = (u16::from(p[0]) >> 3) << 11 | (u16::from(p[1]) >> 2) << 5 | u16::from(p[2]) >> 3;
-                }
-            }
-            Ok(_) => {}
-            Err(e) => eprintln!("solhost: the PSP's picture: {e}"),
+        if self.stopped.is_none() {
+            self.stopped = match self.player.run_frame(buttons(pad, &map), self.nub) {
+                Err(e) => Some(Err(e)),
+                Ok(()) if self.player.exited() => Some(Ok(())),
+                Ok(()) => None,
+            };
         }
     }
 
     fn picture(&self, out: &mut [u16]) {
-        out.copy_from_slice(&self.picture);
+        out.copy_from_slice(&self.player.picture);
     }
 
     fn audio(&self) -> (&[i16], bool) {
-        (&self.sound, true)
+        (&self.player.sound, true)
     }
 
-    /// The host checks `supports_states` before requesting a snapshot.
     fn save_state(&self) -> Vec<u8> {
-        Vec::new()
+        self.player.save_state()
     }
 
-    fn load_state(&mut self, _data: &[u8]) -> Result<(), String> {
-        Err("the PSP core has no save states yet".into())
+    fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
+        self.player.load_state(data)?;
+        // The asynchronous renderer keeps one LCD in flight and owns cached
+        // render targets. Never show a frame from after a restored slot.
+        if self.player.psp.detach_scene_renderer() {
+            attach_gpu(&mut self.player.psp);
+        }
+        self.stopped = None;
+        Ok(())
+    }
+
+    fn state_has_sram(&self) -> bool {
+        false
     }
 
     /// The game saves to its Memory Stick itself.
@@ -326,22 +257,22 @@ mod tests {
                 game.picture(&mut last);
                 changed += u64::from(last != previous);
                 std::mem::swap(&mut last, &mut previous);
-                sound += u64::from(game.sound.iter().any(|&v| v != 0));
-                let deadline = std::time::Duration::from_secs_f64((frame - 2820) as f64 * FRAME_US / 1e6);
+                sound += u64::from(game.player.sound.iter().any(|&v| v != 0));
+                let deadline = std::time::Duration::from_secs_f64((frame - 2820) as f64 * psp::host::player::FRAME_US / 1e6);
                 let elapsed = t.elapsed();
                 late += u64::from(elapsed > deadline);
                 std::thread::sleep(deadline.saturating_sub(elapsed));
             }
             if frame >= 2700 {
                 // Both turquoise health bars appear together only in battle.
-                let mut bars = game.picture[12 * 480..30 * 480].chunks_exact(480);
+                let mut bars = game.player.picture[12 * 480..30 * 480].chunks_exact(480);
                 let green = |p: u16| p >> 11 < 6 && (p >> 5) & 63 > 36 && p & 31 > 9;
                 if bars.any(|row| {
                     row[..215].iter().filter(|&&p| green(p)).count() > 100
                         && row[265..].iter().filter(|&&p| green(p)).count() > 100
                 }) {
                     fighting += 1;
-                    audible += usize::from(game.sound.iter().any(|&v| v != 0));
+                    audible += usize::from(game.player.sound.iter().any(|&v| v != 0));
                 }
             }
         }
@@ -395,10 +326,10 @@ mod tests {
             assert!(stereo && matches!(sound.len(), 1600 | 1602));
             audible += usize::from(sound.iter().any(|&v| v != 0));
             if frame == 3150 {
-                before.clone_from(&game.picture);
+                before.clone_from(&game.player.picture);
             }
         }
-        let changed = before.iter().zip(&game.picture).filter(|(a, b)| a != b).count();
+        let changed = before.iter().zip(&game.player.picture).filter(|(a, b)| a != b).count();
         assert!(changed > 480 * 272 / 2, "map did not scroll: {changed} pixels changed");
         assert!(audible > 1000, "only {audible} frames with sound");
         assert!(root.join("psp/memory-stick/PSP/SAVEDATA/ULUS10251DATA00/SAVE.BIN").is_file());

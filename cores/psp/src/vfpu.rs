@@ -97,9 +97,10 @@ impl fmt::Display for VfpuError {
 
 impl std::error::Error for VfpuError {}
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Vfpu {
     /// Scalar encoding: matrix in bits 2..4, column in 0..1, row in 5..6.
+    #[serde(with = "serde_big_array::BigArray")]
     pub registers: [u32; 128],
     /// S/T/D prefixes, condition bits, INF4, reserved/revision and RNG state.
     pub control: [u32; 16],

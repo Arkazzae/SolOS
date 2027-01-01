@@ -37,7 +37,7 @@ impl fmt::Display for DecodeError {
 
 impl std::error::Error for DecodeError {}
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Decoder {
     // Most recent sample first. Keeping these bounded makes every valid
     // predictor calculation fit i32 regardless of stream length.

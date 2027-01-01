@@ -24,7 +24,7 @@ const AV_ERRORS: u32 = 0x8011_0f00;
 const MISSING_LIBRARY: u32 = 0x8002_013c;
 const NOT_IMPLEMENTED: u32 = 0x8002_0002;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct UtilityModules {
     loaded: BTreeSet<u32>,
 }

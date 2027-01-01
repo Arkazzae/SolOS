@@ -28,7 +28,7 @@ const SCRIM: u32 = 90;
 /// The name a keyboard gets when its field starts empty.
 const DEFAULT_NAME: &str = "Sol";
 
-#[derive(Default)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 pub struct Dialogs {
     message: Option<MessageView>,
     save: Option<SaveView>,
@@ -36,6 +36,7 @@ pub struct Dialogs {
     keyboard: Option<u64>,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct MessageView {
     request: MessageRequest,
     /// No is chosen rather than Yes.
@@ -45,6 +46,7 @@ struct MessageView {
     previous: u32,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 struct SaveView {
     request: SavedataRequest,
     selected: usize,

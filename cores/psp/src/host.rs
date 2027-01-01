@@ -14,3 +14,8 @@ pub mod disc_fs;
 pub mod iso;
 #[path = "host/storage_fs.rs"]
 pub mod storage_fs;
+#[path = "host/player.rs"]
+pub mod player;
+
+#[path = "host/memory_stick.rs"]
+pub mod memory_stick;

@@ -36,7 +36,7 @@ pub enum Error {
 }
 
 /// An opened PGD file: where its data is and the keys to decrypt it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Pgd {
     pub data_size: u32,
     pub block_size: u32,

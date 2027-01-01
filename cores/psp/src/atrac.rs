@@ -72,17 +72,18 @@ impl From<wave::Error> for CallError {
     }
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Slot {
     codec: Option<Codec>,
     allocated: bool,
     stream: Option<Stream>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Atrac {
     slots: [Slot; 6],
-    factory: Option<Box<dyn DecoderFactory>>,
+    #[serde(skip)]
+    pub(crate) factory: Option<Box<dyn DecoderFactory>>,
 }
 
 impl Default for Atrac {

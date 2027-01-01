@@ -17,12 +17,12 @@ const TIMEOUT: u32 = 0x8002_01a8;
 const FULL: u32 = 0x8002_01b3;
 const EMPTY: u32 = 0x8002_01b4;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct MessagePipes {
     objects: BTreeMap<u32, Pipe>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Pipe {
     name: String,
     attributes: u32,
@@ -34,7 +34,7 @@ struct Pipe {
     receivers: VecDeque<Wait>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Wait {
     thread: u32,
     address: u32,

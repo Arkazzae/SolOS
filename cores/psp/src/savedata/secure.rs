@@ -35,7 +35,7 @@ pub enum Error {
     Sfo,
     FileListFull,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Profile {
     mode: u8,
     game_key: Option<[u8; 16]>,

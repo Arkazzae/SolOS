@@ -13,7 +13,7 @@ pub enum AtracError {
     Unsupported(&'static str),
     Capacity,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Config {
     pub sample_rate: u32,
     pub channels: u16,
@@ -47,7 +47,7 @@ impl Config {
         vec![1, 0, w[0], w[1], 0, 0, 0, 0, 0, 0, 0, 0]
     }
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AccessUnit {
     pub framed: Vec<u8>,
     pub config: Config,
@@ -61,7 +61,7 @@ impl AccessUnit {
         &self.framed[8..]
     }
 }
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Assembler {
     pending: Vec<u8>,
     source_start: Option<u64>,

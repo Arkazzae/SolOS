@@ -27,7 +27,7 @@ fn gain(value: i32, coefficient: i32) -> i32 {
     bounded(i64::from(value) * i64::from(coefficient) / SCALE)
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Delay {
     samples: Vec<[i32; 2]>,
     position: usize,
@@ -49,13 +49,13 @@ impl Delay {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Comb {
     line: Delay,
     filtered: [i32; 2],
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Diffusion {
     predelay: Delay,
     combs: Vec<Comb>,
@@ -131,14 +131,14 @@ impl Diffusion {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Network {
     Off,
     Reflections(Box<Diffusion>),
     Echo { history: Delay, repeat: bool },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Reverb {
     kind: i32,
     network: Network,

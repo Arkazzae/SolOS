@@ -8,16 +8,18 @@ pub enum SfoError {
     Malformed(&'static str),
     Encrypted,
 }
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Metadata {
+    #[serde(with = "serde_big_array::BigArray")]
     pub param: [u8; 1284],
     pub directory: String,
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct CryptoFields {
     pub params_offset: usize,
     pub list_offset: usize,
     pub list_len: usize,
+    #[serde(with = "serde_big_array::BigArray")]
     pub params: [u8; 128],
     pub files: Vec<(String, [u8; 16])>,
 }

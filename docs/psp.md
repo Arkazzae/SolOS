@@ -1,8 +1,7 @@
 # PlayStation Portable
 
-PSP support is experimental in the native console. Compatibility and speed vary by game and
-device. The browser emulator has no PSP core. The console's web panel can manage PSP discs
-and download a backup of the current profile's PSP data.
+PSP support is experimental on the console and in the browser. Compatibility
+and speed vary by game and device. Both use the same frame and audio routines.
 
 ## Playing a game
 
@@ -13,10 +12,16 @@ and download a backup of the current profile's PSP data.
    independently. The four face buttons follow the positions of Cross, Circle, Square and
    Triangle. The shoulder buttons or triggers act as L and R. Menu and View act as Start
    and Select.
-3. Save from the game's own menu before quitting. PSP does not support Quick Resume, manual
-   emulator states or cloud synchronization of Memory Stick saves.
+3. Use the game menu to save or load a manual state. Leaving with Quick Resume
+   enabled also saves the running game. Loading a snapshot keeps the current
+   contents of the Memory Stick, so in-game saves can be newer than the snapshot.
 
-Each profile has one shared Memory Stick under `saves/psp/memory-stick`. Keep the entire
+In the browser choose **Add games** and select the ISO. Each game in a profile
+has its own 32 MiB Memory Stick. The private backup includes its virtual console
+identity. Use the arrows for the D-pad, I/J/K/L for the nub, Z/X/A/S for Cross,
+Circle, Square and Triangle, Q/W for L/R, Enter for Start and Shift for Select.
+
+On the native console, each profile has one shared Memory Stick under `saves/psp/memory-stick`. Keep the entire
 `saves/psp` directory together when transferring a profile, including its `console-key` file.
 Treat the backup as private. The filenames `memory-stick.iso` and `console-key.iso` are reserved
 because the host keeps play time in a directory named after each disc.
@@ -34,12 +39,12 @@ to force software or `SOL_PSP_GPU=1` to try the experimental GPU path with anoth
 ## Tests
 
 Run from the workspace root. The host integration test uses a synthetic disc and a temporary
-profile. It checks the picture, guest restart, in-game writes, exit and disabled snapshots.
+profile. It checks the picture, guest restart, in-game writes, exit and manual snapshots. The browser test restores a changing LCD pixel through both a slot and Quick Resume.
 
 ```sh
 cargo test --locked -p psp -p psp-gl
 cargo test --locked -p solui --test psp
-EGL_PLATFORM=surfaceless cargo test --locked -p solhost --test runtime psp_boots
+EGL_PLATFORM=surfaceless cargo test --locked -p solhost --test runtime psp_saves
 cargo test --locked -p sold psp
 ```
 

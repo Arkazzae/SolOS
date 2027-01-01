@@ -63,6 +63,7 @@ pub struct ChdDisc<R: Read + Seek = BufReader<File>> {
     tracks: Vec<Track>,
     end: u32,
     frames_per_hunk: u32,
+    frame_bytes: usize,
     /// The last hunk decompressed, and which it is.
     hunk: Vec<u8>,
     hunk_number: Option<u32>,
@@ -107,15 +108,59 @@ impl ChdDisc {
     pub fn open(path: impl AsRef<Path>) -> Result<ChdDisc, Error> {
         Self::from_reader(BufReader::new(File::open(path)?))
     }
+
+    pub fn open_cd_or_dvd(path: impl AsRef<Path>) -> Result<Self, Error> {
+        Self::from_cd_or_dvd_reader(BufReader::new(File::open(path)?))
+    }
 }
 
 impl<R: Read + Seek> ChdDisc<R> {
     /// Read a CHD from a seekable source, including a browser worker.
-    pub fn from_reader(mut file: R) -> Result<Self, Error> {
+    pub fn from_reader(file: R) -> Result<Self, Error> {
+        Self::open_image(file, false)
+    }
+
+    /// The PS2 drive accepts DVD CHDs as a single cooked data track.
+    pub fn from_cd_or_dvd_reader(file: R) -> Result<Self, Error> {
+        Self::open_image(file, true)
+    }
+
+    fn open_image(mut file: R, allow_dvd: bool) -> Result<Self, Error> {
         // Validate before Chd::open creates its codecs/map and before our hunk
         // allocation. chd 0.4 intentionally skips most V5 header validation.
         let header = Header::try_read_header(&mut file)?;
         let hunk_size = header.hunk_size();
+        if allow_dvd && header.unit_bytes() == 2048 {
+            let bytes = header.logical_bytes();
+            if bytes == 0
+                || !bytes.is_multiple_of(2048)
+                || bytes > 9 * 1024 * 1024 * 1024
+                || hunk_size == 0
+                || hunk_size > MAX_HUNK
+                || !hunk_size.is_multiple_of(2048)
+            {
+                return Err(Error::Invalid("invalid DVD sector or hunk count"));
+            }
+            let frames = (bytes / 2048) as u32;
+            file.rewind()?;
+            return Ok(Self {
+                chd: Chd::open(file, None)?,
+                tracks: vec![Track {
+                    start: 0,
+                    audio: false,
+                    data: 0,
+                    frames,
+                    chd_frame: 0,
+                    cooked: true,
+                }],
+                end: frames,
+                frames_per_hunk: hunk_size / 2048,
+                frame_bytes: 2048,
+                hunk: vec![0; hunk_size as usize],
+                hunk_number: None,
+                compressed: Vec::new(),
+            });
+        }
         if hunk_size < FRAME as u32
             || hunk_size > MAX_HUNK
             || !hunk_size.is_multiple_of(FRAME as u32)
@@ -188,6 +233,7 @@ impl<R: Read + Seek> ChdDisc<R> {
         }
         Ok(ChdDisc {
             frames_per_hunk: hunk_size / FRAME as u32,
+            frame_bytes: FRAME,
             hunk: vec![0; hunk_size as usize],
             hunk_number: None,
             compressed: Vec::new(),
@@ -231,8 +277,8 @@ impl<R: Read + Seek> ChdDisc<R> {
             }
             self.hunk_number = Some(hunk);
         }
-        let at = (frame % self.frames_per_hunk) as usize * FRAME;
-        let raw = &self.hunk[at..at + SECTOR];
+        let at = (frame % self.frames_per_hunk) as usize * self.frame_bytes;
+        let raw = &self.hunk[at..at + self.frame_bytes.min(SECTOR)];
         if track.audio {
             for (out, pair) in sector.chunks_exact_mut(2).zip(raw.chunks_exact(2)) {
                 out.copy_from_slice(&[pair[1], pair[0]]);
@@ -318,6 +364,40 @@ mod tests {
             bytes.extend_from_slice(text.as_bytes());
         }
         bytes
+    }
+
+    #[test]
+    fn dvd_sectors_cross_hunks_and_stop_at_logical_end() {
+        // Uncompressed V5 map, two 4096-byte hunks, one sector of padding.
+        let mut bytes = header(4096);
+        bytes[32..40].copy_from_slice(&6144u64.to_be_bytes());
+        bytes[48..56].fill(0);
+        bytes[60..64].copy_from_slice(&2048u32.to_be_bytes());
+        bytes.extend_from_slice(&1u32.to_be_bytes());
+        bytes.extend_from_slice(&2u32.to_be_bytes());
+        bytes.resize(4096, 0);
+        for value in [7, 8, 9, 10] {
+            bytes.extend_from_slice(&[value; 2048]);
+        }
+        let input = Input::new(&bytes);
+        assert!(ChdDisc::open(&input.0).is_err());
+        let mut disc = ChdDisc::open_cd_or_dvd(&input.0).unwrap();
+        assert_eq!(disc.end(), 3);
+        let mut data = [0; SECTOR];
+        for lba in [1, 2, 0] {
+            assert!(disc.read(lba, &mut data));
+            assert_eq!(data[15], 1);
+            assert_eq!(&data[16..2064], &[7 + lba as u8; 2048]);
+        }
+        assert!(!disc.read(3, &mut data));
+        for (start, invalid) in [(56, 4100u32), (36, 6143u32)] {
+            let mut bad = bytes.clone();
+            bad[start..start + 4].copy_from_slice(&invalid.to_be_bytes());
+            assert!(matches!(
+                ChdDisc::open_cd_or_dvd(&Input::new(&bad).0),
+                Err(Error::Invalid(_))
+            ));
+        }
     }
 
     #[test]

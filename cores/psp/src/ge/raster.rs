@@ -212,7 +212,7 @@ pub fn framebuffer_rgb565(
     Ok(())
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub(super) struct Vertex {
     position: [f32; 4],
     color: [f32; 4],
@@ -4449,7 +4449,7 @@ impl Ge {
         // borrowed); they come back warmed for the next one.
         let mut scratch = std::mem::take(&mut self.sprite_scratch);
         let pipeline = Pipeline::new(self, memory, layout.through)?;
-        let states = std::env::var_os("PSP_GE_STATES").is_some();
+        let states = !cfg!(target_arch = "wasm32") && std::env::var_os("PSP_GE_STATES").is_some();
         let started = states.then(std::time::Instant::now);
         let mut signature = states.then(|| pipeline.signature(primitive));
         let mut pixels = 0;

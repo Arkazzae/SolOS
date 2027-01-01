@@ -8,7 +8,7 @@ pub const READ_SMALL: u32 = 0x8063_0011;
 pub const UNKNOWN_FORMAT: u32 = 0x8063_0006;
 pub const BAD_DATA: u32 = 0x8063_0008;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Info {
     pub codec: Codec,
     pub channels: u16,

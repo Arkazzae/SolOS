@@ -13,12 +13,12 @@ const ADDRESS: u32 = 0x8002_00d3;
 const NO_WAIT: u32 = 0x8002_01a7;
 const ATTRIBUTE: u32 = 0x8002_0191;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Mutexes {
     objects: BTreeMap<u32, Mutex>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Mutex {
     name: String,
     attributes: u32,

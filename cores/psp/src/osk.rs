@@ -56,7 +56,7 @@ impl fmt::Display for KeyboardError {
 impl std::error::Error for KeyboardError {}
 
 /// What the game asks the player to type.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct KeyboardRequest {
     pub token: u64,
     pub description: String,
@@ -67,7 +67,7 @@ pub struct KeyboardRequest {
     pub lines: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum State {
     None,
     Initializing,
@@ -76,7 +76,7 @@ enum State {
     ShuttingDown,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Osk {
     state: State,
     deadline: u64,

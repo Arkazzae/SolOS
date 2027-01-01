@@ -9,7 +9,7 @@ use super::{Devices, Import};
 /// radio power input is not inferred from the switch. Hosts can model power-up
 /// and power-down transitions without connecting a network or loading a driver.
 /// Headset presence also does not imply a host audio/microphone backend.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PeripheralState {
     pub wlan_switch_on: bool,
     pub wlan_power_on: bool,

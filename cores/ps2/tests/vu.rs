@@ -71,6 +71,43 @@ fn masked_broadcast_accumulator_and_multiply_add() {
 }
 
 #[test]
+fn scalar_and_broadcast_multiply_match_vector_lanes_with_aliased_ft() {
+    // All four flags occur across the lanes. FT supplies a broadcast and
+    // receives the result, so every lane must read the pre-issue value.
+    let ft = [0.5f32, 2., -1., -2.].map(f32::to_bits);
+    for (op, factor) in [
+        (0x18, ft[0]),
+        (0x19, ft[1]),
+        (0x1a, ft[2]),
+        (0x1b, ft[3]),
+        (0x1c, ft[0]), // Q
+        (0x1e, ft[1]), // I
+    ] {
+        for mask in 0..16 {
+            let mut actual = Vu::new(1);
+            actual.set_vector(1, bits([0x7fff_ffff, 0x0080_0000, 0x8000_0000, ONE]));
+            actual.set_vector(2, bits(ft));
+            actual.vi[22] = ft[0];
+            actual.vi[21] = ft[1];
+            let mut expected = actual.clone();
+            expected.set_vector(3, bits([factor; 4]));
+            one_pair(&mut actual, upper(op, 2, 1, 2, mask), LOWER_NOP, &mut []);
+            one_pair(
+                &mut expected,
+                upper(0x2a, 2, 1, 3, mask),
+                LOWER_NOP,
+                &mut [],
+            );
+            actual.advance(3);
+            expected.advance(3);
+            assert_eq!(actual.vector(2), expected.vector(2));
+            assert_eq!(actual.control(17), expected.control(17));
+            assert_eq!(actual.control(16), expected.control(16));
+        }
+    }
+}
+
+#[test]
 fn cross_product_preserves_w() {
     let mut v = Vu::new(0);
     v.set_vector(1, floats([1., 2., 3., 4.]));

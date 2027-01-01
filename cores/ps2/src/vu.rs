@@ -574,7 +574,7 @@ impl Vu {
         self.issue(pair, data, peer)
     }
 
-    #[inline]
+    #[inline(always)]
     pub(crate) fn step_cached(
         &mut self,
         code: &[u8],
@@ -621,7 +621,7 @@ impl Vu {
         })
     }
 
-    #[inline]
+    #[inline(always)]
     fn issue(
         &mut self,
         pair: Pair,
@@ -777,50 +777,41 @@ impl Vu {
         let mut result = [0; 4];
         let mut mac = 0;
         let mut sticky = 0;
-        let cross = sub == 0x2e;
-        let (op, source, _) = if cross {
-            (
-                if to_acc { Op::Mul } else { Op::Msub },
-                Source::Vector,
-                false,
-            )
+        // A broadcast, a scalar read or a cross-product permutation is
+        // shared by the whole operation. Keep the four lane inputs fixed
+        // even when FT is also the destination.
+        let (op, lhs, rhs, write_mask) = if sub == 0x2e {
+            let yzx = |v: [u32; 4]| [v[1], v[2], v[0], 0];
+            let zxy = |v: [u32; 4]| [v[2], v[0], v[1], 0];
+            if to_acc {
+                (Op::Mul, yzx(a), zxy(b), mask & 14)
+            } else {
+                (Op::Msub, zxy(a), yzx(b), mask & 14)
+            }
         } else {
-            decode_arithmetic(sub).ok_or_else(|| unsupported(w, true))?
+            let (op, source) = decode_arithmetic(sub).ok_or_else(|| unsupported(w, true))?;
+            let rhs = match source {
+                Source::Vector => b,
+                Source::Broadcast(c) => [b[c]; 4],
+                Source::Q => [self.vi[22]; 4],
+                Source::I => [self.vi[21]; 4],
+            };
+            (op, a, rhs, mask)
         };
         for i in 0..4 {
-            if !selected(mask, i) {
+            if !selected(write_mask, i) {
                 continue;
             }
-            let (lhs, rhs) = if cross {
-                if i == 3 {
-                    continue;
-                }
-                let j = (i + 1) % 3;
-                let k = (i + 2) % 3;
-                if to_acc { (a[j], b[k]) } else { (a[k], b[j]) }
-            } else {
-                (
-                    a[i],
-                    match source {
-                        Source::Vector => b[i],
-                        Source::Broadcast(c) => b[c],
-                        Source::Q => self.vi[22],
-                        Source::I => self.vi[21],
-                    },
-                )
-            };
-            let (r, extra) = float::arithmetic(op, lhs, rhs, old_acc[i]);
+            let (r, extra) = float::arithmetic(op, lhs[i], rhs[i], old_acc[i]);
             result[i] = r.bits;
-            let f = float::flags(r);
             sticky |= extra;
-            // Spread Z/S/U/O into the same lane of four successive nibbles.
-            const SPREAD: [u32; 16] = [
-                0, 1, 0x10, 0x11, 0x100, 0x101, 0x110, 0x111, 0x1000, 0x1001, 0x1010, 0x1011,
-                0x1100, 0x1101, 0x1110, 0x1111,
-            ];
-            mac |= SPREAD[f as usize] << (3 - i);
+            // Each flag has its own nibble in MAC, with X in the high bit.
+            let lane = u32::from(r.bits & !SIGN == 0 || r.underflow)
+                | ((r.bits >> 31) << 4)
+                | (u32::from(r.underflow) << 8)
+                | (u32::from(r.overflow) << 12);
+            mac |= lane << (3 - i);
         }
-        let write_mask = if cross { mask & 14 } else { mask };
         if to_acc {
             for (i, value) in result.iter().enumerate() {
                 if selected(write_mask, i) {
@@ -1263,7 +1254,7 @@ enum Source {
     Q,
     I,
 }
-fn decode_arithmetic(op: u32) -> Option<(Op, Source, bool)> {
+fn decode_arithmetic(op: u32) -> Option<(Op, Source)> {
     let (kind, source) = match op {
         0x00..=0x03 => (Op::Add, Source::Broadcast((op & 3) as usize)),
         0x04..=0x07 => (Op::Sub, Source::Broadcast((op & 3) as usize)),
@@ -1293,7 +1284,7 @@ fn decode_arithmetic(op: u32) -> Option<(Op, Source, bool)> {
         0x2f => (Op::Min, Source::Vector),
         _ => return None,
     };
-    Some((kind, source, matches!(kind, Op::Madd | Op::Msub)))
+    Some((kind, source))
 }
 fn ilw_lane(mask: u32) -> usize {
     // Hardware lane decoder is wired to Y/Z; this is not a priority encoder.

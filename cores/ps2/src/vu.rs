@@ -471,25 +471,6 @@ impl Vu {
         if w >> 26 != 18 || (w >> 21) & 31 < 16 {
             return Err(unsupported(w, true));
         }
-        let saved = self.clone();
-        let saved_peer = peer.as_deref().cloned();
-        match self.macro_inner(w, data, peer.as_deref_mut()) {
-            Ok(e) => Ok(e),
-            Err(e) => {
-                *self = saved;
-                if let (Some(peer), Some(saved_peer)) = (peer, saved_peer) {
-                    *peer = saved_peer;
-                }
-                Err(e)
-            }
-        }
-    }
-    fn macro_inner(
-        &mut self,
-        w: u32,
-        data: &mut [u8],
-        peer: Option<&mut Vu>,
-    ) -> Result<Effects, VuError> {
         let begin = self.cycle;
         let mut e = Effects::default();
         let op = w & 63;
@@ -505,10 +486,24 @@ impl Vu {
                 return Err(unsupported(w, false));
             }
             let lower = 0x8000_0000 | (w & 0x01ff_ffff);
-            self.wait_inputs(self.lower_inputs(lower)?, lower);
+            let inputs = self.lower_inputs(lower)?;
+            // Lower instructions can still fault on a memory or peer
+            // access after waiting for their operands. Only these need
+            // to snapshot the pipelines and pending flags for rollback.
+            let saved = self.clone();
+            let saved_peer = peer.as_deref().cloned();
+            self.wait_inputs(inputs, lower);
             let source = self.lower_sources(lower);
-            self.lower(lower, data, peer, source, &mut e)?;
+            if let Err(error) = self.lower(lower, data, peer.as_deref_mut(), source, &mut e) {
+                *self = saved;
+                if let (Some(peer), Some(saved_peer)) = (peer, saved_peer) {
+                    *peer = saved_peer;
+                }
+                return Err(error);
+            }
         } else {
+            // As in decode_pair, upper_inputs rejects every unsupported
+            // encoding before any stall or flag retirement can occur.
             self.wait_inputs(
                 Inputs {
                     vf: Self::upper_inputs(w)?.0,

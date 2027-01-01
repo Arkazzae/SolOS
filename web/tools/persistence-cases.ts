@@ -1,6 +1,7 @@
 // The cases tools/browser-test.ts runs in a real browser: real IndexedDB transactions, the page's own
 // worker and module, and a tiny homebrew NES cartridge made here, which writes its battery RAM.
 
+import * as images from './resume-images.ts';
 import { huCard } from './hucard.ts';
 import { Pad } from '../src/engine/core.ts';
 import { touchPoint } from '../src/engine/stylus.ts';
@@ -81,16 +82,6 @@ function abortNextPut(name: string): { happened: Promise<void>; restore(): void 
   return { happened, restore };
 }
 
-/** An NROM cartridge with battery-backed RAM that writes `value` at $6000, then loops. */
-function cartridge(value = 0x5a): Uint8Array<ArrayBuffer> {
-  const rom = new Uint8Array(16 + 16384);
-  rom.set([0x4e, 0x45, 0x53, 0x1a, 1, 0, 2]);
-  rom.fill(0xea, 16);
-  rom.set([0x78, 0xa9, value, 0x8d, 0, 0x60, 0x4c, 6, 0x80], 16);
-  for (const at of [0x3ffa, 0x3ffc, 0x3ffe]) rom.set([0, 0x80], 16 + at);
-  return rom;
-}
-
 /** A session on a canvas of its own, with what it says collected. */
 async function openSession(game: store.Game, speaker: Speaker) {
   const canvas = document.body.appendChild(document.createElement('canvas'));
@@ -106,7 +97,7 @@ async function openSession(game: store.Game, speaker: Speaker) {
 }
 
 async function atomicAdd(): Promise<void> {
-  const rom = cartridge(0x21);
+  const rom = images.cartridge(0x21);
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', rom));
   const id = [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
   const file = new File([rom], 'atomic.nes');
@@ -125,8 +116,7 @@ async function atomicAdd(): Promise<void> {
 /** Each cartridge enables SRAM, writes its marker to the first byte and halts. */
 async function segaCartridges(): Promise<void> {
   for (const [system, code, width, height] of [['sms', 4, 256, 192], ['gg', 6, 160, 144]] as const) {
-    const rom = new Uint8Array(0x4000);
-    rom.set([0x3e, 8, 0x32, 0xfc, 0xff, 0x3e, code, 0x32, 0, 0x80, 0x76]);
+    const rom = images.segaCartridge(code);
     const ext = system.toUpperCase();
     check(detect(`cart.${ext}`, rom) === system, 'headerless cartridge was not recognised');
     rom.set(new TextEncoder().encode('TMR SEGA'), 0x3ff0);
@@ -168,50 +158,8 @@ async function segaCartridges(): Promise<void> {
   check(detect('empty.sms', new Uint8Array()) === null, 'an empty cartridge was accepted');
 }
 
-// Each cartridge increments a byte of its own save exactly once on power-up.
-type CounterSystem = 'gb' | 'gbc' | 'gba' | 'md' | 'pico8';
-
-function counterCartridge(system: CounterSystem) {
-  const text = new TextEncoder();
-  if (system === 'pico8') {
-    const rom = text.encode(`pico-8 cartridge // http://www.pico-8.com
-version 42
-__lua__
-function _init()
- cartdata("sol_resume")
- poke(0x5e00,peek(0x5e00)+1)
-end
-function _draw() cls(3) end
-`);
-    return { rom, size: 256, ext: 'p8' };
-  }
-  const rom = new Uint8Array(0x8000);
-  const view = new DataView(rom.buffer);
-  if (system === 'md') {
-    view.setUint32(0, 0x00ffff00);
-    view.setUint32(4, 0x200);
-    rom.set(text.encode('SEGA MEGA DRIVE'), 0x100);
-    rom.set(text.encode('RA'), 0x1b0);
-    view.setUint32(0x1b4, 0x200000);
-    view.setUint32(0x1b8, 0x201fff);
-    // ADDQ.B #1,($200000).L and BRA.S to itself.
-    rom.set([0x52, 0x39, 0, 0x20, 0, 0, 0x60, 0xfe], 0x200);
-  } else if (system === 'gba') {
-    // r1 = 0x0e000000 (SRAM), load the byte into r0, increment, store and loop.
-    [0xe3a0140e, 0xe5d10000, 0xe2800001, 0xe5c10000, 0xeafffffe].forEach((word, i) => view.setUint32(i * 4, word, true));
-    rom.set(text.encode('SRAM_V113'), 0xc0);
-  } else {
-    // LD HL,$A000, INC (HL) and JR to itself on a ROM + RAM + battery board.
-    rom.set([0x21, 0, 0xa0, 0x34, 0x18, 0xfe], 0x100);
-    rom[0x143] = system === 'gbc' ? 0x80 : 0;
-    rom[0x147] = 9;
-    rom[0x149] = 2;
-  }
-  return { rom, size: system === 'gba' ? 32768 : 8192, ext: system };
-}
-
-async function cartridgeResume(system: CounterSystem): Promise<void> {
-  const { rom, size, ext } = counterCartridge(system);
+async function cartridgeResume(system: images.CounterSystem): Promise<void> {
+  const { rom, size, ext } = images.counterCartridge(system);
   const { game } = await store.add(new File([rom], 'counter.' + ext));
   check(game.system === system, 'wrong console for ' + ext);
   const speaker = await Speaker.start();
@@ -294,27 +242,8 @@ async function pcEngine(): Promise<void> {
   }
 }
 
-// The self-contained apploader and PowerPC program from host/tests/gamecube.rs.
 async function gameCube(): Promise<void> {
-  const iso = new Uint8Array(0x2600);
-  const bytes = new DataView(iso.buffer);
-  const put = (at: number, words: number[]) => words.forEach((word, i) => bytes.setUint32(at + 4 * i, word));
-  iso.set(new TextEncoder().encode('GTEE01'));
-  put(0x1c, [0xc2339f3d]);
-  put(0x2450, [0x81200000, 0x180, 0]);
-  put(0x2460, [
-    0x3cc08120, 0x60c70040, 0x90e30000, 0x60c70044, 0x90e40000, 0x60c7004c, 0x90e50000, 0x4e800020,
-  ]);
-  put(0x24a0, [0x4e800020, 0x38600000, 0x4e800020, 0x3c608120, 0x60630080, 0x4e800020]);
-  put(0x24e0, [
-    // Point both interlaced VI fields (0x201c and 0x2024) at the same line of 16 pixels.
-    0x3c60cc00, 0x38800010, 0xb0832000, 0x38804000, 0x9083201c, 0x90832024, 0x38800101, 0xb0832048,
-    0x3c801080, 0x6084eb80, 0x90804000,
-    // Write 0x5a to card A at 0xa000 through EXI, then wait forever.
-    0x38800080, 0x90836800, 0x3c80f200, 0x60845000, 0x90836810, 0x38800035, 0x9083680c,
-    0x3c80005a, 0x90836810, 0x38800015, 0x9083680c, 0x38800000, 0x90836800,
-    0x80000500, 0x2c000000, 0x4182fff8,
-  ]);
+  const iso = images.gameCube();
   const target = new EventTarget();
   const input = new Input(target);
   input.system = 'gamecube';
@@ -415,23 +344,8 @@ async function discImports(): Promise<void> {
   await store.remove(disc.game.id);
 }
 
-// One ELF32 PT_LOAD segment with a two-instruction MIPS polling loop.
 async function ps2(): Promise<void> {
-  const elf = new Uint8Array(0x108);
-  const bytes = new DataView(elf.buffer);
-  elf.set([0x7f, 0x45, 0x4c, 0x46, 1, 1, 1]);
-  const half = (at: number, x: number) => bytes.setUint16(at, x, true);
-  const word = (at: number, x: number) => bytes.setUint32(at, x, true);
-  half(16, 2);
-  half(18, 8);
-  word(20, 1);
-  word(24, 0x1000);
-  word(28, 52);
-  half(40, 52);
-  half(42, 32);
-  half(44, 1);
-  [1, 0x100, 0x1000, 0x1000, 8, 8, 5, 4].forEach((value, i) => word(52 + 4 * i, value));
-  word(0x100, 0x1000ffff); // BEQ zero, zero, -1. The delay slot is a NOP.
+  const elf = images.ps2();
 
   const { game } = await store.add(new File([elf], 'ps2.elf'));
   check(game.system === 'ps2', 'wrong console for PS2 ELF');
@@ -473,67 +387,8 @@ async function ps2(): Promise<void> {
   }
 }
 
-// An ISO with a tiny Allegrex program. It increases the first LCD pixel's red
-// channel once per vblank so a cold boot cannot pass either restore check.
 async function psp(): Promise<void> {
-  const block = 2048;
-  const iso = new Uint8Array(32 * block);
-  const bytes = new DataView(iso.buffer);
-  const text = (at: number, s: string) => iso.set(new TextEncoder().encode(s), at);
-  const both16 = (at: number, n: number) => {
-    bytes.setUint16(at, n, true);
-    bytes.setUint16(at + 2, n);
-  };
-  const both32 = (at: number, n: number) => {
-    bytes.setUint32(at, n, true);
-    bytes.setUint32(at + 4, n);
-  };
-  const record = (at: number, name: string, sector: number, dir = true) => {
-    iso[at] = (34 + name.length) & ~1;
-    both32(at + 2, sector);
-    both32(at + 10, dir ? block : 0x300);
-    iso[at + 25] = dir ? 2 : 0;
-    both16(at + 28, 1);
-    iso[at + 32] = name.length;
-    text(at + 33, name);
-  };
-  const pvd = 16 * block;
-  iso[pvd] = iso[pvd + 6] = iso[pvd + 881] = 1;
-  text(pvd + 1, 'CD001');
-  text(pvd + 8, 'PSP GAME');
-  both32(pvd + 80, 32);
-  both16(pvd + 120, 1);
-  both16(pvd + 124, 1);
-  both16(pvd + 128, block);
-  record(pvd + 156, '\0', 20);
-  iso[pvd + block] = 255;
-  text(pvd + block + 1, 'CD001\x01');
-  record(20 * block, 'PSP_GAME', 21);
-  record(21 * block, 'SYSDIR', 22);
-  record(22 * block, 'EBOOT.BIN;1', 23, false);
-
-  // The stripped ELF layout from cores/psp/tests/elf.rs, with the module
-  // header at file offset 0x140 and sceDisplay's two import stubs at 0x1e0.
-  const exe = 23 * block;
-  const entry = 0x08804000;
-  const put = (at: number, words: number[]) =>
-    words.forEach((v, i) => bytes.setUint32(exe + at + 4 * i, v, true));
-  text(exe, '\x7fELF\x01\x01\x01');
-  put(16, [0x00080002, 1, entry, 52]);
-  put(40, [0x00200034, 1]);
-  put(52, [1, 0x100, entry, 0x140, 0x200, 0x200, 5, 0x100]);
-  text(exe + 0x144, 'Sol');
-  put(0x160, [entry + 0x100, 0, 0, entry + 0x80, entry + 0x94]);
-  put(0x180, [entry + 0xa0, 0, 0x00020005, entry + 0xc0, entry + 0xe0]);
-  text(exe + 0x1a0, 'sceDisplay');
-  put(0x1c0, [0x289d82fe, 0x984c27e7]); // SetFrameBuf, WaitVblankStart
-  put(0x1e0, [0x03e00008, 0, 0x03e00008, 0]);
-  const call = (offset: number) => 0x0c000000 | ((entry + offset) >>> 2);
-  put(0x100, [
-    0x3c100400, 0x02002021, 0x24050200, 0x24060003, 0x24070000, // LCD at 0x04000000, stride 512, RGBA
-    call(0xe0), 0, 0x24110000,
-    0x26310020, 0xae110000, call(0xe8), 0, 0x1000fffb, 0,       // add 32, store, wait, repeat
-  ]);
+  const iso = images.psp();
 
   const { game } = await store.add(new File([iso], 'test-psp.iso'));
   check(game.system === 'psp', 'wrong console for PSP ISO');
@@ -585,30 +440,8 @@ async function psp(): Promise<void> {
   }
 }
 
-// A freestanding XBE like cores/xbox/tests/common/mod.rs. Paint the first pixel
-// red, stall for one field, then paint it green. Rebooting would show red again.
 async function xbox(): Promise<void> {
-  const xbe = new Uint8Array(0x1100);
-  const bytes = new DataView(xbe.buffer);
-  const put = (at: number, words: number[]) => words.forEach((v, i) => bytes.setUint32(at + 4 * i, v, true));
-  xbe.set(new TextEncoder().encode('XBEH'));
-  put(0x104, [0x10000, 0x1000, 0x2000, 0x178]);
-  put(0x11c, [1, 0x10200, 0, 0x11000 ^ 0xa8fc57ab]);
-  put(0x130, [0x10000]);
-  put(0x158, [0x11080 ^ 0x5b6d40b6]);
-  put(0x200, [7, 0x11000, 4096, 0x1000, 0x100, 0x10300, 0, 0x10400, 0x10400]);
-  xbe.set(new TextEncoder().encode('.text'), 0x300);
-  put(0x1080, [0x800000a5, 0x80000003, 0x80000097, 0]);
-  xbe.set([
-    // MmAllocateContiguousMemory(720 * 480 * 2), EDI = guest pointer, EAX = physical base.
-    0x68, 0, 0x8c, 0x0a, 0, 0xff, 0x15, 0x80, 0x10, 1, 0, 0x89, 0xc7, 0x25, 0xff, 0xff, 0xff, 3,
-    // AvSetDisplayMode(0xfd000000, 0, 0x0802021a, RGB565, 1440, base).
-    0x50, 0x68, 0xa0, 5, 0, 0, 0x6a, 0x11, 0x68, 0x1a, 2, 2, 8, 0x6a, 0,
-    0x68, 0, 0, 0, 0xfd, 0xff, 0x15, 0x84, 0x10, 1, 0,
-    // Red, KeStallExecutionProcessor(17000), green, then stall in a loop.
-    0xc7, 7, 0, 0xf8, 0, 0, 0x68, 0x68, 0x42, 0, 0, 0xff, 0x15, 0x88, 0x10, 1, 0,
-    0xc7, 7, 0xe0, 7, 0, 0, 0x68, 0x68, 0x42, 0, 0, 0xff, 0x15, 0x88, 0x10, 1, 0, 0xeb, 0xf3,
-  ], 0x1000);
+  const xbe = images.xbox();
   const { game } = await store.add(new File([xbe], 'test.XBE'));
   check(game.system === 'xbox', 'wrong console for Xbox executable');
   const speaker = await Speaker.start();
@@ -649,30 +482,8 @@ async function xbox(): Promise<void> {
   }
 }
 
-
-// A minimal ISO 9660 volume like cores/dreamcast/tests/disc.rs, with an SH-4 idle loop.
 async function dreamcast(): Promise<void> {
-  const iso = new Uint8Array(32 * 2048);
-  const bytes = new DataView(iso.buffer);
-  const text = new TextEncoder();
-  iso.set(text.encode('SEGA SEGAKATANA '));
-  iso.set(text.encode('JUE'), 0x30);
-  iso.set(text.encode('1ST_READ.BIN'), 0x60);
-  const pvd = 16 * 2048;
-  iso[pvd] = 1;
-  iso.set(text.encode('CD001'), pvd + 1);
-  const root = pvd + 156;
-  iso[root] = 34;
-  bytes.setUint32(root + 2, 20, true);
-  bytes.setUint32(root + 10, 2048, true);
-  iso[root + 25] = 2;
-  const entry = 20 * 2048;
-  iso[entry] = 48;
-  bytes.setUint32(entry + 2, 21, true);
-  bytes.setUint32(entry + 10, 4, true);
-  iso[entry + 32] = 14;
-  iso.set(text.encode('1ST_READ.BIN;1'), entry + 33);
-  iso.set([0xfe, 0xaf, 0x09, 0x00], 21 * 2048); // BRA . / NOP
+  const iso = images.dreamcast();
 
   const target = new EventTarget();
   const input = new Input(target);
@@ -723,18 +534,8 @@ async function dreamcast(): Promise<void> {
   }
 }
 
-// The Saturn BIOS test disc. Its SH-2 program increments the first byte of backup RAM once per boot.
 async function saturn(): Promise<void> {
-  const iso = new Uint8Array(32 * 2048);
-  const bytes = new DataView(iso.buffer);
-  iso.set(new TextEncoder().encode('SEGA SEGASATURN '));
-  iso.set(new TextEncoder().encode('JTUBKAEL'), 0x40);
-  bytes.setUint32(0xe0, 0x1000);
-  bytes.setUint32(0xe4, 0x06004000);
-  bytes.setUint32(0xec, 0x06001e00);
-  // Load the address into r1, read the byte into r0, increment, store and sleep.
-  [0xd102, 0x6010, 0x7001, 0x2100, 0x001b, 0x0009].forEach((word, i) => bytes.setUint16(0xe00 + 2 * i, word));
-  bytes.setUint32(0xe0c, 0x00180001);
+  const iso = images.saturn();
   const raw = new Uint8Array(32 * 2352);
   for (let i = 0; i < 32; i++) {
     const at = i * 2352;
@@ -782,29 +583,13 @@ async function saturn(): Promise<void> {
   }
 }
 
-// The host's single-file ISO fixture. PSX.EXE loops in place.
 async function playStation(): Promise<void> {
-  const iso = new Uint8Array(20 * 2048);
-  const bytes = new DataView(iso.buffer);
+  const iso = images.playStation();
   const pvd = 16 * 2048;
   const dir = 17 * 2048;
-  const exe = 18 * 2048;
-  const text = (offset: number, tag: string) => iso.set(new TextEncoder().encode(tag), offset);
-  iso[pvd] = iso[pvd + 6] = 1;
-  text(pvd + 1, 'CD001');
-  check(detect('other.iso', iso) === null, 'non-PlayStation ISO accepted');
-  text(pvd + 8, 'PLAYSTATION');
-  bytes.setUint32(pvd + 158, 17, true);
-  bytes.setUint32(pvd + 166, 2048, true);
-  iso[dir] = 42;
-  bytes.setUint32(dir + 2, 18, true);
-  bytes.setUint32(dir + 10, 4096, true);
-  iso[dir + 32] = 9;
-  text(dir + 33, 'PSX.EXE;1');
-  text(exe, 'PS-X EXE');
-  for (const at of [0x10, 0x18]) bytes.setUint32(exe + at, 0x80010000, true);
-  iso[exe + 0x1c] = 8;
-  bytes.setUint32(exe + 2048, 0x1000ffff, true);
+  const other = iso.slice();
+  other.fill(0, pvd + 8, pvd + 19);
+  check(detect('other.iso', other) === null, 'non-PlayStation ISO accepted');
   const raw = new Uint8Array(20 * 2352);
   raw.set(iso.subarray(pvd, dir), 16 * 2352 + 24);
   check(detect('track.bin', raw) === 'ps1', 'raw data track not recognised');
@@ -843,26 +628,14 @@ async function playStation(): Promise<void> {
   }
 }
 
-// A cartridge with its own tiny boot program. Set up 320x240 RGBA32 and
-// leave a red pixel in RDRAM. The header selects a 32 KiB SRAM board.
 async function nintendo64(): Promise<void> {
-  const rom = new Uint8Array(4096);
+  const rom = images.n64();
   const words = new DataView(rom.buffer);
   for (const [magic, ext] of [[0x40123780, 'n64'], [0x37804012, 'v64'], [0x80371240, 'Z64']] as const) {
     words.setUint32(0, magic);
     check(detect('test.' + ext, rom) === 'n64', 'Nintendo 64 byte order rejected');
   }
   check(detect('wrong.n64', new Uint8Array(4096)) === null, 'invalid N64 header accepted');
-  rom.set([0x45, 0x44, 0x45, 0x30], 0x3c);
-  [
-    0x3c08a440,                       // t0 = VI base
-    0x24090003, 0xad090000,           // 32-bit pixels
-    0x24090140, 0xad090008, 0xad090024, // stride and H_VIDEO
-    0x240901e0, 0xad090028,           // V_VIDEO in half lines
-    0x24090400, 0xad090030, 0xad090034, // X_SCALE and Y_SCALE
-    0x3c08a000, 0x3c09ff00, 0xad090000, // red at the origin
-    0x1000ffff, 0,                    // wait
-  ].forEach((word, i) => words.setUint32(0x40 + i * 4, word));
 
   const target = new EventTarget();
   const input = new Input(target);
@@ -907,18 +680,8 @@ async function nintendo64(): Promise<void> {
   }
 }
 
-// The host's two-colour DS cartridge. ARM9 sets red and blue backdrops, then both CPUs halt.
 async function dsCartridge(): Promise<void> {
-  const rom = new Uint8Array(0x408);
-  rom.set(new TextEncoder().encode('SOL NDS TESTAMCE'));
-  const data = new DataView(rom.buffer);
-  const write = (at: number, words: number[]) => words.forEach((v, i) => data.setUint32(at + i * 4, v, true));
-  const arm9 = [0xe3a00301, 0xe3a01801, 0xe5801000, 0xe2800a01, 0xe5801000, 0xe3a00405,
-    0xe3a0101f, 0xe5801000, 0xe3a01b1f, 0xe5801400, 0xef060000, 0xeafffffe];
-  write(0x20, [0x200, 0x02000000, 0x02000000, arm9.length * 4]);
-  write(0x30, [0x400, 0x03800000, 0x03800000, 8]);
-  write(0x200, arm9);
-  write(0x400, [0xef060000, 0xeafffffe]);
+  const rom = images.ds();
   check(detect('pair.NDS', rom) === 'nds', 'DS extension not recognised');
   check(touchPoint(400, 100, 800, 384) === null, 'the top screen took a touch');
   check(touchPoint(128, 200, 800, 384) === null, 'a black bar took a touch');
@@ -980,10 +743,7 @@ async function nintendoAdapters(): Promise<void> {
   handheld[0x100] = 0x76;
   handheld[0x146] = 3;
   handheld[0x14b] = 0x33;
-  const cart = new Uint8Array(0x8000);
-  cart.set([0xa9, 0x5a, 0x8f, 0, 0, 0x70, 0xdb]);
-  cart.set([0x20, 2, 5, 3], 0x7fd5);
-  cart[0x7ffd] = 0x80;
+  const cart = images.snes();
   const bios = new Uint8Array(0x40000);
   const a = new Uint8Array(0x80000);
   const b = new Uint8Array(0x80000);
@@ -1176,7 +936,7 @@ async function uncommittedWorkerSave(): Promise<void> {
     worker.postMessage({ ...message, id });
   }));
   try {
-    await call({ kind: 'open', system: 'nes', rom: cartridge(), sram: new Uint8Array(8192), state: null });
+    await call({ kind: 'open', system: 'nes', rom: images.cartridge(), sram: new Uint8Array(8192), state: null });
     worker.postMessage({ kind: 'run', frames: 1, pads: [0], speed: 1, budget: 0 } satisfies ToWorker);
     const first = await call<Saved>({ kind: 'save', state: false, shot: false });
     check(first.sram?.[0] === 0x5a, 'the homebrew ROM did not change battery RAM');
@@ -1192,7 +952,7 @@ async function uncommittedWorkerSave(): Promise<void> {
 }
 
 async function manualRetry(): Promise<void> {
-  const { game } = await store.add(new File([cartridge(0x6b)], 'manual.nes'));
+  const { game } = await store.add(new File([images.cartridge(0x6b)], 'manual.nes'));
   await store.putSram(game.id, new Uint8Array(8192));
   const speaker = await Speaker.start();
   const { session, said, done } = await openSession(game, speaker);
@@ -1220,7 +980,7 @@ async function manualRetry(): Promise<void> {
 }
 
 async function failedExit(): Promise<void> {
-  const { game } = await store.add(new File([cartridge()], 'persistence.nes'));
+  const { game } = await store.add(new File([images.cartridge()], 'persistence.nes'));
   await store.putSram(game.id, new Uint8Array(8192));
   const speaker = await Speaker.start();
   const { session, said, done } = await openSession(game, speaker);
@@ -1247,7 +1007,7 @@ async function failedExit(): Promise<void> {
 }
 
 async function slotAndRestart(): Promise<void> {
-  const { game } = await store.add(new File([cartridge(0x52)], 'slot.nes'));
+  const { game } = await store.add(new File([images.cartridge(0x52)], 'slot.nes'));
   const speaker = await Speaker.start();
   const { session, said, done } = await openSession(game, speaker);
   try {
@@ -1269,7 +1029,7 @@ async function slotAndRestart(): Promise<void> {
 }
 
 async function workerStartupError(): Promise<void> {
-  const { game } = await store.add(new File([cartridge(0x33)], 'startup.nes'));
+  const { game } = await store.add(new File([images.cartridge(0x33)], 'startup.nes'));
   const speaker = await Speaker.start();
   const Original = window.Worker;
   const workers: Worker[] = [];
@@ -1293,7 +1053,7 @@ async function workerStartupError(): Promise<void> {
 }
 
 async function profilesKeepSavesApart(): Promise<void> {
-  const { game } = await store.add(new File([cartridge(0x31)], 'profiles.nes'));
+  const { game } = await store.add(new File([images.cartridge(0x31)], 'profiles.nes'));
   const before = store.currentProfile();
   const ania = await store.addProfile('Ania');
   const bartek = await store.addProfile('Bartek');
@@ -1341,7 +1101,7 @@ async function singleLaunch(): Promise<void> {
   try {
     // A profile and a game, so that the app opens on Start with a card.
     if ((await store.profiles()).length === 0) await store.addProfile('Test');
-    await store.add(new File([cartridge(0x44)], 'launch.nes'));
+    await store.add(new File([images.cartridge(0x44)], 'launch.nes'));
     const path = '/src/main.ts';
     await import(/* @vite-ignore */ path);
     const card = '.card[data-game]';

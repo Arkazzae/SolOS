@@ -321,3 +321,59 @@ fn dual_circuit_and_background_merging_blend_layers() {
     // Blended colour: 50% red (128) + 50% blue (127) = purple (0xff7f_0080)
     assert_eq!(frame.pixels[0], 0xff7f_0080);
 }
+
+#[test]
+fn scanline_groups_match_individual_reads_across_pages_and_wraps() {
+    // At the last page, a group on the last row reaches the last byte
+    // of VRAM. A second page then wraps to the beginning of memory.
+    let mut gs = Gs::new();
+    let base = 511 * 8192;
+    for psm in [0, 1, 2, 10] {
+        let height: u32 = if psm < 2 { 32 } else { 64 };
+        for y in [height - 1, height] {
+            for x in 0..128 {
+                let value = (x + 137 * y).wrapping_mul(0x9e37_79b9);
+                gs.write_pixel(base, PITCH, psm, x, y, value).unwrap();
+            }
+        }
+        for x0 in [0, 1, 5, 7, 8, 53, 63, 2045] {
+            configure(&mut gs, 1, psm, (x0, height - 1), (81, 2), (1, 1));
+            let buffer = gs.read_hw(0x70).unwrap();
+            gs.write_hw(0x70, buffer | 511).unwrap();
+            let frame = gs.display_frame().unwrap();
+            for (index, &pixel) in frame.pixels.iter().enumerate() {
+                let x = x0 + index as u32 % frame.width;
+                let y = height - 1 + index as u32 / frame.width;
+                let raw = gs.read_pixel(base, PITCH, psm, x, y).unwrap();
+                let rgb = if psm < 2 {
+                    raw
+                } else {
+                    ((raw & 31) << 3) | (((raw >> 5) & 31) << 11) | (((raw >> 10) & 31) << 19)
+                };
+                assert_eq!(pixel, rgb | 0xff00_0000, "PSM {psm}, ({x}, {y})");
+            }
+        }
+    }
+}
+
+#[test]
+fn merging_cropped_circuits_obeys_alpha_and_background_at_both_edges() {
+    let mut gs = Gs::new();
+    for x in 0..16 {
+        for y in 0..2 {
+            gs.write_pixel(BASE, PITCH, 0, x, y, 0x8000_00ff).unwrap();
+        }
+        gs.write_pixel(BASE, PITCH, 0, x, 2, 0x0000_ff00).unwrap();
+    }
+    configure(&mut gs, 2, 0, (0, 2), (10, 1), (1, 1));
+    gs.write_hw(0xe0, 0x00ff_0000).unwrap();
+    for (psm, inside, outside) in [(0, 0xff00_7f80, 0xff7f_0080), (1, 0xff00_ff00, 0xffff_0000)] {
+        configure(&mut gs, 1, psm, (0, 0), (16, 2), (1, 1));
+        gs.write_hw(0, 3).unwrap();
+        let pixels = gs.display_frame().unwrap().pixels;
+        assert_eq!(pixels[..10], [inside; 10]);
+        assert_eq!(pixels[10..], [outside; 22]);
+        gs.write_hw(0, 3 | (1 << 5) | (255 << 8)).unwrap();
+        assert_eq!(gs.display_frame().unwrap().pixels, [0xff00_00ff; 32]);
+    }
+}

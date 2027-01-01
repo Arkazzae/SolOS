@@ -420,6 +420,63 @@ fn vu1_lower_store_reads_before_parallel_upper_write() {
 }
 
 #[test]
+fn vu1_quad_transfers_match_checked_memory_for_all_lane_masks() {
+    // A shorter data slice forces checked addressing. Use identical in-range
+    // addresses and compare all pipeline state, including VF dependencies.
+    for mask in 0..16 {
+        let code = program(&[
+            (NOP, lower(0, 3, 5, -1, mask)),
+            (upper(0x28, 5, 5, 5, 15), lower(1, 5, 4, 1, mask)),
+            (NOP, lower(0, 4, 0, 1, mask)),
+            (NOP, lower(1, 0, 4, 2, mask)),
+        ]);
+        let mut fast = Vu::new(1);
+        fast.vi[3] = 1;
+        fast.vi[4] = 7;
+        fast.set_vector(5, floats([1.; 4]));
+        fast.start_micro(0).unwrap();
+        let mut checked = fast.clone();
+        let mut data = vec![0xaa; 0x4000];
+        data[..16].copy_from_slice(&floats([2., 3., 4., 5.]).to_le_bytes());
+        let mut short = data[..0x100].to_vec();
+        for _ in 0..4 {
+            let got = fast.step_micro(&code, &mut data).unwrap();
+            let expected = checked.step_micro(&code, &mut short).unwrap();
+            assert_eq!(got, expected);
+            assert_eq!(fast, checked);
+            assert_eq!(&data[..short.len()], short.as_slice());
+        }
+    }
+}
+
+#[test]
+fn rejected_macro_does_not_retire_pending_flags_or_change_the_peer() {
+    let mut vu = Vu::new(0);
+    let mut peer = Vu::new(1);
+    let add = macro_op(upper(0x28, 1, 0, 0, 15));
+    vu.execute_macro(add).unwrap();
+    peer.execute_macro(add).unwrap();
+    let before = vu.clone();
+    let other = peer.clone();
+    // A valid instruction consuming vf1 would stall and retire flags.
+    // The reserved upper opcode must fail before any such wait.
+    let bad = macro_op(special(0x2b, 1, 2, 15));
+    assert!(
+        vu.execute_macro_with_peer(bad, &mut [], Some(&mut peer))
+            .is_err()
+    );
+    assert_eq!(vu, before);
+    assert_eq!(peer, other);
+    let consume = macro_op(upper(0x2a, 2, 1, 1, 15));
+    let effect = vu
+        .execute_macro_with_peer(consume, &mut [], Some(&mut peer))
+        .unwrap();
+    assert_eq!(effect.cycles, 4);
+    assert_eq!(vu.control(17), 14);
+    assert_eq!(peer, other);
+}
+
+#[test]
 fn faults_preserve_state_and_do_not_touch_data() {
     let mut v = Vu::new(0);
     v.set_vector(1, floats([2.; 4]));

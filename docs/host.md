@@ -68,9 +68,37 @@ Rust, loading the vendor libraries at run time). `tools/pi-run.sh` builds the ho
 with [solui's cross-linker](../solui/tools/pi-build.sh), waits for no other run to hold the
 board and plays a list of games there, with their saves kept out of the console's own.
 
-`LIBGL_ALWAYS_SOFTWARE=1 cargo test -p solhost` — 77 unit tests (the save layout and its
+To check all native cores with the browser suite’s small test programs, run
+the following from the repository root with Node 24 and a release build.
+
+```sh
+SOLHOST=./target/release/solhost node web/tools/check-resume.ts
+```
+
+For a board without Node, run `node web/tools/check-resume.ts --write games-test`
+on the build machine. Copy the new directory, `host/tools/check-resume.sh` and
+the board build of `solhost` into one directory on the board, then run
+`SOLHOST=./solhost sh check-resume.sh --fixtures games-test`.
+
+Run `host/tools/check-resume.sh` on the board or a Linux machine with EGL. Give
+it a console id and game path for each case. Add `--all` to require coverage
+of every id in `solhost --consoles`.
+
+```sh
+SOLHOST=./target/release/solhost FRAMES=12 host/tools/check-resume.sh \
+    ps2 "$PS2_GAME" xbox "$XBOX_GAME" psp "$PSP_GAME"
+```
+
+Each case starts fresh, saves slot 1 at frame 2, exits and launches two new
+processes to load Quick Resume and slot 1. Each process must reach the requested
+frame offscreen. The check verifies the snapshots and previews under a temporary
+profile in `TMPDIR` and removes it afterwards. Use a matching host build.
+`SOLHOST_REQUIRE_STATE=1` makes either restore fail if the core falls back to
+a cold start. Normal launches retain the fallback.
+
+`LIBGL_ALWAYS_SOFTWARE=1 cargo test -p solhost` — unit tests (the save layout and its
 refusals, the CUE sheets and their LBAs, the pacing, the picture's placement, the archives)
-plus 14 runtime ones that run the **real binary** headless: a tiny mapper-0 cartridge painted
+plus runtime tests that run the **real binary** headless: a tiny mapper-0 cartridge painted
 red through the NES core, EGL presentation offscreen and Quick Resume, archives taken apart
 (empty one refused), the handheld's runtime with its menu and resume, and the front's and the
 archive's game tables checked against each other — the Game Gear's being wider on purpose, as

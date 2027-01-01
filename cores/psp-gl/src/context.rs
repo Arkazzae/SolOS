@@ -173,7 +173,7 @@ pub unsafe fn open_worker() -> Result<(glow::Context, WorkerGuard), String> {
     Ok((context.gl, guard))
 }
 
-unsafe fn open_scoped(kind: Kind) -> Result<(Context, WorkerGuard), String> {
+pub(crate) unsafe fn open_scoped(kind: Kind) -> Result<(Context, WorkerGuard), String> {
     unsafe {
         let egl_lib = library(&["libEGL.so.1", "libEGL.so"])?;
         let gles_lib = library(&["libGLESv2.so.2", "libGLESv2.so"]).ok();
@@ -300,8 +300,13 @@ unsafe fn open_scoped(kind: Kind) -> Result<(Context, WorkerGuard), String> {
     }
 }
 
+// Shared surfaceless EGLDisplay. Keep one test's teardown out of another's draws.
+#[cfg(test)]
+pub(crate) static TEST_DISPLAY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[test]
 fn renderer_thread_can_release_and_reopen_its_context() {
+    let _display = TEST_DISPLAY.lock().unwrap();
     // Safety: this test owns its thread. Hold an extra EGL reference while querying
     // thread state after the renderer has released its own libraries.
     unsafe {

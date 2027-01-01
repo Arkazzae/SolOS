@@ -151,7 +151,35 @@ struct Target {
     color: gl::Texture,
     width: i32,
 }
+
+// The worker owns this context. Surface creation changes the write masks
+// and framebuffer behind the draw loop, so it invalidates these bindings.
+#[derive(Default)]
+struct DrawState {
+    framebuffer: Option<gl::Framebuffer>,
+    width: Option<i32>,
+    scissor: Option<[i32; 4]>,
+    culling: Option<(bool, u32)>,
+    depth: Option<(bool, u32, bool)>,
+    channels: Option<[bool; 4]>,
+    stencil: Option<(bool, bool, u32, u32)>,
+    blend: Option<(bool, u32, u32, u32)>,
+    mode: Option<[i32; 3]>,
+    fog: Option<u32>,
+    env: Option<u32>,
+    sampler: Option<usize>,
+}
+
+// Minification, magnification and both wrap axes have two settings each.
+// Keep sampler objects independent of the textures and render targets.
+fn sampler_index(filter: u32, wrap: u32) -> usize {
+    let pair = |r: u32| (r & 1) | ((r >> 7) & 2);
+    (pair(filter) | (pair(wrap) << 2)) as usize
+}
+
 struct Gpu {
+    state: DrawState,
+    samplers: [Option<gl::Sampler>; 16],
     gl: gl::Context,
     size: gl::UniformLocation,
     mode: gl::UniformLocation,
@@ -219,12 +247,18 @@ fn factor(code: u32, src: bool, fixed: u32) -> u32 {
 impl Gpu {
     unsafe fn new() -> Result<Self, String> {
         unsafe {
-            let (context, guard) = context::open_worker()?;
-            let gl = context;
+            let (gl, guard) = context::open_worker()?;
             let name = gl.get_parameter_string(gl::RENDERER);
             if gl.version().major < 3 || name.contains("llvmpipe") || name.contains("softpipe") {
                 return Err(format!("need hardware GLES 3, found {name}"));
             }
+            eprintln!("PSP GE on {name}");
+            Self::with_context(gl, guard)
+        }
+    }
+
+    unsafe fn with_context(gl: gl::Context, guard: context::WorkerGuard) -> Result<Self, String> {
+        unsafe {
             let program =
                 crate::renderer::link(&gl, VERTEX, FRAGMENT).map_err(|e| e.to_string())?;
             gl.use_program(Some(program));
@@ -240,8 +274,9 @@ impl Gpu {
                 gl.get_uniform_location(program, key)
                     .ok_or_else(|| format!("missing uniform {key}"))
             };
-            eprintln!("PSP GE on {name}");
             Ok(Self {
+                state: DrawState::default(),
+                samplers: [None; 16],
                 size: uniform("size")?,
                 mode: uniform("mode")?,
                 fog: uniform("fog")?,
@@ -295,6 +330,7 @@ impl Gpu {
             if gl.check_framebuffer_status(gl::FRAMEBUFFER) != gl::FRAMEBUFFER_COMPLETE {
                 return Err(failed(String::new()));
             }
+            self.state = DrawState::default();
             gl.disable(gl::SCISSOR_TEST);
             gl.color_mask(true, true, true, true);
             gl.depth_mask(true);
@@ -357,28 +393,34 @@ impl Gpu {
                     self.textures.insert(key, (img.clone(), tex));
                 }
             }
-            for (shift, filter, wrap) in [
-                (0, gl::TEXTURE_MIN_FILTER, gl::TEXTURE_WRAP_S),
-                (8, gl::TEXTURE_MAG_FILTER, gl::TEXTURE_WRAP_T),
-            ] {
-                gl.tex_parameter_i32(
-                    gl::TEXTURE_2D,
-                    filter,
-                    if r[0xc6] >> shift & 1 != 0 {
-                        gl::LINEAR
-                    } else {
-                        gl::NEAREST
-                    } as i32,
-                );
-                gl.tex_parameter_i32(
-                    gl::TEXTURE_2D,
-                    wrap,
-                    if r[0xc7] >> shift & 1 != 0 {
-                        gl::CLAMP_TO_EDGE
-                    } else {
-                        gl::REPEAT
-                    } as i32,
-                );
+            let index = sampler_index(r[0xc6], r[0xc7]);
+            if self.state.sampler.replace(index) != Some(index) {
+                let slot = &mut self.samplers[index];
+                if slot.is_none() {
+                    let sampler = gl
+                        .create_sampler()
+                        .map_err(|_| GeError::Invalid("failed to allocate GPU sampler"))?;
+                    let filter = |mask: usize| {
+                        if index & mask != 0 {
+                            gl::LINEAR
+                        } else {
+                            gl::NEAREST
+                        }
+                    };
+                    let wrap = |mask: usize| {
+                        if index & mask != 0 {
+                            gl::CLAMP_TO_EDGE
+                        } else {
+                            gl::REPEAT
+                        }
+                    };
+                    gl.sampler_parameter_i32(sampler, gl::TEXTURE_MIN_FILTER, filter(1) as i32);
+                    gl.sampler_parameter_i32(sampler, gl::TEXTURE_MAG_FILTER, filter(2) as i32);
+                    gl.sampler_parameter_i32(sampler, gl::TEXTURE_WRAP_S, wrap(4) as i32);
+                    gl.sampler_parameter_i32(sampler, gl::TEXTURE_WRAP_T, wrap(8) as i32);
+                    *slot = Some(sampler);
+                }
+                gl.bind_sampler(0, *slot);
             }
         }
         Ok(())
@@ -391,9 +433,14 @@ impl Gpu {
         unsafe { self.texture(d, target)? };
         let gl = &self.gl;
         unsafe {
-            gl.bind_framebuffer(gl::FRAMEBUFFER, Some(target.fbo));
-            gl.viewport(0, 0, target.width, 512);
-            gl.uniform_2_f32(Some(&self.size), target.width as f32, 512.);
+            let state = &mut self.state;
+            if state.framebuffer.replace(target.fbo) != Some(target.fbo) {
+                gl.bind_framebuffer(gl::DRAW_FRAMEBUFFER, Some(target.fbo));
+            }
+            if state.width.replace(target.width) != Some(target.width) {
+                gl.viewport(0, 0, target.width, 512);
+                gl.uniform_2_f32(Some(&self.size), target.width as f32, 512.);
+            }
             let coord = |i: usize, shift: u32| ((r[i] >> shift) & 1023) as i32;
             let x = coord(0x15, 0).max(coord(0xd4, 0));
             let y = coord(0x15, 10).max(coord(0xd4, 10));
@@ -402,7 +449,10 @@ impl Gpu {
             if w <= 0 || h <= 0 {
                 return Ok(());
             }
-            gl.scissor(x, y, w, h);
+            let rect = [x, y, w, h];
+            if state.scissor.replace(rect) != Some(rect) {
+                gl.scissor(x, y, w, h);
+            }
             let clear = r[0xd3] & 1 != 0;
             let on = |i: usize| !clear && r[i] & 1 != 0;
             let flag = |cap, enabled: bool| {
@@ -412,20 +462,30 @@ impl Gpu {
                     gl.disable(cap)
                 }
             };
-            flag(gl::CULL_FACE, on(0x1d));
-            gl.front_face(if r[0x9b] & 1 != 0 { gl::CCW } else { gl::CW });
+            let culling = (on(0x1d), if r[0x9b] & 1 != 0 { gl::CCW } else { gl::CW });
+            if state.culling.replace(culling) != Some(culling) {
+                flag(gl::CULL_FACE, culling.0);
+                gl.front_face(culling.1);
+            }
             let write = if clear {
                 r[0xd3] & 1024 != 0
             } else {
                 r[0xe7] & 1 == 0
             };
-            flag(gl::DEPTH_TEST, write || on(0x23));
-            gl.depth_func(if on(0x23) {
-                compare(r[0xde])
-            } else {
-                gl::ALWAYS
-            });
-            gl.depth_mask(write);
+            let depth = (
+                write || on(0x23),
+                if on(0x23) {
+                    compare(r[0xde])
+                } else {
+                    gl::ALWAYS
+                },
+                write,
+            );
+            if state.depth.replace(depth) != Some(depth) {
+                flag(gl::DEPTH_TEST, depth.0);
+                gl.depth_func(depth.1);
+                gl.depth_mask(write);
+            }
             let color = |shift: u32| {
                 if clear {
                     r[0xd3] & 256 != 0
@@ -433,48 +493,56 @@ impl Gpu {
                     (r[0xe8] >> shift) & 255 != 255
                 }
             };
-            gl.color_mask(color(0), color(8), color(16), clear && r[0xd3] & 512 != 0);
             let reset = clear && r[0xd3] & 512 != 0;
-            flag(gl::STENCIL_TEST, on(0x24) || reset);
-            if reset {
-                gl.stencil_func(gl::ALWAYS, 0, 255);
-                gl.stencil_op(gl::ZERO, gl::ZERO, gl::ZERO);
-            } else if on(0x24) {
-                gl.stencil_func(
-                    compare(r[0xdc]),
-                    ((r[0xdc] >> 8) & 255) as i32,
-                    r[0xdc] >> 16,
-                );
-                gl.stencil_op(
-                    stencil(r[0xdd]),
-                    stencil(r[0xdd] >> 8),
-                    stencil(r[0xdd] >> 16),
-                );
+            let channels = [color(0), color(8), color(16), reset];
+            if state.channels.replace(channels) != Some(channels) {
+                gl.color_mask(channels[0], channels[1], channels[2], channels[3]);
             }
-            flag(gl::BLEND, on(0x21));
-            if on(0x21) {
-                let b = r[0xdf];
-                gl.blend_equation(match (b >> 8) & 7 {
-                    1 => gl::FUNC_SUBTRACT,
-                    2 => gl::FUNC_REVERSE_SUBTRACT,
-                    3 => gl::MIN,
-                    4 => gl::MAX,
-                    _ => gl::FUNC_ADD,
-                });
-                let src = factor(b, true, r[0xe0]);
-                let dst = factor(b >> 4, false, r[0xe1]);
-                if src == gl::CONSTANT_COLOR || dst == gl::CONSTANT_COLOR {
-                    let [x, y, z] = rgb(if src == gl::CONSTANT_COLOR {
-                        r[0xe0]
-                    } else {
-                        r[0xe1]
-                    });
-                    gl.blend_color(x, y, z, 1.);
+            let test = (reset, on(0x24), r[0xdc], r[0xdd]);
+            if state.stencil.replace(test) != Some(test) {
+                flag(gl::STENCIL_TEST, on(0x24) || reset);
+                if reset {
+                    gl.stencil_func(gl::ALWAYS, 0, 255);
+                    gl.stencil_op(gl::ZERO, gl::ZERO, gl::ZERO);
+                } else if on(0x24) {
+                    gl.stencil_func(
+                        compare(r[0xdc]),
+                        ((r[0xdc] >> 8) & 255) as i32,
+                        r[0xdc] >> 16,
+                    );
+                    gl.stencil_op(
+                        stencil(r[0xdd]),
+                        stencil(r[0xdd] >> 8),
+                        stencil(r[0xdd] >> 16),
+                    );
                 }
-                gl.blend_func(src, dst);
             }
-            gl.uniform_3_i32(
-                Some(&self.mode),
+            let blend = (on(0x21), r[0xdf], r[0xe0], r[0xe1]);
+            if state.blend.replace(blend) != Some(blend) {
+                flag(gl::BLEND, on(0x21));
+                if on(0x21) {
+                    let b = r[0xdf];
+                    gl.blend_equation(match (b >> 8) & 7 {
+                        1 => gl::FUNC_SUBTRACT,
+                        2 => gl::FUNC_REVERSE_SUBTRACT,
+                        3 => gl::MIN,
+                        4 => gl::MAX,
+                        _ => gl::FUNC_ADD,
+                    });
+                    let src = factor(b, true, r[0xe0]);
+                    let dst = factor(b >> 4, false, r[0xe1]);
+                    if src == gl::CONSTANT_COLOR || dst == gl::CONSTANT_COLOR {
+                        let [x, y, z] = rgb(if src == gl::CONSTANT_COLOR {
+                            r[0xe0]
+                        } else {
+                            r[0xe1]
+                        });
+                        gl.blend_color(x, y, z, 1.);
+                    }
+                    gl.blend_func(src, dst);
+                }
+            }
+            let mode = [
                 if d.texture.is_some() {
                     r[0xc9] as i32
                 } else {
@@ -482,9 +550,16 @@ impl Gpu {
                 },
                 if on(0x22) { r[0xdb] as i32 } else { -1 },
                 on(0x1f) as i32,
-            );
-            gl.uniform_3_f32_slice(Some(&self.fog), &rgb(r[0xcf]));
-            gl.uniform_3_f32_slice(Some(&self.env), &rgb(r[0xca]));
+            ];
+            if state.mode.replace(mode) != Some(mode) {
+                gl.uniform_3_i32(Some(&self.mode), mode[0], mode[1], mode[2]);
+            }
+            if state.fog.replace(r[0xcf]) != Some(r[0xcf]) {
+                gl.uniform_3_f32_slice(Some(&self.fog), &rgb(r[0xcf]));
+            }
+            if state.env.replace(r[0xca]) != Some(r[0xca]) {
+                gl.uniform_3_f32_slice(Some(&self.env), &rgb(r[0xca]));
+            }
             gl.draw_elements(
                 gl::TRIANGLES,
                 d.count as i32,
@@ -523,7 +598,8 @@ impl Gpu {
                 return Ok(None);
             }
             let mut out = vec![0; (screen.width * screen.height * 4) as usize];
-            self.gl.bind_framebuffer(gl::FRAMEBUFFER, Some(t.fbo));
+            // LCD scanout may select a different surface from the next draw.
+            self.gl.bind_framebuffer(gl::READ_FRAMEBUFFER, Some(t.fbo));
             self.gl.read_pixels(
                 0,
                 0,
@@ -545,10 +621,36 @@ impl Gpu {
 }
 
 #[test]
+fn sampling_uses_only_the_base_level_filter_and_wrap_bits() {
+    for index in 0..16 {
+        let filter = (index & 1) | ((index & 2) << 7);
+        let wrap = ((index & 4) >> 2) | ((index & 8) << 5);
+        assert_eq!(sampler_index(filter, wrap), index as usize);
+        assert_eq!(sampler_index(filter | 6, wrap), index as usize);
+    }
+}
+
+#[test]
 #[ignore = "requires a hardware GLES 3 render node"]
 fn two_overlapping_triangles_respect_depth_texture_and_lcd_orientation() {
     // Safety: the test thread owns this context until Gpu drops.
-    let mut gpu = unsafe { Gpu::new() }.unwrap();
+    check_draws(unsafe { Gpu::new() }.unwrap());
+}
+
+#[test]
+fn cached_draw_state_survives_surface_switches_and_different_samplers() {
+    let _display = context::TEST_DISPLAY.lock().unwrap();
+    // Safety: the test thread owns this context until Gpu drops.
+    let Ok((ctx, guard)) = (unsafe { context::open_scoped(context::Kind::Surfaceless) }) else {
+        return;
+    };
+    if ctx.gl.version().major >= 3 {
+        check_draws(unsafe { Gpu::with_context(ctx.gl, guard) }.unwrap());
+    }
+}
+
+#[cfg(test)]
+fn check_draws(mut gpu: Gpu) {
     let mut geometry = Geometry::default();
     for (z, rgba) in [(500., [21, 212, 80, 255]), (200., [255, 0, 0, 255])] {
         let base = geometry.vertices.len() as u32;
@@ -585,4 +687,48 @@ fn two_overlapping_triangles_respect_depth_texture_and_lcd_orientation() {
     let frame = unsafe { gpu.render(&geometry, screen) }.unwrap().unwrap();
     assert_eq!(&frame[..4], &[21, 212, 80, 255]);
     assert_eq!(&frame[244..248], &[0, 0, 0, 255]);
+
+    // Reuse the same image and geometry with UVs beyond the right edge.
+    // The first texel repeats, the last clamps. Read the other LCD between
+    // draws to catch state caches which conflate draw and read framebuffers.
+    let other = Screen {
+        address: 0x0401_0000,
+        ..screen
+    };
+    geometry.draws.truncate(1);
+    let draw = &mut geometry.draws[0];
+    draw.texture = Some(Arc::new(TextureImage {
+        rgba: vec![255, 0, 0, 255, 0, 0, 255, 255],
+        width: 2,
+        height: 1,
+    }));
+    draw.registers[0x9c] = other.address;
+    draw.registers[0x23] = 0;
+    for vertex in &mut geometry.vertices {
+        vertex[4] = 2.5;
+    }
+    let render = |gpu: &mut Gpu, geometry: &Geometry, screen: Screen| {
+        unsafe { gpu.render(geometry, screen) }.unwrap().unwrap()
+    };
+    assert_eq!(&render(&mut gpu, &geometry, other)[..4], &[255, 0, 0, 255]);
+    assert_eq!(
+        &render(&mut gpu, &Geometry::default(), screen)[..4],
+        &[21, 212, 80, 255]
+    );
+    geometry.draws[0].registers[0xc7] = 1;
+    assert_eq!(&render(&mut gpu, &geometry, other)[..4], &[0, 0, 255, 255]);
+    geometry.draws[0].registers[0xc7] = 0;
+    assert_eq!(&render(&mut gpu, &geometry, other)[..4], &[255, 0, 0, 255]);
+    assert_eq!(gpu.samplers.iter().flatten().count(), 2);
+
+    // Creating a target temporarily enables all color channels for its clear.
+    // A masked draw on a new surface must re-apply the previous mask.
+    geometry.draws[0].registers[0xe8] = 255;
+    render(&mut gpu, &geometry, other);
+    let third = Screen {
+        address: 0x0402_0000,
+        ..screen
+    };
+    geometry.draws[0].registers[0x9c] = third.address;
+    assert_eq!(&render(&mut gpu, &geometry, third)[..4], &[0, 0, 0, 255]);
 }

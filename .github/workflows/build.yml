@@ -33,6 +33,17 @@ jobs:
           CARGO_PROFILE_TEST_DEBUG: "0"
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: surfaceless
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check Quick Resume and manual states across native cores
+        run: node web/tools/check-resume.ts
+        env:
+          SOLHOST: ./target/debug/solhost
+          FRAMES: "4"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: surfaceless
 
   zero2w:
     env:

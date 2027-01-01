@@ -621,6 +621,15 @@ impl Memory {
         Ok(page * PAGE_SIZE as u32 + address % PAGE_SIZE as u32)
     }
 
+    /// Borrow a contiguous range in a single mapped page of retail RAM.
+    /// GPU samplers retry with individual checked reads on a miss to
+    /// preserve the first failing address and avoid speculative faults.
+    #[inline]
+    pub(crate) fn physical_bytes<const N: usize>(&self, address: u32) -> Option<&[u8; N]> {
+        let page = self.pages.physical.get(address as usize / PAGE_SIZE)?.as_deref()?;
+        page[address as usize % PAGE_SIZE..].first_chunk()
+    }
+
     /// Reads physical UMA RAM directly, without translating low user VAs.
     /// This is the GPU DMA view, not a CPU virtual-memory read.
     pub fn read_physical32(&self, address: u32) -> Result<u32, MemoryError> {

@@ -1,8 +1,10 @@
 #!/bin/bash
 # Test a Raspberry Pi release using the shipped binaries and file-backed slots.
 set -euo pipefail
+trap 'echo "Image check failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 images=$(realpath "$1")
 board=${2:-zero2w}
+paths=(etc usr lib bin sbin root)
 case "$board" in
     zero2w)
         qemu=qemu-arm
@@ -11,6 +13,9 @@ case "$board" in
         overlay=vc4-kms-v3d
         ;;
     rpi5)
+        # AArch64 glibc searches /lib64, a symlink to /lib in Buildroot.
+        # Extract the shipped link so QEMU sees the same paths as the board.
+        paths+=(lib64)
         qemu=qemu-aarch64
         kernel=Image
         trees=(bcm2712-rpi-5-b bcm2712d0-rpi-5-b bcm2712-d-rpi-5-b)
@@ -23,7 +28,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 (cd "$images" && sha256sum -c SHA256SUMS)
 root=$tmp/root
-unsquashfs -no-progress -processors 2 -d "$root" "$images/rootfs.squashfs" etc usr lib bin sbin root
+unsquashfs -no-progress -processors 2 -d "$root" "$images/rootfs.squashfs" "${paths[@]}"
 grep -Fxq "BOARD=$board" "$root/etc/sol-board"
 grep -q 'sol-frontend' "$root/etc/inittab"
 if compgen -G "$root/usr/lib/libstdc++.so.*-gdb.py" >/dev/null ||
@@ -34,7 +39,7 @@ fi
 for f in usr/sbin/dropbear root/.ssh/authorized_keys etc/sol-wifi-seed.conf etc/init.d/S40usbgadget; do
 	[ ! -e "$root/$f" ] || { echo "Development file in release: $f" >&2; exit 1; }
 done
-for f in usr/bin/{sold,solhost,solui} usr/sbin/sol-reboot etc/init.d/{S05storage,S90slot,S99bootmark}; do
+for f in usr/bin/{sold,solhost,solui} usr/libexec/sol-frontend usr/sbin/sol-reboot etc/init.d/{S05storage,S90slot,S99bootmark}; do
 	test -x "$root/$f"
 done
 test -s "$root/usr/share/sol/gamedb/nes.tsv"
@@ -95,12 +100,13 @@ grep -q 'usage: solui' "$tmp/args"
 export SOL_DISK=$tmp/card SOL_BOOT=$tmp/boot
 cp -r "$images/bootfs" "$SOL_BOOT"
 grep -qx 'os_prefix=a/' "$SOL_BOOT/config.txt"
+grep -Fxq 'overlay_prefix=a/overlays/' "$SOL_BOOT/config.txt"
 if [ "$board" = rpi5 ]; then
     grep -Fxq "kernel=$kernel" "$SOL_BOOT/config.txt"
 fi
 grep -Eq "^dtoverlay=$overlay(,|$)" "$SOL_BOOT/config.txt"
 if grep -q 'dr_mode=peripheral' "$SOL_BOOT/config.txt"; then exit 1; fi
-files=("$kernel" "overlays/$overlay.dtbo" "${trees[@]/%/.dtb}")
+files=("$kernel" overlays/overlay_map.dtb "overlays/$overlay.dtbo" "${trees[@]/%/.dtb}")
 for file in "${files[@]}"; do
     test -s "$SOL_BOOT/a/$file"
 done

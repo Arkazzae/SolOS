@@ -1,0 +1,48 @@
+#version 310 es
+precision highp int;
+
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(std430, binding = 0) readonly buffer Texture { uint texels[]; };
+layout(std430, binding = 1) buffer Surface { uint pixels[]; };
+uniform uint pitch;
+uniform uvec2 origin;
+uniform uvec2 stride;
+
+uvec4 channels(uint pixel) {
+    return (uvec4(pixel) >> uvec4(0u, 8u, 16u, 24u)) & 255u;
+}
+
+// Interleave the x and y bits of a square power-of-two surface, x first.
+uint morton(uvec2 p) {
+    p = (p | (p << 8u)) & 0x00ff00ffu;
+    p = (p | (p << 4u)) & 0x0f0f0f0fu;
+    p = (p | (p << 2u)) & 0x33333333u;
+    p = (p | (p << 1u)) & 0x55555555u;
+    return p.x | (p.y << 1u);
+}
+
+void main() {
+    uvec2 xy = gl_GlobalInvocationID.xy;
+    uvec2 uv = origin + xy * stride;
+    uint start = (uv.y >> 10u) * pitch + (uv.x >> 10u);
+    uvec2 f = uv & 1023u;
+    uvec4 top = channels(texels[start]) * (1024u - f.x) + channels(texels[start + 1u]) * f.x;
+    start += pitch;
+    uvec4 bottom = channels(texels[start]) * (1024u - f.x) + channels(texels[start + 1u]) * f.x;
+    // Exact 8.20 bilinear result. No driver-specific float contraction or
+    // fixed-function texture filtering affects the guest's output.
+    uvec4 c = top * (1024u - f.y) + bottom * f.y;
+    uvec4 rounded = (c + 0x80000u) >> 20u;
+    pixels[morton(xy)] = rounded.x | (rounded.y << 8u) | (rounded.z << 16u) | (rounded.w << 24u);
+
+    // f32 normalization, two lerps and scaling back to bytes accumulate
+    // at most six roundings on any path. 128 / 2^20 exceeds
+    // 255 * ((1 + 2^-24)^6 - 1). Ask the CPU to resolve that narrow
+    // interval around each half-integer with the exact reference operations.
+    ivec4 distanceToTie = abs(ivec4(c & 0xfffffu) - 0x80000);
+    if (any(lessThanEqual(distanceToTie, ivec4(128)))) {
+        uint side = gl_NumWorkGroups.x * gl_WorkGroupSize.x;
+        uint linearIndex = xy.y * side + xy.x;
+        atomicOr(pixels[side * side + (linearIndex >> 5u)], 1u << (linearIndex & 31u));
+    }
+}

@@ -17,6 +17,7 @@ pub mod exports;
 pub mod fmath;
 pub mod fpu;
 pub mod image;
+pub mod jit;
 pub mod kernel;
 pub mod kernel_image;
 pub mod machine;

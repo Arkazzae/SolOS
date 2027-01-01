@@ -109,6 +109,27 @@ pub(super) struct Stage {
 }
 
 impl Stage {
+    /// A transparent draw can avoid sampling only when no possible fetch
+    /// can fault. Check every page of the byte texture and, for P8, all
+    /// 256 palette entries the scalar sampler can address.
+    pub(super) fn byte_texture_mapped(&self, memory: &Memory) -> bool {
+        let mapped = |base: u32, bytes: u32| {
+            let first = base / 4096;
+            let last = (base + bytes - 1) / 4096;
+            (first..=last).all(|page| memory.physical_bytes::<1>(page * 4096).is_some())
+        };
+        self.layout == Layout::Swizzled
+            && matches!(self.kind, Kind::A8 | Kind::Palette)
+            && mapped(self.base, self.width * self.height)
+            && (self.kind != Kind::Palette || mapped(self.palette, 1024))
+    }
+
+    /// Physical base, pitch and extents of a bilinear ARGB8888 level.
+    pub(super) fn linear_argb(&self) -> Option<(u32, u32, [u32; 2])> {
+        (self.kind == Kind::A8r8g8b8 && self.layout == Layout::Linear && self.linear_filter)
+            .then_some((self.base, self.pitch, [self.width, self.height]))
+    }
+
     /// The state of stage `index`, or None when the stage is off.
     pub(super) fn new(
         latch: &BTreeMap<u16, u32>,

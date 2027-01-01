@@ -71,15 +71,25 @@ pub(super) struct Combiner {
     final_1: u32,
 }
 
-/// One texture with its alpha modulated by diffuse alpha. The RGB half
-/// either modulates in the same way or passes the texture through.
+/// One texture modulated by diffuse color, with optional pass-through
+/// of either texture RGB or diffuse alpha.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SingleStage {
     Modulate,
     TextureRgb,
+    DiffuseAlpha,
 }
 
 impl Combiner {
+    /// Texture RGB and alpha when the interpolated diffuse alpha is one.
+    pub(super) fn texture_rgb(&self) -> bool {
+        self.simple == Some(SingleStage::TextureRgb)
+    }
+
+    pub(super) fn modulates_texture(&self) -> bool {
+        self.simple == Some(SingleStage::Modulate)
+    }
+
     pub(super) fn new(latch: &BTreeMap<u16, u32>) -> Self {
         let reg = |method: u16| latch.get(&method).copied().unwrap_or(0);
         let control = reg(0x1e60);
@@ -112,13 +122,13 @@ impl Combiner {
         if stages == 1
             && combiner.rgb_outputs[0] == 0xc00
             && combiner.alpha_outputs[0] == 0xc00
-            && combiner.alpha_inputs[0] == 0x1814_0000
             && combiner.final_0 == 0x0c
             && combiner.final_1 == 0x1c80
         {
-            combiner.simple = match combiner.rgb_inputs[0] {
-                0x0804_0000 => Some(SingleStage::Modulate),
-                0x0000_2008 => Some(SingleStage::TextureRgb),
+            combiner.simple = match (combiner.rgb_inputs[0], combiner.alpha_inputs[0]) {
+                (0x0804_0000, 0x1814_0000) => Some(SingleStage::Modulate),
+                (0x0000_2008, 0x1814_0000) => Some(SingleStage::TextureRgb),
+                (0x0804_0000, 0x0000_2014) => Some(SingleStage::DiffuseAlpha),
                 _ => None,
             };
         }
@@ -129,11 +139,15 @@ impl Combiner {
     pub(super) fn run(&self, inputs: &Inputs) -> Vec4 {
         if let Some(simple) = self.simple {
             return std::array::from_fn(|i| {
-                let t = inputs.textures[0][i].max(0.0);
-                let d = if i == 3 || simple == SingleStage::Modulate {
-                    inputs.diffuse[i].max(0.0)
-                } else {
+                let t = if i == 3 && simple == SingleStage::DiffuseAlpha {
                     1.0
+                } else {
+                    inputs.textures[0][i].max(0.0)
+                };
+                let d = if i != 3 && simple == SingleStage::TextureRgb {
+                    1.0
+                } else {
+                    inputs.diffuse[i].max(0.0)
                 };
                 // Preserve both the stage clamp and the final unsigned
                 // mapping, including non-finite vertex inputs.
@@ -357,9 +371,14 @@ mod tests {
     #[test]
     fn single_texture_paths_agree_with_the_register_program() {
         let values = [f32::NEG_INFINITY, -0.75, -0.0, 0.0, 0.3, 0.9, 1.0, 1.5, f32::INFINITY, f32::NAN];
-        for rgb in [0x0804_0000, 0x0000_2008] {
+        for (rgb, alpha) in [
+            (0x0804_0000, 0x1814_0000),
+            (0x0000_2008, 0x1814_0000),
+            (0x0804_0000, 0x0000_2014),
+        ] {
             let mut words = modulate();
             words.insert(0x0ac0, rgb);
+            words.insert(0x0260, alpha);
             let combiner = Combiner::new(&words);
             assert!(combiner.simple.is_some());
             for d in values {
@@ -377,6 +396,26 @@ mod tests {
             words.insert(0x1e40, 0xc00 | (0x10 << 12));
             assert!(Combiner::new(&words).simple.is_none());
         }
+    }
+
+    #[test]
+    fn diffuse_alpha_stage_does_not_read_texture_alpha_or_diffuse_blue() {
+        let mut words = modulate();
+        words.insert(0x0260, 0x2014);
+        let combiner = Combiner::new(&words);
+        for byte in 0..=255 {
+            let alpha = byte as f32 / 255.0;
+            let inputs = Inputs {
+                diffuse: [0.75, 0.5, 0.25, alpha],
+                textures: [[0.5, 1.0, 0.875, 1.0 - alpha]; 4],
+                texture0: true,
+                ..Inputs::default()
+            };
+            assert_eq!(combiner.run(&inputs), [0.375, 0.5, 0.21875, alpha]);
+            assert_eq!(combiner.run(&inputs), combiner.run_general(&inputs));
+        }
+        words.insert(0x0260, 0x2004);
+        assert!(Combiner::new(&words).simple.is_none());
     }
 
     #[test]

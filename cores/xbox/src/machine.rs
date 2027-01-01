@@ -260,6 +260,9 @@ pub struct Machine {
     #[serde(skip)]
     pfifo_fault: Option<GpuError>,
     quantum: u32,
+    // Host-only executable code, profiling and runtime options.
+    #[serde(skip)]
+    jit: crate::jit::Jit,
 }
 
 impl Machine {
@@ -351,6 +354,7 @@ impl Machine {
             waiting_for_flip: false,
             pfifo_fault: None,
             quantum: 0,
+            jit: crate::jit::Jit::default(),
         })
     }
 
@@ -402,14 +406,37 @@ impl Machine {
         }
     }
 
+    /// Opt in to the experimental Linux/AArch64 recompiler. Returns the
+    /// actual enabled state. Unsupported hosts always use the interpreter.
+    pub fn set_jit(&mut self, enabled: bool) -> bool {
+        self.jit.set_enabled(enabled)
+    }
+
+    /// Attach an optional host renderer. Its resources stay out of snapshots.
+    pub fn set_renderer(&mut self, renderer: Box<dyn crate::pgraph::Renderer>) {
+        self.pgraph.set_renderer(renderer);
+    }
+
+    pub fn renderer_stats(&self) -> crate::pgraph::RendererStats {
+        self.pgraph.renderer_stats()
+    }
+
+    pub fn jit_stats(&self) -> crate::jit::JitStats {
+        self.jit.stats()
+    }
+
     pub fn step(&mut self) -> Result<(), StopReason> {
+        self.step_bounded(1).map(|_| ())
+    }
+
+    fn step_bounded(&mut self, budget: u64) -> Result<u32, StopReason> {
         if !self.pending_gpu.is_empty() {
             self.apply_gpu_methods()?;
         }
         if let Some(error) = &self.pfifo_fault {
             return Err(StopReason::Gpu(error.clone()));
         }
-        self.deliver_interrupts()?;
+        let mut quiet = self.deliver_interrupts()?;
         // Queued DPCs run once interrupts are on and IRQL is below DISPATCH,
         // or when no thread runs at all.
         if self.kernel.has_pending_dpcs()
@@ -423,6 +450,7 @@ impl Machine {
                         .map_err(|error| StopReason::Kernel(KernelError::Memory(error)))?
                         < 2))
         {
+            quiet = false;
             self.kernel
                 .deliver_dpc(&mut self.memory)
                 .map_err(StopReason::Kernel)?;
@@ -431,6 +459,7 @@ impl Machine {
             && !self.kernel.in_dpc()
             && !self.kernel.in_interrupt()
         {
+            quiet = false;
             let outcome = self
                 .kernel
                 .schedule(&mut self.memory)
@@ -439,6 +468,7 @@ impl Machine {
                 return Err(reason);
             }
         }
+        let mut retired = 1;
         let pc = self.kernel.cpu.eip;
         let outcome = if matches!(
             pc,
@@ -463,7 +493,35 @@ impl Machine {
         } else {
             self.kernel.cpu.tsc = self.tsc;
             self.memory.set_guest_access(true);
-            let outcome = self.kernel.cpu.step(&mut self.memory);
+            let native = if self.jit.stats().enabled {
+                // A native block cannot write guest RAM, touch devices, change
+                // IF or branch before its last instruction. Only coalesce
+                // steps where the intervening machine polls would be inert.
+                let limit = if budget > 1
+                    && quiet
+                    && !self.kernel.has_pending_dpcs()
+                    && self.gpu_poll_is_idle()
+                {
+                    let until_sync = QUANTUM - (self.steps % u64::from(QUANTUM)) as u32;
+                    let until_schedule = QUANTUM.saturating_sub(self.quantum).max(1);
+                    let until_anchor = 65u32.saturating_sub(self.spin.since).max(1);
+                    budget.min(u64::from(until_sync.min(until_schedule).min(until_anchor))) as u32
+                } else {
+                    1
+                };
+                self.jit.execute(&mut self.kernel.cpu, &self.memory, limit, self.spin.anchor)
+            } else {
+                None
+            };
+            let outcome = if let Some(count) = native {
+                // No interior PC is the active spin anchor, nor can the
+                // anchor change before the final (normally polled) step.
+                self.spin.since += count - 1;
+                retired = count;
+                Ok(StepOutcome::Continue)
+            } else {
+                self.kernel.cpu.step(&mut self.memory)
+            };
             self.memory.set_guest_access(false);
             let outcome = outcome.map_err(StopReason::Cpu)?;
             self.tsc = self.kernel.cpu.tsc;
@@ -479,8 +537,8 @@ impl Machine {
                 }
             }
         };
-        self.steps += 1;
-        self.quantum = self.quantum.saturating_add(1);
+        self.steps += u64::from(retired);
+        self.quantum = self.quantum.saturating_add(retired);
         self.pump_gpu()?;
         if self.steps.is_multiple_of(u64::from(QUANTUM)) {
             self.sync_time()?;
@@ -509,7 +567,7 @@ impl Machine {
             }
         }
         self.skip_spin()?;
-        Ok(())
+        Ok(retired)
     }
 
     /// A guest that returns to one instruction with the same registers and no write of its own
@@ -567,7 +625,8 @@ impl Machine {
     /// (the idle loop) any connected line is taken. A level-sensitive line
     /// is taken again for as long as it stays asserted; a latched one once
     /// per rising edge. Lines nothing is connected to stay masked.
-    fn deliver_interrupts(&mut self) -> Result<(), StopReason> {
+    /// Returns true only if all lines are quiet and there is no pending edge.
+    fn deliver_interrupts(&mut self) -> Result<bool, StopReason> {
         let kernel_error = |error: KernelError| StopReason::Kernel(error);
         let memory_error = |error: MemoryError| StopReason::Kernel(KernelError::Memory(error));
         let lines = self.interrupt_lines();
@@ -583,7 +642,7 @@ impl Machine {
             .iter()
             .any(|&(level, high)| high || self.edge_pending[level as usize])
         {
-            return Ok(());
+            return Ok(true);
         }
         let idle = self.kernel.current_thread_id().is_none()
             && !self.kernel.in_dpc()
@@ -619,16 +678,20 @@ impl Machine {
             *self.interrupts.entry(level).or_default() += 1;
             break;
         }
-        Ok(())
+        Ok(false)
     }
 
     /// One step; when every thread waits, virtual time skips to the next
     /// event that can wake one instead (no instruction runs then). Idle only
     /// when nothing can.
     pub fn step_or_skip(&mut self) -> Result<(), StopReason> {
-        match self.step() {
+        self.step_or_skip_bounded(1).map(|_| ())
+    }
+
+    fn step_or_skip_bounded(&mut self, budget: u64) -> Result<u32, StopReason> {
+        match self.step_bounded(budget) {
             Err(StopReason::Idle) => match self.skip_to_next_timer() {
-                Ok(true) => Ok(()),
+                Ok(true) => Ok(1),
                 Ok(false) => Err(StopReason::Idle),
                 Err(error) => Err(error),
             },
@@ -636,10 +699,22 @@ impl Machine {
         }
     }
 
-    pub fn run(&mut self, budget: u64) -> StopReason {
-        for _ in 0..budget {
-            if let Err(reason) = self.step_or_skip() {
-                return reason;
+    /// Run at most `max_steps` calls' worth of `step_or_skip`, stopping
+    /// immediately at a refresh. Returns budget consumed, including idle skips.
+    pub fn run_until_refresh(&mut self, max_steps: u64) -> Result<u64, StopReason> {
+        let start = self.refreshes;
+        let mut consumed = 0;
+        while consumed < max_steps && self.refreshes == start {
+            consumed += u64::from(self.step_or_skip_bounded(max_steps - consumed)?);
+        }
+        Ok(consumed)
+    }
+
+    pub fn run(&mut self, mut budget: u64) -> StopReason {
+        while budget > 0 {
+            match self.step_or_skip_bounded(budget) {
+                Ok(count) => budget -= u64::from(count),
+                Err(reason) => return reason,
             }
         }
         StopReason::BudgetExhausted
@@ -755,15 +830,31 @@ impl Machine {
     }
 
     #[inline]
+    fn gpu_blocked(&self) -> bool {
+        self.memory.nv2a().is_some_and(|gpu| {
+            (self.waiting_for_flip && gpu.flip_stalled())
+                || gpu.pgraph_trapped()
+                || !gpu.pgraph_fifo_access()
+        })
+    }
+
+    #[inline]
+    fn gpu_poll_is_idle(&self) -> bool {
+        if self.pending_gpu.is_empty() {
+            self.memory.nv2a().is_none_or(|gpu| gpu.dma_quiet())
+        } else {
+            // A stalled method also blocks DMA. Only an MMIO write or
+            // device event can change this between CPU instructions.
+            self.gpu_blocked()
+        }
+    }
+
+    #[inline]
     fn apply_gpu_methods(&mut self) -> Result<(), StopReason> {
         // The CPU can poll for millions of steps before changing a flip
         // counter or acknowledging a trap. Check the live registers so an
         // MMIO write can unblock the queue within the same step.
-        if self.memory.nv2a().is_some_and(|gpu| {
-            (self.waiting_for_flip && gpu.flip_stalled())
-                || gpu.pgraph_trapped()
-                || !gpu.pgraph_fifo_access()
-        }) {
+        if self.gpu_blocked() {
             return Ok(());
         }
         self.waiting_for_flip = false;
@@ -891,6 +982,9 @@ impl Machine {
         // row while a failed read can still leave the running machine intact.
         next.scanout(&mut Vec::new())?;
         next.kernel.reconnect(&mut self.kernel)?;
+        next.pgraph.reconnect_renderer(&mut self.pgraph);
+        next.jit = std::mem::take(&mut self.jit);
+        next.jit.flush();
         *self = next;
         Ok(())
     }

@@ -980,6 +980,7 @@ version = "0.1.0"
 dependencies = [
  "glow",
  "psp",
+ "sol-egl",
 ]
 
 [[package]]
@@ -1291,6 +1292,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "sol-egl"
+version = "0.1.0"
+dependencies = [
+ "glow",
+]
+
+[[package]]
 name = "sol-netplay"
 version = "0.1.0"
 dependencies = [
@@ -1362,6 +1370,7 @@ dependencies = [
  "snes",
  "solui",
  "xbox",
+ "xbox-gl",
 ]
 
 [[package]]
@@ -1824,6 +1833,15 @@ dependencies = [
  "savestate",
  "serde",
  "serde-big-array",
+]
+
+[[package]]
+name = "xbox-gl"
+version = "0.1.0"
+dependencies = [
+ "glow",
+ "sol-egl",
+ "xbox",
 ]
 
 [[package]]

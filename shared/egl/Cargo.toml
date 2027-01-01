@@ -1,0 +1,10 @@
+[package]
+name = "sol-egl"
+version = "0.1.0"
+edition = "2024"
+description = "Scoped EGL contexts for Sol OS emulator renderers"
+license = "MIT"
+publish = false
+
+[dependencies]
+glow = "0.18"

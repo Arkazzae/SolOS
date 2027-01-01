@@ -33,6 +33,23 @@ jobs:
           CARGO_PROFILE_TEST_DEBUG: "0"
           LIBGL_ALWAYS_SOFTWARE: "1"
           EGL_PLATFORM: surfaceless
+      - name: Compare Xbox GLES output with software and check the benchmark
+        env:
+          CARGO_PROFILE_TEST_DEBUG: "0"
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: surfaceless
+        run: |
+          cargo test --locked -p xbox-gl --test blit -- --ignored
+          cargo test --locked -p xbox-gl --example bench-xbox
+      - name: Compare the Xbox AArch64 recompiler with the interpreter
+        env:
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: qemu-aarch64 -L /usr/aarch64-linux-gnu
+          CARGO_PROFILE_TEST_DEBUG: "0"
+        run: |
+          sudo apt-get install -y gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user
+          rustup target add aarch64-unknown-linux-gnu
+          cargo test --locked --target aarch64-unknown-linux-gnu -p xbox --test jit
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24

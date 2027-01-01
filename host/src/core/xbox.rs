@@ -24,7 +24,24 @@ impl Xbox {
     pub fn new(path: &Path) -> Result<Self, String> {
         let pad = std::env::var("SOLHOST_XBOX_PAD").as_deref() != Ok("0");
         let file = std::fs::File::open(path).map_err(|error| format!("{}: {error}", path.display()))?;
-        Ok(Self::from_machine(xbox::image::open(file)?, pad))
+        let mut machine = xbox::image::open(file)?;
+        if std::env::var("SOL_XBOX_JIT").as_deref() == Ok("1") {
+            if machine.set_jit(true) {
+                eprintln!("solhost: Xbox AArch64 recompiler enabled");
+            } else {
+                eprintln!("solhost: Xbox recompiler unavailable, using interpreter");
+            }
+        }
+        if std::env::var("SOL_XBOX_GPU").as_deref() == Ok("1") {
+            match xbox_gl::Renderer::new() {
+                Ok(renderer) => {
+                    eprintln!("solhost: Xbox GLES blits on {}", renderer.name());
+                    machine.set_renderer(Box::new(renderer));
+                }
+                Err(error) => eprintln!("solhost: Xbox software rendering, GLES unavailable: {error}"),
+            }
+        }
+        Ok(Self::from_machine(machine, pad))
     }
 
     fn from_machine(machine: Machine, pad: bool) -> Self {
@@ -112,23 +129,21 @@ impl Core for Xbox {
         let refresh = self.machine.refreshes;
         let start = Instant::now();
         while self.stopped.is_none() {
-            for _ in 0..4096 {
-                if let Err(reason) = self.machine.step_or_skip() {
-                    self.stopped = Some(match reason {
-                        StopReason::Finished => Ok(()),
-                        _ => Err(format!(
-                            "Xbox stopped at {:#010x}: {reason}",
-                            self.machine.kernel.cpu.eip
-                        )),
-                    });
-                    return true;
+            if let Err(reason) = self.machine.run_until_refresh(4096) {
+                self.stopped = Some(match reason {
+                    StopReason::Finished => Ok(()),
+                    _ => Err(format!(
+                        "Xbox stopped at {:#010x}: {reason}",
+                        self.machine.kernel.cpu.eip
+                    )),
+                });
+                return true;
+            }
+            if self.machine.refreshes != refresh {
+                if let Err(error) = self.finish_frame() {
+                    self.stopped = Some(Err(error));
                 }
-                if self.machine.refreshes != refresh {
-                    if let Err(error) = self.finish_frame() {
-                        self.stopped = Some(Err(error));
-                    }
-                    return true;
-                }
+                return true;
             }
             if start.elapsed() >= Duration::from_millis(40) {
                 return false;

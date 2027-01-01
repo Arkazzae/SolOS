@@ -639,7 +639,6 @@ fn two_overlapping_triangles_respect_depth_texture_and_lcd_orientation() {
 
 #[test]
 fn cached_draw_state_survives_surface_switches_and_different_samplers() {
-    let _display = context::TEST_DISPLAY.lock().unwrap();
     // Safety: the test thread owns this context until Gpu drops.
     let Ok((ctx, guard)) = (unsafe { context::open_scoped(context::Kind::Surfaceless) }) else {
         return;

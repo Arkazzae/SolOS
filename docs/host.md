@@ -15,6 +15,9 @@ the display, speaks to it over a control socket and carries the pad across as `p
 and draws a cursor on the lower one. Move it with either stick or LT and the D-pad. RT touches
 the screen. Images over 128 MiB use a read-only file mapping.
 
+[PlayStation Portable](psp.md) reads uncompressed UMD images from `games/psp`. The host skips
+manual snapshots and Quick Resume for PSP. Games save to the current profile’s Memory Stick.
+
 For multi-disc PlayStation games, put the images and a `Title.m3u` together in a folder under
 `games/psx`. List the relative filenames in disc order, one per line. The playlist starts on
 disc 1 and shares one memory card across all discs. When the game asks for a disc, open the

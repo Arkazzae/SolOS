@@ -231,6 +231,9 @@ impl Saves {
     /// Saves a new state of the game, numbered after the last one, with its
     /// frame: the number.
     pub fn save_state(&self, core: &dyn Core, frame: &Frame, played: u64) -> Result<u32, String> {
+        if !core.supports_states() {
+            return Err("this core has no save states".into());
+        }
         let n = self.states().into_iter().max().unwrap_or(0).checked_add(1).ok_or("no available state number")?;
         self.write(&format!("state-{n}.ppm"), &ppm(frame, played))?;
         self.write(&format!("state-{n}"), &core.save_state())?;
@@ -239,6 +242,9 @@ impl Saves {
 
     /// Puts the game back as state n left it.
     pub fn load_state(&self, core: &mut dyn Core, n: u32) -> Result<(), String> {
+        if !core.supports_states() {
+            return Err("this core has no save states".into());
+        }
         let path = self.dir.join(format!("state-{n}"));
         let data = fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         core.load_state(&data)?;
@@ -272,6 +278,9 @@ impl Saves {
                 Ok(()) => self.kept = Some(sram),
                 Err(why) => self.set_sram_aside(&why),
             }
+        }
+        if !core.supports_states() {
+            return;
         }
         let state = match start {
             "fresh" => return,
@@ -351,9 +360,10 @@ impl Saves {
     /// Before handing the display to a power menu: its shutdown may kill the waiting host.
     /// Preserve game progress without ending the player's session merely for opening a menu.
     pub fn checkpoint(&mut self, core: &dyn Core, frame: &Frame, keep: bool) {
+        let keep = keep && core.supports_states();
         let played = self.played();
         // Resuming a faulted CPU would immediately trigger the same error.
-        if keep && core.fault().is_some() {
+        if keep && matches!(core.outcome(), Some(Err(_))) {
             self.write_sram(core);
             self.keep_time(played);
             return;
@@ -759,7 +769,7 @@ mod tests {
         assert_ne!(mark(Some(&[0; 4])), mark(Some(&[0; 5])));
     }
 
-    /// A core whose cartridge save has a size of its own, and refuses a file of any other.
+    /// A core with no machine states whose cartridge save has a size of its own.
     struct Slot {
         ram: Vec<u8>,
     }
@@ -773,11 +783,14 @@ mod tests {
         fn audio(&self) -> (&[i16], bool) {
             (&[], false)
         }
+        fn supports_states(&self) -> bool {
+            false
+        }
         fn save_state(&self) -> Vec<u8> {
-            Vec::new()
+            panic!("cannot snapshot this core")
         }
         fn load_state(&mut self, _: &[u8]) -> Result<(), String> {
-            Ok(())
+            panic!("cannot restore a snapshot on this core")
         }
         fn sram(&self) -> Option<Vec<u8>> {
             Some(self.ram.clone())
@@ -792,6 +805,35 @@ mod tests {
             self.ram.copy_from_slice(data);
             Ok(())
         }
+    }
+
+    #[test]
+    fn a_core_without_states_keeps_play_time_and_in_game_saves() {
+        let (root, dir) = card("no-states");
+        fs::create_dir_all(&dir).unwrap();
+        for file in ["qr", "qr.ppm", "state-1"] {
+            fs::write(dir.join(file), b"stale").unwrap();
+        }
+        fs::write(dir.join("sram"), [1; 4]).unwrap();
+        let mut saves = start(&dir);
+        let mut core = Slot { ram: vec![0; 4] };
+        saves.restore(&mut core, "resume");
+        saves.restore(&mut core, "state-1");
+        assert_eq!(core.ram, [1; 4]);
+        assert!(saves.load_state(&mut core, 1).is_err());
+        assert!(saves.save_state(&core, &pixel(), 3).is_err());
+        saves.checkpoint(&core, &pixel(), true);
+        assert!(!dir.join("qr").exists());
+        saves.ran = Duration::from_secs(8);
+        core.ram[0] = 2;
+        saves.leave(&core, &pixel(), true);
+        assert_eq!(fs::read_to_string(dir.join("time")).unwrap(), "8\n");
+        assert_eq!(fs::read(dir.join("sram")).unwrap(), [2, 1, 1, 1]);
+        assert_eq!(fs::read(dir.join("state-1")).unwrap(), b"stale");
+        for file in ["qr", "qr.ppm", QR_SRAM, "state-2", "state-2.ppm"] {
+            assert!(!dir.join(file).exists(), "{file}");
+        }
+        fs::remove_dir_all(root).unwrap();
     }
 
     /// A save the core does not take (a ROM replaced under the same name, a core that sizes its save

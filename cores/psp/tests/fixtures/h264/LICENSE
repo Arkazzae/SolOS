@@ -1,0 +1,2 @@
+The .264 streams were encoded by x264 from pictures cores/psp/tools/generate-h264-fixture.py makes up, with
+no recorded video: CC0-1.0. Each .fnv file holds FNV-1a hashes of FFmpeg's decoding of the stream.

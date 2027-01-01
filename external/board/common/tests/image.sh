@@ -23,7 +23,8 @@ for f in usr/bin/{sold,solhost,solui} usr/sbin/sol-reboot etc/init.d/{S05storage
 done
 test -s "$root/usr/share/sol/gamedb/nes.tsv"
 test -s "$root/usr/share/sol/gamedb/nds.tsv"
-for system in nes snes md sms gb gbc gba nds gg ps1 n64 pico8; do
+test -s "$root/usr/share/sol/gamedb/psp.tsv"
+for system in nes snes md sms gb gbc gba nds gg ps1 psp n64 pico8; do
 	for group in platforms console-marks console-logos; do
 		test -s "$root/usr/share/solui/$group/$system.webp"
 	done
@@ -62,7 +63,7 @@ run_arm() {
 }
 export SOL_DATA=$tmp/data SOL_GAMES=$tmp/games SOL_USER=1
 mkdir "$SOL_DATA" "$SOL_GAMES"
-run_arm solhost --consoles | grep -w nes
+run_arm solhost --consoles | grep -w nes | grep -w psp
 [ "$(run_arm sold ra status)" = $'ra -\nqueue 0' ]
 # Argument handling exercises the dynamic loader without requiring a VC4 GPU.
 if run_arm solui --invalid >"$tmp/args" 2>&1; then exit 1; fi

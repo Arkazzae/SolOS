@@ -12,6 +12,8 @@ members = [
     "cores/pce",
     "cores/pico8",
     "cores/psx",
+    "cores/psp",
+    "cores/psp-gl",
     "cores/sms",
     "cores/snes",
     "host",

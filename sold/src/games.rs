@@ -29,7 +29,7 @@ pub fn mounted_root() -> Result<PathBuf, String> {
 /// A PICO-8 cartridge has two extensions, .p8.png (a plain .png is none). A
 /// console's own extension is first: the Game Boys read each other's files,
 /// and an upload goes to the console it is the first of (web.rs).
-pub const CONSOLES: [(&str, &[&str], &[&str]); 12] = [
+pub const CONSOLES: [(&str, &[&str], &[&str]); 13] = [
     ("nes", &["nes", "famicom"], &["nes"]),
     ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig"]),
     ("md", &["md", "megadrive", "genesis"], &["md", "gen", "smd", "bin"]),
@@ -40,6 +40,7 @@ pub const CONSOLES: [(&str, &[&str], &[&str]); 12] = [
     ("gg", &["gg", "gamegear", "game-gear"], &["gg"]),
     ("nds", &["nds"], &["nds", "srl"]),
     ("ps1", &["ps1", "psx", "playstation"], &["chd", "cue", "pbp", "m3u", "iso", "img", "mdf"]),
+    ("psp", &["psp"], &["iso"]),
     ("n64", &["n64"], &["z64", "n64", "v64", "u64"]),
     ("pico8", &["pico8", "pico-8", "p8"], &["p8.png", "p8"]),
 ];
@@ -55,7 +56,8 @@ pub fn is_game(exts: &[&str], file: &str) -> bool {
 /// an archive, when the console's games can be in one. What is in the archive
 /// is looked at when the game starts, as a name is all a scan reads.
 pub fn is_game_of(sys: &str, exts: &[&str], file: &str) -> bool {
-    is_game(exts, file) || (archive::extensions(sys).is_some() && archive::is_archive(file))
+    !crate::data::shared_save(sys, stem(file))
+        && (is_game(exts, file) || (archive::extensions(sys).is_some() && archive::is_archive(file)))
 }
 
 /// The files a console folder's .cue files name, its discs' tracks, by their file names.
@@ -73,7 +75,7 @@ fn lone_bin(file: &str, named: &[String]) -> bool {
 }
 
 /// The consoles' names in the card's guide (prepare).
-const NAMES: [(&str, &str); 12] = [
+const NAMES: [(&str, &str); 13] = [
     ("nes", "NES i Famicom"),
     ("snes", "SNES i Super Famicom"),
     ("md", "Mega Drive i Genesis"),
@@ -84,6 +86,7 @@ const NAMES: [(&str, &str); 12] = [
     ("gg", "Game Gear"),
     ("nds", "Nintendo DS"),
     ("ps1", "PlayStation"),
+    ("psp", "PlayStation Portable"),
     ("n64", "Nintendo 64"),
     ("pico8", "PICO-8"),
 ];
@@ -142,7 +145,7 @@ fn guide_pl(games: &Path) -> String {
          wtedy, gdy w jej folderze jest choć jedna gra.\n\n\
          {rows}\n\
          Gry z kartridży mogą leżeć też w archiwach .zip, .rar i .7z, po jednej\n\
-         grze w archiwum. Gry Nintendo DS i płyty PlayStation muszą być rozpakowane.\n\n\
+         grze w archiwum. Gry Nintendo DS i obrazy płyt PS1 i PSP muszą być rozpakowane.\n\n\
          Płyty PlayStation .cue leżą razem ze swoimi plikami .bin. Gra na kilku\n\
          płytach dostaje własny folder w {ps1}, z płytami i plikiem .m3u, który je\n\
          wymienia, np. {ps1}/Final Fantasy VII/Final Fantasy VII (Europe).m3u.\n\n\
@@ -167,7 +170,7 @@ fn guide_en(games: &Path) -> String {
          once its folder has at least one game.\n\n\
          {rows}\n\
          Cartridge games may also be in .zip, .rar and .7z archives, one game to\n\
-         an archive. Unpack Nintendo DS games and PlayStation discs.\n\n\
+         an archive. Unpack Nintendo DS games and PS1 and PSP discs.\n\n\
          PlayStation .cue discs sit next to their .bin files. A game on several\n\
          discs gets a folder of its own in {ps1}, with the discs and an .m3u file\n\
          listing them, e.g. {ps1}/Final Fantasy VII/Final Fantasy VII (Europe).m3u.\n\n\
@@ -337,9 +340,10 @@ mod tests {
         let dirs = fs::read_dir(&games).unwrap().flatten().filter(|e| e.path().is_dir());
         let mut dirs: Vec<String> = dirs.map(|e| e.file_name().into_string().unwrap()).collect();
         dirs.sort();
-        assert_eq!(dirs, ["gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pico8", "psx", "sms", "snes"]);
+        assert_eq!(dirs, ["gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pico8", "psp", "psx", "sms", "snes"]);
         let guide = fs::read_to_string(games.join(GUIDE)).unwrap();
         assert!(guide.contains("\n  nds       Nintendo DS           .nds .srl\n"), "{guide}");
+        assert!(guide.contains("\n  psp       PlayStation Portable  .iso\n"), "{guide}");
         // The Mega Drive's folder is the one the card has, megadrive, and the column grows to hold it.
         assert!(guide.contains("\n  psx       PlayStation") && guide.contains("\n  megadrive Mega Drive i Genesis"), "{guide}");
         // In English: the English guide, and the Polish one gone, unchanged as it was.
@@ -443,6 +447,19 @@ mod tests {
         fs::remove_dir_all(&games).unwrap();
     }
 
+    #[test]
+    fn psp_takes_unpacked_isos_only() {
+        let games = crate::data::scratch("psp-scan");
+        fs::create_dir_all(games.join("PSP")).unwrap();
+        for file in ["Game.ISO", "Game.zip", "Game.cso", "Game.pbp", "Game.bin", "memory-stick.iso", "Console-Key.ISO"] {
+            fs::write(games.join("PSP").join(file), b"").unwrap();
+        }
+        let found = scan(&games).0;
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].sys, found[0].file.as_str()), ("psp", "Game.ISO"));
+        fs::remove_dir_all(games).unwrap();
+    }
+
     /// The archive crate picks a game by the same files the card's scan takes.
     #[test]
     fn the_archive_crate_knows_the_same_files() {
@@ -455,7 +472,7 @@ mod tests {
             }
             match archive::extensions(sys) {
                 Some(known) => assert_eq!(known, exts, "{sys}"),
-                None => assert!(matches!(sys, "ps1" | "nds")),
+                None => assert!(matches!(sys, "ps1" | "nds" | "psp")),
             }
         }
     }

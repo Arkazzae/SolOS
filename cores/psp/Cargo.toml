@@ -1,0 +1,7 @@
+[package]
+name = "psp"
+version = "0.1.0"
+edition = "2024"
+description = "PSP emulation core for Sol OS"
+license = "MIT"
+publish = false

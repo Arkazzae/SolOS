@@ -914,6 +914,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "psp"
+version = "0.1.0"
+
+[[package]]
+name = "psp-gl"
+version = "0.1.0"
+dependencies = [
+ "glow",
+ "psp",
+]
+
+[[package]]
 name = "psx"
 version = "0.1.0"
 dependencies = [
@@ -1257,6 +1269,8 @@ dependencies = [
  "nes",
  "pce",
  "pico8",
+ "psp",
+ "psp-gl",
  "psx",
  "sms",
  "snes",

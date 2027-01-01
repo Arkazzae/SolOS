@@ -11,9 +11,9 @@
 //! opens the game's menu, which solui draws (SOLHOST_MENU set): the game
 //! stands still, its frame goes to /tmp, the display to solui, and solui
 //! says on standard input what to do, as game_menu takes it. Without solui
-//! the button ends the game. The game is kept for Quick Resume with the
-//! cartridge's own save (saves.rs) and comes back where it was the next
-//! time; so does SIGTERM, SIGHUP or SIGINT (the console shutting down), once a frame, in the menu and asleep
+//! the button ends the game. The host keeps the cartridge's own save and, for
+//! cores with state support, Quick Resume (saves.rs). The host also saves on
+//! SIGTERM, SIGHUP or SIGINT (the console shutting down), checked once a frame, in the menu and asleep
 //! (a second one of a kind ends the host at once). Saves, the play journal (activity) and the
 //! RetroAchievements account and unlocks (ra) are the current profile's (docs/ui.md): SOLHOST_SAVES is
 //! the profile's saves folder when solui gives it, with activity and ra beside it; without, the host takes
@@ -235,7 +235,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut speed = pace::Speed::named(&word("SOLHOST_SPEED"));
     let mut perf = std::env::var("SOLHOST_PERF").as_deref() == Ok("1");
     // A quick save: whether states may be saved, and the last one's note and when it was saved.
-    let states = std::env::var("SOLHOST_STATES").as_deref() != Ok("0");
+    let states = core.supports_states() && std::env::var("SOLHOST_STATES").as_deref() != Ok("0");
     let mut saved: Option<(String, Instant)> = None;
     let quick_save_at: Option<u64> = std::env::var("SOLHOST_QUICK_SAVE_AT").ok().and_then(|n| n.parse().ok());
     // The players as solui had them, the first player's pad first; in the
@@ -497,8 +497,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             while ran < due && (ran == 0 || pace::fits(Instant::now(), one_frame, by)) {
                 let started = Instant::now();
                 core.run_frame_players(pads);
-                if let Some(error) = core.fault() {
-                    failed = Some(error.into());
+                if let Some(outcome) = core.outcome() {
+                    failed = outcome.err().map(Into::into);
                     break 'play;
                 }
                 // After every emulated frame, fast forward's too, and in the frame's time.

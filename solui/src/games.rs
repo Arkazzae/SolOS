@@ -17,7 +17,7 @@ use crate::model::{self, Catalog, SYSTEMS};
 
 /// Each console's folder (the setup's tree, first) and the other names
 /// people give it: the emulators' Pi has psx.
-const FOLDERS: [(&str, &[&str]); 12] = [
+const FOLDERS: [(&str, &[&str]); 13] = [
     ("nes", &["nes", "famicom"]),
     ("snes", &["snes", "sfc", "superfamicom"]),
     ("md", &["md", "megadrive", "genesis"]),
@@ -28,6 +28,7 @@ const FOLDERS: [(&str, &[&str]); 12] = [
     ("gg", &["gg", "gamegear", "game-gear"]),
     ("nds", &["nds"]),
     ("ps1", &["ps1", "psx", "playstation"]),
+    ("psp", &["psp"]),
     ("n64", &["n64"]),
     ("pico8", &["pico8", "pico-8", "p8"]),
 ];
@@ -53,7 +54,7 @@ pub fn card_folders() -> (Vec<String>, bool) {
 /// The files a console's games come in, its own first; a disc's .bin tracks
 /// are not games, its .cue is. A cartridge's game may also be in an archive
 /// (is_archive).
-const EXTENSIONS: [(&str, &[&str]); 12] = [
+const EXTENSIONS: [(&str, &[&str]); 13] = [
     ("nes", &["nes"]),
     ("snes", &["sfc", "smc", "swc", "fig"]),
     ("md", &["md", "gen", "smd", "bin"]),
@@ -64,6 +65,7 @@ const EXTENSIONS: [(&str, &[&str]); 12] = [
     ("gg", &["gg"]),
     ("nds", &["nds", "srl"]),
     ("ps1", &["chd", "cue", "pbp", "m3u", "iso", "img", "mdf"]),
+    ("psp", &["iso"]),
     ("n64", &["z64", "n64", "v64", "u64"]),
     // A cartridge has two extensions: Celeste.p8.png (a plain .png is none).
     ("pico8", &["p8.png", "p8"]),
@@ -80,6 +82,12 @@ fn is_game(exts: &[&str], file: &str) -> bool {
 /// are those it can take out of an archive.
 pub fn extensions(sys: &str) -> Option<&'static [&'static str]> {
     EXTENSIONS.iter().find(|(s, _)| *s == sys).map(|(_, exts)| *exts)
+}
+
+/// These names in saves/psp are shared by all the profile's PSP games. They cannot also
+/// name the folder the game host creates for an individual disc's play time.
+pub fn reserved_psp_stem(stem: &str) -> bool {
+    stem.eq_ignore_ascii_case("memory-stick") || stem.eq_ignore_ascii_case("console-key")
 }
 
 /// Whether a file is an archive a cartridge may be in, by its name: as
@@ -286,10 +294,14 @@ fn recent(files: &[(&'static str, &'static str, PathBuf)]) -> Vec<model::Recent>
             let time = dir.join("time");
             let secs: u64 = fs::read_to_string(&time).ok()?.trim().parse().ok()?;
             let when = fs::metadata(&time).and_then(|m| m.modified()).unwrap_or(SystemTime::UNIX_EPOCH);
-            let qr = dir.join("qr").exists();
-            let shot = dir.join("qr.ppm");
-            let path = intern(&shot.display().to_string());
-            let frame = model::ppm_head(&shot).map(|(size, _)| (path, size));
+            let supported = model::supports_states(sys);
+            let qr = supported && dir.join("qr").exists();
+            let frame = if supported {
+                let shot = dir.join("qr.ppm");
+                model::ppm_head(&shot).map(|(size, _)| (intern(&shot.display().to_string()), size))
+            } else {
+                None
+            };
             let play = intern(&model::played(secs));
             let (load, ms, seed) = ("poniżej 1 s", 600, 0);
             let recent = model::Recent { title, sys, qr, ram: false, play, load, ms, seed, frame };
@@ -343,8 +355,11 @@ fn scan_after(dir: &Path, before: &Catalog) -> Catalog {
             let Some((stem, _)) = file.rsplit_once('.') else {
                 continue;
             };
+            if sys == "psp" && reserved_psp_stem(stem) {
+                continue;
+            }
             // Discs and large DS cards are read directly from the file.
-            let archived = !matches!(sys, "ps1" | "nds") && is_archive(&file);
+            let archived = !matches!(sys, "ps1" | "psp" | "nds") && is_archive(&file);
             let lone = sys == "ps1" && lone_bin(&file, &named);
             if (is_game(extensions, &file) || archived || lone) && !hidden.contains(&(sys, stem)) {
                 // The title from the name the tables know it by, else from the file's
@@ -741,6 +756,8 @@ mod tests {
         put("psx/Tekken (USA).zip");
         put("psx/Doom (USA).pbp");
         put("psx/Alone (USA).bin");
+        put("psx/Demo.iso");
+        put("psp/Demo.iso");
         put("bios/SCPH1001.BIN");
         put("Thumbs.db");
         let c = scan(&dir);
@@ -749,7 +766,10 @@ mod tests {
         assert!(of("gba").iter().any(|g| g.title == "Advance Wars" && g.name == "Advance Wars (USA) (Rev 1)"));
         let mut ps1: Vec<&str> = of("ps1").iter().map(|g| g.title).collect();
         ps1.sort();
-        assert_eq!(ps1, ["Alone", "Crash Bandicoot", "Doom", "Final Fantasy VII"]);
+        assert_eq!(ps1, ["Alone", "Crash Bandicoot", "Demo", "Doom", "Final Fantasy VII"]);
+        // Both platforms read ISO images. The console folder selects the core.
+        assert!(c.files.iter().any(|(sys, _, file)| *sys == "ps1" && file.ends_with("psx/Demo.iso")));
+        assert!(c.files.iter().any(|(sys, _, file)| *sys == "psp" && file.ends_with("psp/Demo.iso")));
         let ff7 = c.files.iter().find(|(_, t, _)| *t == "Final Fantasy VII").unwrap();
         assert!(ff7.2.ends_with("Final Fantasy VII (Europe)/Final Fantasy VII (Europe).m3u"), "{:?}", ff7.2);
         // Two regions of one game keep their whole names.

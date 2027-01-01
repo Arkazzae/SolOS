@@ -142,6 +142,7 @@ fn can_card(games: &Path, parts: &[&str], dir: bool) -> Can {
 /// What the rules say of a path among the saves: <console>/<game>/<file>.
 fn can_saves(parts: &[&str], dir: bool) -> Can {
     match (parts, dir) {
+        ([sys, name, ..], _) if data::shared_save(sys, name) => locked("wspólne dane gier PSP"),
         ([_], true) => locked("folder konsoli, konsola go zakłada"),
         ([_, _], true) => Can { del: true, ..Can::default() },
         ([_, _, f], false) if *f == "time" => locked("czas gry, pisze go konsola"),
@@ -310,7 +311,7 @@ fn carry_files(games: &Path, data_root: &Path, profiles: &[PathBuf], me: &Path, 
         let saves = profile.join("saves");
         let was = saves.join(from_sys).join(from_stem);
         let now = saves.join(to_sys).join(to_stem);
-        if was.is_dir() && !now.exists() {
+        if !data::shared_save(from_sys, from_stem) && !data::shared_save(to_sys, to_stem) && was.is_dir() && !now.exists() {
             let _ = fs::create_dir_all(saves.join(to_sys)).and_then(|_| fs::rename(&was, &now));
         }
         if profile != me {
@@ -402,10 +403,13 @@ pub(super) fn rename(web: &Web, form: &BTreeMap<String, String>) -> Answer {
         if keep(old) != keep(new) {
             return Err((400, format!("Po rozszerzeniu konsola poznaje grę, więc zostaje: .{}", keep(old))));
         }
-        if let Some((sys, _)) = exts
-            && saves_clash(&data::saves(), (sys, stem(old)), (sys, stem(new)))
-        {
-            return Err((409, SAVES_THERE.into()));
+        if let Some((sys, _)) = exts {
+            if sys == "psp" {
+                super::check_destination(sys, new)?;
+            }
+            if saves_clash(&data::saves(), (sys, stem(old)), (sys, stem(new))) {
+                return Err((409, SAVES_THERE.into()));
+            }
         }
     }
     fs::rename(&at, &target).map_err(|e| (500, e.to_string()))?;
@@ -436,6 +440,9 @@ pub(super) fn shift(web: &Web, form: &BTreeMap<String, String>) -> Answer {
         moved.insert("file".to_owned(), name.to_owned());
         moved.insert("sys".to_owned(), sys.to_owned());
         return super::moved(web, &moved);
+    }
+    if sys == "psp" {
+        super::check_destination(sys, name)?;
     }
     if !(is_game_of(sys, exts, name) || (sys == "ps1" && extension(name) == "bin")) {
         return Err((400, format!("Ta konsola nie czyta plików .{}", extension(name))));
@@ -586,6 +593,9 @@ mod tests {
         assert!(!can_saves(&["snes", "Mario", "qr.ppm"], false).del);
         assert!(!can_saves(&["snes", "Mario", "time"], false).del);
         assert!(can_saves(&["snes", "Mario"], true).del);
+        assert!(!can_saves(&["psp", "memory-stick"], true).del);
+        assert!(!can_saves(&["psp", "memory-stick", "sram"], false).del);
+        assert!(!can_saves(&["psp", "console-key"], false).del);
         assert!(!can_saves(&["snes"], true).del);
         fs::remove_dir_all(games).unwrap();
     }
@@ -691,6 +701,17 @@ mod tests {
         carry_line(&list, ("nes", "Old"), ("gb", "New"));
         assert_eq!(fs::read_to_string(&list).unwrap(), "gb\tNew\nnes\tOld two\nsnes\tOld\n");
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn renaming_a_reserved_iso_leaves_the_psp_memory_stick_in_place() {
+        let top = data::scratch("web-psp-rename");
+        let profile = top.join("users/1");
+        let stick = profile.join("saves/psp/memory-stick");
+        fs::create_dir_all(&stick).unwrap();
+        carry_files(&top, &top, std::slice::from_ref(&profile), &profile, ("psp", "psp", "memory-stick"), ("psp", "psp", "Game"));
+        assert!(stick.is_dir());
+        fs::remove_dir_all(top).unwrap();
     }
 
     /// A game renamed takes its saves, its picture and its fetched row along; moved to another console, what

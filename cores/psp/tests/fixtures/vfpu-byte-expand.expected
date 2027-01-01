@@ -1,0 +1,11 @@
+# Original hardware inputs convert.c:208..249; outputs convert.expected:2..10.
+# https://github.com/hrydgard/pspautotests/blob/f573fe8c9122a8ff5db4f030d74557bed644b4e0/tests/cpu/vfpu/convert.expected
+# instruction input output-x output-y output-z output-w (raw hexadecimal bits)
+d0390000 01234567 67000000 45000000 23000000 01000000
+d0390000 fedcba89 89000000 ba000000 dc000000 fe000000
+d0390000 fccf00ff ff000000 00000000 cf000000 fc000000
+d0390000 ffffffff ff000000 ff000000 ff000000 ff000000
+d0380000 01234567 33b3b3b3 22a2a2a2 11919191 00808080
+d0380000 fedcba89 44c4c4c4 5d5d5d5d 6e6e6e6e 7f7f7f7f
+d0380000 fccf00ff 7fffffff 00000000 67e7e7e7 7e7e7e7e
+d0380000 ffffffff 7fffffff 7fffffff 7fffffff 7fffffff

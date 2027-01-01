@@ -974,8 +974,10 @@ pub fn then(s: &mut State, then: Then) {
                 let letters = s.setting("pad.buttons") == Some(1);
                 // Its Quick Resume (unless Settings turn it off), a state picked on its page,
                 // or its cartridge's save alone.
-                let quick_resume = s.setting("saves.quick-resume") != Some(0);
-                let start = match (l.state, l.qr && quick_resume) {
+                let supported = model::supports_states(l.sys);
+                let states = supported && !crate::screens::ingame::hard(s);
+                let quick_resume = supported && s.setting("saves.quick-resume") != Some(0);
+                let start = match (l.state.filter(|_| supported), l.qr && quick_resume) {
                     (Some(n), _) => model::Start::State(n),
                     (None, true) => model::Start::Resume,
                     (None, false) => model::Start::Fresh,
@@ -988,7 +990,6 @@ pub fn then(s: &mut State, then: Then) {
                 let sleep_after = crate::screens::sleep_after(s).map(|after| after as u32);
                 let players = model::game(sys, title).map_or(0, |g| g.players);
                 let (perf, english) = (s.setting("video.perf") == Some(1), s.setting("system.lang") == Some(1));
-                let states = !crate::screens::ingame::hard(s);
                 let ra_notify = s.setting("ra.notify") != Some(0);
                 let play = model::Play {
                     sys, title, file, letters, start, scale, aspect, background, shader, edges, quick_resume, pal_60, rumble,

@@ -5,7 +5,7 @@
 //! Redump or FBNeo name, else by what is in it: a cartridge by its CRC (an
 //! N64 dump in any byte order, without an iNES or a copier's header), a DS
 //! card by the game code in its header, a PlayStation disc by the serial its
-//! SYSTEM.CNF boots (serial.rs), an arcade set by its zip's name;
+//! SYSTEM.CNF boots, a PSP disc by UMD_DATA.BIN (serial.rs), an arcade set by its zip's name;
 //! else by its name without the tags (a translation is its game). Its
 //! description is its game's (<console>.about.tsv). A console folder's own
 //! media/gamedb.pack (from the owner's cloud, sold/tools/enrich.py) fills in
@@ -882,6 +882,11 @@ fn identify<'t>(table: &'t Table, sys: &str, file: &Path, crc: Option<u32>) -> (
         let code = game_code(file);
         return (code.as_deref().and_then(|c| table.serial(c)).or_else(|| table.game(stem)), crc);
     }
+    if sys == "psp" {
+        // Avoid hashing an entire ISO. Redump identifies PSP games by serial.
+        let entry = crate::serial::psp(file).and_then(|s| table.serial(&s));
+        return (entry.or_else(|| table.game(stem)), crc);
+    }
     if sys == "ps1" {
         // The disc's serial, whatever the file is called.
         if let Some(entry) = crate::serial::ps1(file).and_then(|s| table.serial(&s)) {
@@ -1673,6 +1678,21 @@ mod tests {
         assert!(text.contains("\nFinal Fantasy VII/Final Fantasy VII (Europe).m3u\t0\t"), "{text}");
         assert_eq!(games::stem("Final Fantasy VII/Final Fantasy VII (Europe).m3u"), "Final Fantasy VII (Europe)");
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_psp_iso_is_identified_by_umd_serial_without_a_crc() {
+        let t = Table::parse("name\tserial\nGame (USA)\tULUS-10080\nGame (Europe)\tULES-00288\n");
+        let dir = data::scratch("gamedb-psp");
+        let path = dir.join("renamed.iso");
+        fs::write(&path, crate::serial::tests::iso(b"UMD_DATA.BIN;1", b"ULES-00288|other data")).unwrap();
+        let (entry, crc) = identify(&t, "psp", &path, None);
+        assert_eq!((entry.map(|e| e.name.as_str()), crc), (Some("Game (Europe)"), None));
+        let path = dir.join("Game (USA) [modified].iso");
+        fs::write(&path, b"no UMD data").unwrap();
+        let (entry, crc) = identify(&t, "psp", &path, None);
+        assert_eq!((entry.map(|e| e.name.as_str()), crc), (Some("Game (USA)"), None));
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

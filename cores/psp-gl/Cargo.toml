@@ -1,0 +1,11 @@
+[package]
+name = "psp-gl"
+version = "0.1.0"
+edition = "2024"
+description = "OpenGL ES 3 graphics backend for the Sol OS PSP emulator"
+license = "MIT"
+publish = false
+
+[dependencies]
+glow = "0.18"
+psp = { path = "../psp" }

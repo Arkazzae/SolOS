@@ -1,0 +1,55 @@
+# PlayStation Portable
+
+PSP support is experimental in the native console. Compatibility and speed vary by game and
+device. The browser emulator has no PSP core. The console's web panel can manage PSP discs
+and download a backup of the current profile's PSP data.
+
+## Playing a game
+
+1. Copy an uncompressed UMD image to `/games/psp/Title.iso` or upload it in the console's web
+   panel. The panel reads `UMD_DATA.BIN` to distinguish PSP images from PlayStation discs.
+   Choose PlayStation Portable manually if the panel cannot identify the image.
+2. Select the game in the library. The left stick controls the analog nub. The D-pad works
+   independently. The four face buttons follow the positions of Cross, Circle, Square and
+   Triangle. The shoulder buttons or triggers act as L and R. Menu and View act as Start
+   and Select.
+3. Save from the game's own menu before quitting. PSP does not support Quick Resume, manual
+   emulator states or cloud synchronization of Memory Stick saves.
+
+Each profile has one shared Memory Stick under `saves/psp/memory-stick`. Keep the entire
+`saves/psp` directory together when transferring a profile, including its `console-key` file.
+Treat the backup as private. The filenames `memory-stick.iso` and `console-key.iso` are reserved
+because the host keeps play time in a directory named after each disc.
+
+## Native host
+
+Run `solhost psp /games/psp/Title.iso` on the console. The host reads disc data on demand,
+presents a 480×272 frame and delivers 48 kHz stereo audio. It draws the system dialogs over
+the running game.
+
+The default renderer is software. The US release of Tekken 6 (`ULUS-10466`) tries a separate
+OpenGL ES 3 worker and falls back to software if initialization fails. Set `SOL_PSP_GPU=0`
+to force software or `SOL_PSP_GPU=1` to try the experimental GPU path with another disc.
+
+## Tests
+
+Run from the workspace root. The host integration test uses a synthetic disc and a temporary
+profile. It checks the picture, guest restart, in-game writes, exit and disabled snapshots.
+
+```sh
+cargo test --locked -p psp -p psp-gl
+cargo test --locked -p solui --test psp
+EGL_PLATFORM=surfaceless cargo test --locked -p solhost --test runtime psp_boots
+cargo test --locked -p sold psp
+```
+
+The following optional tests require local US disc images. Each creates its own profile.
+The Final Fantasy test walks on the world map. The Tekken 6 test enters Arcade Battle and
+checks the health bars, sound samples and saved profile. Its optional timing window measures
+the host adapter during combat, without physical display or audio output.
+
+```sh
+PSP_FF1_ISO=/path/to/ff1.iso cargo test --release -p solhost --bin solhost psp_ff1 -- --ignored
+PSP_TK6_ISO=/path/to/tekken-6.iso PSP_TK6_PACED=900 \
+  cargo test --release -p solhost --bin solhost psp_tekken6 -- --ignored --nocapture
+```

@@ -288,7 +288,7 @@ function dropZone(compact = false) {
   const big = phone.matches ? (compact ? T('Wybierz więcej plików') : T('Wybierz pliki z telefonu')) : compact ? T('Upuść więcej plików albo kliknij') : T('Przeciągnij gry tutaj');
   return `<label class="drop${compact ? ' is-compact' : ''}" for="files" data-drop>${ICON.upload}<b>${big}</b>
     <p>${phone.matches ? '' : T('albo kliknij, żeby wybrać pliki. ')}${T('Konsola rozpozna każdą grę i odłoży ją do folderu jej konsoli.')}</p>
-    <small>${T('ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Bez BIOS-ów: Sol ich nie potrzebuje.')}</small></label>`;
+    <small>${T('ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), PSP (.iso), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Bez BIOS-ów: Sol ich nie potrzebuje.')}</small></label>`;
 }
 // Only the queue's own rows change while a file goes, so a choice in progress elsewhere on the page stays.
 function drawProgress(f) {
@@ -395,6 +395,7 @@ function gameHead(g) {
   const flags = [g.qr && `<span class="flag">${ICON.pause}Quick Resume</span>`, g.isNew && `<span class="new-tag">${T('Nowa')}</span>`].filter(Boolean).join('');
   const meta = [sysOf(g.sys).name, g.y, g.dev].filter(Boolean).join(' · ');
   return `<div class="g-head">${cover(g)}<div class="g-title"><h1>${esc(g.t)}</h1><p class="g-meta">${esc(meta)}</p>
+    ${g.sys === 'psp' ? `<p class="g-meta">${T('Eksperymentalna obsługa PSP. Nie wszystkie gry działają poprawnie.')}</p>` : ''}
     ${g.sys === 'nds' ? `<p class="g-meta">${T('Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu.')}</p>` : ''}
     ${flags ? `<div class="g-flags">${flags}</div>` : ''}
     <div class="g-actions"><button class="btn btn-s" data-fav="${g.id}" aria-pressed="${!!g.fav}">${g.fav ? ICON.star : ICON.starLine}${T('Galeria Sław')}</button>
@@ -415,6 +416,10 @@ const saveUrl = (g, slot) => `/api/save?${query({ ...gameParams(g), slot })}`;
 const delSave = (g, slot) => `<button class="btn btn-s btn-danger" data-del-save="${g.id}|${esc(slot)}">${ICON.trash}${armText(`save:${g.id}:${slot}`, T('Usuń'))}</button>`;
 
 function savesHtml(g, narrow = false) {
+  if (g.sys === 'psp') {
+    const download = V.S.pspStick ? `<div class="row-btns" style="justify-content:center;margin-top:16px"><a class="btn btn-s" href="/api/fs/get?root=zapisy&amp;paths=psp" download>${ICON.download}${T('Pobierz dane PSP (.tar)')}</a></div>` : '';
+    return `<div class="empty">${T('Zapisuj postęp w grze na karcie Memory Stick. Gry PSP w tym profilu korzystają ze wspólnej karty. Quick Resume i synchronizacja zapisów PSP z chmurą są niedostępne.')}${download}</div>`;
+  }
   const s = ask(`saves:${g.id}`, `/api/saves?${query(gameParams(g))}`);
   if (!s) return `<div class="empty">${T('Czytam zapisy…')}</div>`;
   const upload = `<button class="btn btn-s" data-save-up="${g.id}|">${ICON.upload}${T('Wgraj zapis z komputera')}</button>`;
@@ -436,6 +441,7 @@ function savesHtml(g, narrow = false) {
 }
 
 function achHtml(g) {
+  if (g.sys === 'psp') return `<div class="empty">${T('Sol nie obsługuje jeszcze osiągnięć PSP.')}</div>`;
   if (!V.S.ra) return `<div class="empty">${T('Zaloguj się do RetroAchievements w ustawieniach konsoli, a tu pojawi się zestaw tej gry.')}
     <div class="row-btns" style="justify-content:center;margin-top:16px"><button class="btn btn-s" data-go-set="ra">${ICON.user}${T('Zaloguj się')}</button></div></div>`;
   const r = ask(`raset:${g.id}`, `/api/ra/set?${query(gameParams(g))}`);
@@ -969,7 +975,7 @@ const folderTakes = (folder, name) => {
   const s = consoleFolder(folder);
   if (!s) return false;
   const low = name.toLowerCase();
-  return isArchive(name) ? !['nds', 'ps1'].includes(s.id) : s.exts.some(x => low.endsWith(`.${x}`)) || (s.id === 'ps1' && low.endsWith('.bin'));
+  return isArchive(name) ? !['nds', 'ps1', 'psp'].includes(s.id) : s.exts.some(x => low.endsWith(`.${x}`)) || (s.id === 'ps1' && low.endsWith('.bin'));
 };
 const fsGame = (root, rest, name) => (root === 'karta' && rest.length === 1 && consoleFolder(rest[0]) ? ALL.find(g => g.dir === rest[0] && (g.file === name || g.file.startsWith(`${name}/`))) ?? null : null);
 const whenOf = t => { if (t < 1600000000) return ''; const d = new Date(t * 1000); return `${new Intl.DateTimeFormat(LANG, { day: 'numeric', month: 'short' }).format(d)}${d.toDateString() === new Date().toDateString() ? `, ${hhmm(d)}` : ''}`; };

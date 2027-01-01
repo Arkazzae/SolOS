@@ -1,0 +1,7 @@
+# pspautotests f573fe8c9122a8ff5db4f030d74557bed644b4e0
+# tests/cpu/vfpu/convert.c inputs; convert.expected VI2UC.q results.
+# source.x source.y source.z source.w packed-output
+01234567 89abcdef 01234567 89abcdef 00020002
+fedcba89 00000000 00000000 00000000 00000000
+fccf00ff 1100ff11 ffffffff 7f7f7f7f fe002200
+ffffffff 7f7f7f7f ffffffff 7f7f7f7f fe00fe00

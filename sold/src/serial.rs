@@ -4,6 +4,7 @@
 //! ISO 9660 file system. The disc is a CHD (emu/disc), the first file of a
 //! .cue (raw 2352-byte sectors, as PlayStation discs are dumped), a plain
 //! image or an EBOOT.PBP (emu/disc), or the first disc of an .m3u.
+//! PSP discs carry their serial in UMD_DATA.BIN.
 
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -43,6 +44,13 @@ impl Sectors for Bin {
 /// or has no SYSTEM.CNF naming its program by serial.
 pub fn ps1(path: &Path) -> Option<String> {
     ps1_with(path, 16)
+}
+
+/// A UMD's first field is its Redump serial, e.g. `ULUS-10080|...`.
+pub fn psp(path: &Path) -> Option<String> {
+    let data = file(&mut disc::image(path).ok()?, "UMD_DATA.BIN")?;
+    let id = data.split(|&b| b == b'|' || b == 0).next()?;
+    disc_serial(std::str::from_utf8(id).ok()?.trim().to_ascii_uppercase())
 }
 
 /// Bound nested playlists, including cycles, before they can exhaust the process's stack.
@@ -116,7 +124,10 @@ fn boot_serial(cnf: &str) -> Option<String> {
     let program = line.split_once('=')?.1.split_whitespace().next()?;
     let program = program.rsplit(['\\', '/', ':']).next()?.split(';').next()?;
     let serial: String = program.chars().filter(|&c| c != '.').map(|c| if c == '_' { '-' } else { c }).collect();
-    let serial = serial.to_ascii_uppercase();
+    disc_serial(serial.to_ascii_uppercase())
+}
+
+fn disc_serial(serial: String) -> Option<String> {
     let (letters, digits) = serial.split_once('-')?;
     (letters.len() == 4
         && letters.chars().all(|c| c.is_ascii_alphabetic())
@@ -126,7 +137,7 @@ fn boot_serial(cnf: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::fs;
 
@@ -181,6 +192,14 @@ mod tests {
 
     /// A disc of raw Mode 2 sectors with SYSTEM.CNF in its root directory (SCUS-94154).
     fn disc() -> Vec<u8> {
+        raw_disc(b"SYSTEM.CNF;1", b"BOOT = cdrom:\\SCUS_941.54;1\r\n")
+    }
+
+    pub(crate) fn iso(name: &[u8], contents: &[u8]) -> Vec<u8> {
+        raw_disc(name, contents).chunks_exact(SECTOR).flat_map(|sector| &sector[24..24 + 2048]).copied().collect()
+    }
+
+    fn raw_disc(name: &[u8], contents: &[u8]) -> Vec<u8> {
         let mut bin = vec![0u8; SECTOR * 24];
         let mut sector = |lba: usize, data: &[u8]| {
             let raw = &mut bin[lba * SECTOR..(lba + 1) * SECTOR];
@@ -193,12 +212,10 @@ mod tests {
         volume[156 + 2..156 + 6].copy_from_slice(&20u32.to_le_bytes());
         volume[156 + 10..156 + 14].copy_from_slice(&2048u32.to_le_bytes());
         sector(16, &volume);
-        let cnf = b"BOOT = cdrom:\\SCUS_941.54;1\r\n";
-        let name = b"SYSTEM.CNF;1";
         let mut record = vec![0u8; 33 + name.len() + 1];
         record[0] = record.len() as u8;
         record[2..6].copy_from_slice(&21u32.to_le_bytes());
-        record[10..14].copy_from_slice(&(cnf.len() as u32).to_le_bytes());
+        record[10..14].copy_from_slice(&(contents.len() as u32).to_le_bytes());
         record[32] = name.len() as u8;
         record[33..33 + name.len()].copy_from_slice(name);
         // The . and .. records before it.
@@ -206,7 +223,7 @@ mod tests {
         root.extend_from_slice(&root.clone());
         root.extend_from_slice(&record);
         sector(20, &root);
-        sector(21, cnf);
+        sector(21, contents);
         bin
     }
 

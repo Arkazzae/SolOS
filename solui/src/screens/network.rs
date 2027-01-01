@@ -1127,7 +1127,7 @@ pub fn upload_step(s: &mut State) {
         if last {
             p.state = PanelState::Client;
         }
-        let by = if sys == "ps1" { tr("numerze płyty") } else { "CRC" };
+        let by = if matches!(sys, "ps1" | "psp") { tr("numerze płyty") } else { "CRC" };
         let sub = format!("{} · rozpoznano po {by}", model::system_by_id(sys).name);
         s.toast(Art::Game(sys, title), &format!("Wgrano: {title}"), &sub, Toned::Plain);
         if last {

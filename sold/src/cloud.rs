@@ -104,7 +104,10 @@ fn relative_path(path: &str) -> bool {
 }
 
 fn check_save_path(path: &str) -> Res<()> {
-    if !relative_path(path) || path.split('/').count() != 3 || path.ends_with(".cloud") {
+    let mut parts = path.split('/');
+    let game = matches!((parts.next(), parts.next(), parts.next(), parts.next()),
+        (Some(sys), Some(name), Some(_), None) if !data::shared_save(sys, name));
+    if !relative_path(path) || !game || path.ends_with(".cloud") {
         return Err(format!("invalid save path: {path:?}").into());
     }
     Ok(())
@@ -1031,7 +1034,9 @@ mod tests {
         assert!(parse_list(&format!("{line}\ngarbage")).is_err());
         assert!(parse_list(&line.replace(&"ab".repeat(32), "bad hash")).is_err());
         assert!(check_save_path("snes/G/sram").is_ok());
-        for path in ["snes/G/sram.cloud", "snes/G/sram/extra", "snes/G", "/etc/passwd", "../cloud/config"] {
+        assert!(check_save_path("psp/Game/time").is_ok());
+        for path in ["snes/G/sram.cloud", "snes/G/sram/extra", "snes/G", "/etc/passwd", "../cloud/config",
+            "psp/memory-stick/save", "psp/console-key/sram"] {
             assert!(check_save_path(path).is_err(), "{path}");
         }
     }

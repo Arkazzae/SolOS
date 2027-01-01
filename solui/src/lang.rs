@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 836] = [
+pub static EN: [(&str, &str); 843] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -164,6 +164,7 @@ pub static EN: [(&str, &str); 836] = [
     ("Gry leżą w folderach konsol na dysku SOL, a „Jak dodać gry.txt” mówi, jakie pliki pasują do której konsoli. Plik w złym folderze albo w innym formacie konsola pomija.", "Games go in the consoles’ folders on the SOL drive, and “How to add games.txt” says which files each console takes. A file in the wrong folder or in another format is skipped."),
     ("Gry przez kartę SD", "Games through the SD card"),
     ("Gry z gwiazdką. Gwiazdkę dodaje X w przeglądarce gier.", "Games with a star. X in the game browser gives one a star."),
+    ("Gry z płyt UMD na szerokim ekranie.", "UMD games on a widescreen display."),
     ("Gry, biblioteka i chmura z przeglądarki na komputerze albo telefonie, w sieci domowej.", "Games, the library and the cloud from a browser on a computer or phone, on your home network."),
     ("Gry, które ich używają, wibrują konsolą i padami.", "Games that use it rumble the console and the pads."),
     ("Gry, które ich używają, wibrują padem. Potwierdzenie parowania wibruje zawsze.", "Games that use it rumble the pad. Pairing always confirms with a rumble."),
@@ -333,6 +334,7 @@ pub static EN: [(&str, &str); 836] = [
     ("Nowo dodana", "Newly added"),
     ("Obraz", "Picture"),
     ("Obraz: {0} %", "Picture: {0} %"),
+    ("Obsługa PSP jest eksperymentalna. Niektóre gry mogą zwalniać lub się nie uruchomić.", "PSP support is experimental. Some games may slow down or fail to start."),
     ("Obudź: naciśnij przycisk Xbox na padzie", "Wake: press the Xbox button on the pad"),
     ("Od ekranu tytułowego; zapis z gry zostaje", "From the title screen; the game’s own save stays"),
     ("Od nowa", "Start over"),
@@ -366,6 +368,7 @@ pub static EN: [(&str, &str); 836] = [
     ("Otwórz", "Open"),
     ("Otwórz je jeszcze raz", "Open it again"),
     ("Ośmiobitowy Pionier", "The 8-Bit Pioneer"),
+    ("PSP nie obsługuje stanów gry.", "PSP does not support save states."),
     ("Pad Bluetooth dla kolejnego gracza: przytrzymaj na nim przycisk parowania.", "A Bluetooth pad for another player: hold its pairing button."),
     ("Pad Xbox", "Xbox pad"),
     ("Pad Xbox · bateria {0} %", "Xbox pad · battery {0} %"),
@@ -384,6 +387,7 @@ pub static EN: [(&str, &str); 836] = [
     ("Pierścienie wokół gałek.", "The rings around the sticks."),
     ("Pilot telewizora też działa: OK przejdzie dalej bez pada.", "The TV remote works too: OK goes on without a pad."),
     ("Platformówka", "Platformer"),
+    ("PlayStation w Kieszeni", "Pocket PlayStation"),
     ("Plik aktualizacji wgrywasz w WebUI, w zakładce Konsola. Konsola uruchomi nowy system na próbę.", "Upload the update file in the WebUI, on the Console tab. The console starts the new system on trial."),
     ("Plik aktualizacji wgrywasz w WebUI, w zakładce Konsola. Po wgraniu konsola uruchomi się z nowym systemem.", "Upload the update file in the WebUI, on the Console tab. Once it is in, the console restarts into the new system."),
     ("Po 30 s", "After 30 s"),
@@ -430,6 +434,7 @@ pub static EN: [(&str, &str); 836] = [
     ("Profil: {0}", "Profile: {0}"),
     ("Profile", "Profiles"),
     ("Proporcje", "Aspect ratio"),
+    ("Przed wyjściem zapisz grę w jej menu.", "Save in the game’s own menu before you quit."),
     ("Przeglądaj", "Browse"),
     ("Przeglądaj gry", "Browse games"),
     ("Przeglądarka na komputerze albo telefonie, w sieci domowej. Konsola działa dalej.", "A browser on a computer or phone, on the home network. The console keeps working."),
@@ -606,6 +611,7 @@ pub static EN: [(&str, &str); 836] = [
     ("Wbudowane przyciski zostają Graczem 1, a pad Bluetooth dołączy jako następny gracz.", "The built-in buttons stay Player 1, and a Bluetooth pad joins as the next player."),
     ("Wczytaj", "Load"),
     ("Wczytaj stan", "Load a state"),
+    ("Wczytaj zapis w menu gry.", "Load your save from the game’s menu."),
     ("Wczytanie z karty, {0}", "Loads from the card, {0}"),
     ("Wczytano stan {0}", "Loaded state {0}"),
     ("WebUI działa, dopóki ten ekran jest otwarty. Kod zmienia się przy każdym otwarciu.", "The WebUI works while this screen is open. The code changes every time it opens."),
@@ -727,6 +733,7 @@ pub static EN: [(&str, &str); 836] = [
     ("Zapisana", "Saved"),
     ("Zapisano", "Saved"),
     ("Zapisany przy {0} gry", "Saved at {0}"),
+    ("Zapisuj i wczytuj grę z jej menu. Zapisy na karcie Memory Stick należą do Twojego profilu. PSP nie obsługuje Quick Resume ani stanów.", "Save and load from the game’s own menu. Memory Stick saves belong to your profile. PSP does not support Quick Resume or save states."),
     ("Zapisuje go sama gra na karcie pamięci · {0}", "The game saves it itself on a memory card · {0}"),
     ("Zapisuje go sama gra, jak bateria w kartridżu · {0}", "The game saves it itself, like a cartridge’s battery · {0}"),
     ("Zapisy i chmura", "Saves and cloud"),

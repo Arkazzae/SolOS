@@ -1,0 +1,16 @@
+SPDX-License-Identifier: CC0-1.0
+
+atrac-own.at3 is an original synthetic ATRAC3 bitstream authored for this
+emulator. No recorded sound, game assets, or public third-party sample was
+used. The author dedicates this fixture and tools/generate-atrac-fixture.py
+to the public domain under CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+The deterministic generator encodes only a narrow test pattern, not arbitrary
+audio. It uses no gain control, no tonal components, and one constant-coded
+spectral band. This license does not cover Sony formats, FFmpeg, or any other
+third-party component; their own terms continue to apply.
+
+atrac-own.s16 holds FFmpeg's samples of the first eight frames of
+atrac-own.at3 (ffmpeg -i atrac-own.at3 -f s16le), the reference the ATRAC3
+decoder is checked against; it carries the same dedication.

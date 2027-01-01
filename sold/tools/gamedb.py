@@ -39,11 +39,12 @@ SYSTEMS = {
     'gbc': 'Nintendo - Game Boy Color',
     'gba': 'Nintendo - Game Boy Advance',
     'nds': 'Nintendo - Nintendo DS',
+    'psp': 'Sony - PlayStation Portable',
     'ps1': 'Sony - PlayStation',
     'n64': 'Nintendo - Nintendo 64',
 }
 # The consoles whose games are Redump's discs, known by their serials.
-DISCS = {'ps1'}
+DISCS = {'ps1', 'psp'}
 
 # A dump is left out when a tag of its name or of its file's (No-Intro puts Aftermarket and Unl on
 # the file only) has one of these words: not a game as it was sold. Unlicensed games stay (Tengen's
@@ -192,7 +193,7 @@ def cartridges(cache, system):
 
 
 def discs(cache, system):
-    """Redump discs, the metadata of each by its serial (SYSTEM.CNF on the disc), as the developer
+    """Redump discs, the metadata of each by its serial (SYSTEM.CNF on PS1, UMD_DATA.BIN on PSP), as the developer
     table names its games differently ("(Disc 1 of 3)"); its descriptions, by the game's title."""
     by_serial = {}
     for folder in ['developer'] + [f for f in META if f != 'developer']:

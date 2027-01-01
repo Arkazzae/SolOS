@@ -837,7 +837,8 @@ impl App {
             s.toast(Art::Icon("warn"), tr("Gra się nie uruchomiła"), game.title, Tone::Danger);
         } else if std::mem::take(&mut s.left_game) {
             let sub = format!("{} · {}", game.title, trf("Grano {0}", &[&at.unwrap_or_default()]));
-            s.toast(Art::Game(game.sys, game.title), tr("Quick Resume zapisany"), &sub, Tone::Plain);
+            let title = tr(if game.quick_resume { "Quick Resume zapisany" } else { "Gra zakończona" });
+            s.toast(Art::Game(game.sys, game.title), title, &sub, Tone::Plain);
         }
         // The new saves to the cloud, unless saves.upload says only by hand (sold reads it).
         if ran && s.net && s.cloud.is_some() && s.wifi_net.is_some() {
@@ -1247,7 +1248,7 @@ impl App {
         let s = &mut self.state;
         // Coming back is a touch: the game's length is not idle time.
         (s.idle, s.dimmed) = (0.0, false);
-        s.saves.insert((game.sys, game.title), crate::model::saves_on_card(&m.dir));
+        s.saves.insert((game.sys, game.title), crate::model::saves_on_card(game.sys, &m.dir));
         let frame = Some((m.frame.display().to_string(), m.size));
         let at = crate::model::played(m.played);
         let (sys, title, dir) = (game.sys, game.title, Some(m.dir));
@@ -1287,9 +1288,10 @@ impl App {
     pub fn saved(&mut self, n: u32) {
         let s = &mut self.state;
         if let Some(p) = s.playing.clone()
+            && crate::model::supports_states(p.sys)
             && let Some(dir) = &p.dir
         {
-            s.saves.insert((p.sys, p.title), crate::model::saves_on_card(dir));
+            s.saves.insert((p.sys, p.title), crate::model::saves_on_card(p.sys, dir));
             let sub = trf("Przy {0} gry · {1}", &[&p.at, p.title]);
             s.toast(Art::Icon("save"), &trf("Stan {0} zapisany", &[&n.to_string()]), &sub, Tone::Plain);
         }

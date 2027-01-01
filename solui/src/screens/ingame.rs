@@ -35,7 +35,11 @@ pub fn enter(s: &mut State) {
     // On the console the game host has the display: there is nothing to say it on.
     if !s.play_hinted && !s.host {
         s.play_hinted = true;
-        let sub = tr("Zapis i wczytanie stanu, wyjście z gry");
+        let sub = if s.playing.as_ref().is_some_and(|p| !model::supports_states(p.sys)) {
+            tr("Przed wyjściem zapisz grę w jej menu.")
+        } else {
+            tr("Zapis i wczytanie stanu, wyjście z gry")
+        };
         let title = if s.handheld { tr("Menu gry pod przyciskiem Menu") }
             else if super::players::playstation(s) { tr("Menu gry pod przyciskiem PS") } else { tr("Menu gry pod przyciskiem Xbox") };
         s.toast(Art::Icon("menu"), title, sub, Notice::Plain);
@@ -231,11 +235,22 @@ const GROUPS: [usize; 2] = [ROW_SHADER, ROW_PLAYERS];
 /// and Uśpij before leaving.
 fn rows(s: &State, p: &Playing) -> Vec<Row> {
     let states = states(s, p);
-    let hard = hard(s);
+    let supported = model::supports_states(p.sys);
+    let off = !supported || hard(s);
     let next = states.first().map_or(0, number) + 1;
-    let off_line = || tr("Wyłączone w trybie hardcore").to_owned();
+    let off_line = || tr(match p.sys {
+        "psp" => "PSP nie obsługuje stanów gry.",
+        _ => "Wyłączone w trybie hardcore",
+    }).to_owned();
+    let exit_help = if !supported {
+        tr("Przed wyjściem zapisz grę w jej menu.")
+    } else if off {
+        tr("Bez Quick Resume w trybie hardcore")
+    } else {
+        tr("Quick Resume zapisze, gdzie jesteś")
+    };
     let (load, load_help) = match states.first() {
-        _ if hard => (Value::None, off_line()),
+        _ if off => (Value::None, off_line()),
         Some(last) => (Value::Next(stany(states.len())), trf("Ostatni przy {0} gry", &[&last.at])),
         None => (Value::None, tr("Brak zapisanych stanów").to_owned()),
     };
@@ -253,15 +268,15 @@ fn rows(s: &State, p: &Playing) -> Vec<Row> {
         row("play", "Wróć do gry", Value::None, tr("Gra stoi, póki menu jest otwarte")),
         // The chord that saves one in the game, without the menu, said where it is to be seen.
         Row {
-            off: hard,
+            off,
             ..row("save", "Zapisz stan", Value::None, &match () {
-                _ if hard => off_line(),
+                _ if off => off_line(),
                 _ if s.handheld => trf("Stan {0} · w grze bez menu: Menu + L1", &[&next.to_string()]),
                 _ if super::players::playstation(s) => trf("Stan {0} · skrót w grze PS + L1", &[&next.to_string()]),
                 _ => trf("Stan {0} · w grze bez menu: Xbox + LB", &[&next.to_string()]),
             })
         },
-        Row { off: hard || states.is_empty(), ..row("history", "Wczytaj stan", load, &load_help) },
+        Row { off: off || states.is_empty(), ..row("history", "Wczytaj stan", load, &load_help) },
         row("restart", "Zacznij od nowa", Value::None, tr("Od ekranu tytułowego; zapis z gry zostaje")),
         row("frame", "Wygląd obrazu", Value::Choice(shader), &shader_help),
         row("bolt", "Przyspieszenie", Value::Choice(speed), &speed_help),
@@ -270,7 +285,7 @@ fn rows(s: &State, p: &Playing) -> Vec<Row> {
         // Holding the Xbox button does the same; here it is to be seen.
         row("moon", "Uśpij", Value::None, if s.handheld { tr("Gra czeka w tym miejscu. Obudzisz ją przyciskiem zasilania.") }
             else { tr("Gra czeka. Obudzisz konsolę przyciskiem Xbox lub PS.") }),
-        row("close", "Wyjdź z gry", Value::None, tr(if hard { "Bez Quick Resume w trybie hardcore" } else { "Quick Resume zapisze, gdzie jesteś" })),
+        row("close", "Wyjdź z gry", Value::None, exit_help),
     ];
     if let Some((current, count)) = s.ig.discs {
         let selected = if s.ig.idx == ROW_DISC { s.ig.selected_disc } else { current };
@@ -478,7 +493,7 @@ pub fn play_input(s: &mut State, a: Action) -> bool {
             true
         }
         Action::QuickSave => {
-            if let Some(p) = s.playing.clone().filter(|_| !hard(s)) {
+            if let Some(p) = s.playing.clone().filter(|p| model::supports_states(p.sys) && !hard(s)) {
                 let n = save_state(s, &p);
                 let sub = trf("Przy {0} gry · {1}", &[&p.at, p.title]);
                 s.toast(Art::Icon("save"), &quick_saved(n), &sub, Notice::Plain);
@@ -615,8 +630,8 @@ pub(crate) fn leave(s: &mut State, p: &Playing) {
         s.left_game = true;
         return;
     }
-    let hard = hard(s);
-    if !hard {
+    let resume = model::supports_states(p.sys) && !hard(s);
+    if resume {
         let saves = s.saves_of(p.sys, p.title);
         match saves.iter_mut().find(|x| x.kind == SaveKind::Qr) {
             Some(qr) => qr.at = p.at.clone(),
@@ -624,7 +639,7 @@ pub(crate) fn leave(s: &mut State, p: &Playing) {
         }
     }
     go(s, Screen::Home);
-    let title = tr(if hard { "Gra zakończona" } else { "Quick Resume zapisany" });
+    let title = tr(if resume { "Quick Resume zapisany" } else { "Gra zakończona" });
     let sub = format!("{} · {}", p.title, trf("Grano {0}", &[&p.at]));
     s.toast(Art::Game(p.sys, p.title), title, &sub, Notice::Plain);
 }

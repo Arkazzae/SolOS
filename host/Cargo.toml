@@ -19,6 +19,8 @@ gba = { path = "../cores/gba" }
 nds = { path = "../cores/nds" }
 snes = { path = "../cores/snes" }
 psx = { path = "../cores/psx" }
+psp = { path = "../cores/psp" }
+psp-gl = { path = "../cores/psp-gl" }
 disc = { path = "../shared/disc" }
 # A cartridge kept in a .zip, .rar or .7z.
 archive = { path = "../shared/archive" }

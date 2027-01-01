@@ -116,6 +116,7 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/gba.webp", "image/webp", include_bytes!("../web/img/gba.webp")),
     ("/img/nds.webp", "image/webp", include_bytes!("../web/img/nds.webp")),
     ("/img/ps1.webp", "image/webp", include_bytes!("../web/img/ps1.webp")),
+    ("/img/psp.webp", "image/webp", include_bytes!("../web/img/psp.webp")),
     ("/img/n64.webp", "image/webp", include_bytes!("../web/img/n64.webp")),
     ("/img/pico8.webp", "image/webp", include_bytes!("../web/img/pico8.webp")),
 ];
@@ -286,7 +287,13 @@ fn sweep_folders(games: &Path, saves: &Path) -> usize {
         }
     }
     for console in folders(saves) {
-        removed += folders(&console).iter().map(|game| data::sweep(game)).sum::<usize>();
+        let sys = console.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        for game in folders(&console) {
+            let name = game.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if !data::shared_save(sys, name) {
+                removed += data::sweep(&game);
+            }
+        }
     }
     removed
 }
@@ -561,12 +568,18 @@ const BIOS: &str = "To BIOS, a Sol go nie potrzebuje: plik nie trafił na kartę
 
 /// Why a disc in an archive stays off the card: a game reads its disc sector by sector, which a
 /// compressed archive cannot give (sold/web/panel.js has these words).
-const ARCHIVED_DISC: &str = "Płyty w archiwum konsola nie odczyta: rozpakuj ją i wgraj .chd albo .cue z .bin.";
+const ARCHIVED_DISC: &str = "Rozpakuj obraz płyty i wgraj .iso, .chd albo .cue z .bin.";
 
 /// A large DS card is mapped from its file and must be unpacked.
 const NDS_FILES: &str = "Wgraj rozpakowany plik Nintendo DS (.nds lub .srl).";
 
 fn check_destination(sys: &str, file: &str) -> Result<(), (u16, String)> {
+    if data::shared_save(sys, stem(file)) {
+        return Err((400, "Ta nazwa jest zarezerwowana dla PSP. Zmień nazwę pliku gry.".into()));
+    }
+    if sys == "psp" && extension(file) != "iso" {
+        return Err((415, "PSP obsługuje tylko obrazy .iso.".into()));
+    }
     if sys == "nds" && !crate::games::is_game(&["nds", "srl"], file) {
         return Err((415, NDS_FILES.into()));
     }
@@ -648,16 +661,20 @@ fn follow_parts(parts: Vec<PathBuf>, dir: &Path) {
     }
 }
 
-/// Where a plain disc image that has just arrived in unsorted/ goes: to the PlayStation when its
-/// disc boots as one of its games, else it waits for a console to be chosen.
+/// An ISO can be a PSP or PS1 disc. Leave unknown images for the user to assign.
 fn place_disc(games: &Path, file: &str) -> Result<Place, (u16, String)> {
     let path = games.join(UNSORTED).join(file);
-    if !["iso", "img", "mdf", "bin"].contains(&extension(file).as_str()) || crate::serial::ps1(&path).is_none() {
+    let sys = match extension(file).as_str() {
+        "iso" if crate::serial::psp(&path).is_some() => "psp",
+        "iso" | "img" | "mdf" | "bin" if crate::serial::ps1(&path).is_some() => "ps1",
+        _ => return Ok(Place::Unsorted),
+    };
+    if data::shared_save(sys, stem(file)) {
         return Ok(Place::Unsorted);
     }
-    let dir = games.join(folder(games, "ps1").unwrap_or_default());
+    let dir = games.join(folder(games, sys).unwrap_or_default());
     fs::create_dir_all(&dir).and_then(|_| fs::rename(&path, dir.join(file))).map_err(|e| (500, e.to_string()))?;
-    Ok(Place::Console("ps1", "zawartości"))
+    Ok(Place::Console(sys, "zawartości"))
 }
 
 /// Free and all bytes where the games are.
@@ -709,7 +726,7 @@ fn how_known(web: &Web, sys: &'static str, file: &str, known: Option<&BTreeMap<S
         () if sys == "pico8" => "cart",
         () if fact("chosen") == "1" => "chosen",
         () if fact("name").is_empty() => "none",
-        () if sys == "ps1" => "disc",
+        () if matches!(sys, "ps1" | "psp") => "disc",
         () if stem(file) == fact("name") => "named",
         () if u32::from_str_radix(fact("crc"), 16).is_ok_and(|crc| web.knows_crc(sys, crc)) => "crc",
         () => "name",
@@ -825,10 +842,11 @@ fn state(web: &Web, req: &Request) -> String {
     let tv = |key: &str| data::setting(key).as_deref() != Some("off");
     out += &format!(
         "],\"free\":{free},\"total\":{total},\"gamesSize\":{games_size},\"mediaSize\":{media_size},\"savesSize\":{},\"version\":{},\
-         \"board\":{},\"wifi\":{},\"address\":{},\"cloud\":{},\"cloudWait\":{cloud_wait},\"ra\":{},\"raWait\":{},\"trial\":{},\
+         \"pspStick\":{},\"board\":{},\"wifi\":{},\"address\":{},\"cloud\":{},\"cloudWait\":{cloud_wait},\"ra\":{},\"raWait\":{},\"trial\":{},\
          \"mcpOn\":{mcp_on},\"mcpWait\":{mcp_wait},\"up\":{},\"browsers\":[{}],\"events\":[{}],\"tv\":{{\"wake\":{},\"sleep\":{},\"input\":{}}}}}",
         used(&data::saves()),
         q(env!("CARGO_PKG_VERSION")),
+        data::saves().join("psp/memory-stick").is_dir(),
         q(board.trim_end_matches('\0')),
         net.as_ref().map_or("null".into(), |(ssid, _)| q(ssid)),
         mdns::address().map_or("null".into(), |ip| q(&ip.to_string())),
@@ -1828,7 +1846,7 @@ mod tests {
         let dead = format!(".sol-{}-3.tmp", u32::MAX);
         let live = format!(".sol-{}-3.tmp", std::process::id());
         let swept = ["games/psx", "games/nes", "games/unsorted", "saves/snes/Mario", "saves/gba/Golden Sun"];
-        let kept = ["games/media", "games/Other Folder", "games", "saves", "saves/snes", "saves/snes/Mario/deeper"];
+        let kept = ["games/media", "games/Other Folder", "games", "saves", "saves/snes", "saves/snes/Mario/deeper", "saves/psp/memory-stick"];
         for folder in swept.iter().chain(&kept) {
             fs::create_dir_all(dir.join(folder)).unwrap();
             fs::write(dir.join(folder).join(&dead), b"partial").unwrap();
@@ -2200,6 +2218,32 @@ mod tests {
         // The PlayStation's folder already on the card is its folder.
         assert_eq!(folder(&games, "ps1").as_deref(), Some("psx"));
         assert_eq!(folder(&games, "gba").as_deref(), Some("gba"));
+    }
+
+    #[test]
+    fn uploaded_isos_go_to_their_own_consoles_or_wait_for_a_choice() {
+        use crate::serial::tests::iso;
+        let games = data::scratch("web-place-iso");
+        let waiting = games.join(UNSORTED);
+        fs::create_dir_all(&waiting).unwrap();
+        fs::create_dir_all(games.join("psx")).unwrap();
+        fs::write(waiting.join("one.ISO"), iso(b"UMD_DATA.BIN", b"ULUS-10080|more")).unwrap();
+        fs::write(waiting.join("two.iso"), iso(b"SYSTEM.CNF;1", b"BOOT = cdrom:\\SCUS_941.54;1")).unwrap();
+        fs::write(waiting.join("three.iso"), iso(b"UMD_DATA.BIN", b"bad serial")).unwrap();
+        fs::copy(waiting.join("one.ISO"), waiting.join("Memory-Stick.iso")).unwrap();
+        assert_eq!(place_disc(&games, "one.ISO").unwrap(), Place::Console("psp", "zawartości"));
+        assert_eq!(place_disc(&games, "two.iso").unwrap(), Place::Console("ps1", "zawartości"));
+        assert_eq!(place_disc(&games, "three.iso").unwrap(), Place::Unsorted);
+        assert_eq!(place_disc(&games, "Memory-Stick.iso").unwrap(), Place::Unsorted);
+        assert!(check_destination("psp", "Memory-Stick.iso").is_err());
+        assert!(check_destination("psp", "console-key.iso").is_err());
+        assert!(check_destination("psp", "Game.cso").is_err());
+        assert!(check_destination("psp", "Game.zip").is_err());
+        assert!(check_destination("psp", "Game.ISO").is_ok());
+        assert!(games.join("psp/one.ISO").is_file());
+        assert!(games.join("psx/two.iso").is_file());
+        assert!(waiting.join("three.iso").is_file());
+        fs::remove_dir_all(games).unwrap();
     }
 
     /// A .bin is a disc's track for a .cue that names it in other letters or with the folder it was made in.

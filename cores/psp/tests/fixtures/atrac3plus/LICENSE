@@ -1,0 +1,2 @@
+synthetic.at3 and synthetic.s16 were written by cores/psp/tools/generate-atrac3plus-fixture.py, with
+no recorded audio: CC0-1.0. synthetic.s16 is FFmpeg's decoding of synthetic.at3.

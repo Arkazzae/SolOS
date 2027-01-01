@@ -45,7 +45,7 @@ const fn system(
 }
 
 /// The consoles the game host runs (host/src/core.rs CONSOLES), in their order.
-pub static SYSTEMS: [System; 12] = [
+pub static SYSTEMS: [System; 13] = [
     system("nes", "NES", "NES", "Ośmiobitowy Pionier", "Tu wszystko się zaczęło.", 0x964944, (256, 240), 288.0),
     system("snes", "SNES", "SNES", "Król 16 Bitów", "Złota era kartridży.", 0x715293, (256, 224), 152.0),
     system("md", "Mega Drive", "MD", "Błękitna Błyskawica", "Szybkość ponad wszystko.", 0x116b98, (320, 224), 288.0),
@@ -61,6 +61,10 @@ pub static SYSTEMS: [System; 12] = [
     system("ps1", "PlayStation", "PS1", "Rewolucja na Płycie", "Trzeci wymiar na srebrnym krążku.", 0x576476, (320, 240), 216.0),
     System {
         partial: true,
+        ..system("psp", "PlayStation Portable", "PSP", "PlayStation w Kieszeni", "Gry z płyt UMD na szerokim ekranie.", 0x336789, (480, 272), 360.0)
+    },
+    System {
+        partial: true,
         ..system("n64", "Nintendo 64", "N64", "Potęga 64 Bitów", "Cztery pady, jeden kanapowy turniej.", 0x2f7442, (320, 240), 152.0)
     },
     // A cartridge's picture is its box: 160x205.
@@ -74,15 +78,21 @@ pub fn system_by_id(id: &str) -> &'static System {
     SYSTEMS.iter().find(|s| s.id == id).unwrap_or_else(|| panic!("no system {id}"))
 }
 
+/// PSP games use the profile's Memory Stick and have no emulator snapshots.
+pub fn supports_states(sys: &str) -> bool {
+    sys != "psp"
+}
+
 /// Each console's mark, the chip on its covers (solui's marks: its logo in one colour, white, cut down to what
 /// reads that small): the size it is drawn at, its file twice that.
-const MARKS: [(&str, (u16, u16)); 12] = [
+const MARKS: [(&str, (u16, u16)); 13] = [
     ("nes", (83, 20)),
     ("snes", (83, 14)),
     ("gb", (85, 16)),
     ("gbc", (58, 26)),
     ("gba", (79, 24)),
     ("ps1", (33, 26)),
+    ("psp", (82, 14)),
     ("n64", (29, 26)),
     ("pico8", (78, 14)),
     ("md", (81, 18)),
@@ -533,9 +543,9 @@ pub static FAVS: [(&str, &str); 5] = [
 /// N64 runs only part of the library on a Zero 2 W; these two are the heavy ones.
 pub static SLOW: [(&str, &str); 2] = [("GoldenEye 007", "n64"), ("The Legend of Zelda: Ocarina of Time", "n64")];
 
-/// DS titles can slow down on either device. The listed N64 titles only get a warning on the TV.
+/// DS and PSP titles can slow down on either device. The listed N64 titles only get a warning on the TV.
 pub fn slow_game(handheld: bool, sys: &str, title: &str) -> Option<&'static str> {
-    (sys == "nds" || (!handheld && SLOW.contains(&(title, sys)))).then(|| tr("Może zwalniać na tej konsoli"))
+    (matches!(sys, "nds" | "psp") || (!handheld && SLOW.contains(&(title, sys)))).then(|| tr("Może zwalniać na tej konsoli"))
 }
 
 /// A game in a library list: by its system and title, and the fixture's.
@@ -2301,7 +2311,7 @@ impl Save {
 /// game host's), else the mockup's.
 pub fn saves_at_first(sys: &str, title: &str) -> Vec<Save> {
     if let Some(dir) = crate::games::saves_dir(sys, title) {
-        return saves_on_card(&dir);
+        return saves_on_card(sys, &dir);
     }
     let state = |n, at: &str, seed| Save { at: at.into(), seed, ..Save::new(SaveKind::State(n)) };
     let qr = |at: &str, seed| Save { at: at.into(), seed, ..Save::new(SaveKind::Qr) };
@@ -2423,7 +2433,11 @@ pub fn ppm_head(path: &std::path::Path) -> Option<((u16, u16), Option<u64>)> {
 /// A game's saves on the card, as the game host keeps them (docs/ui.md):
 /// Quick Resume, the cartridge's own save, the states, each with its frame
 /// and the time played then.
-pub fn saves_on_card(dir: &std::path::Path) -> Vec<Save> {
+pub fn saves_on_card(sys: &str, dir: &std::path::Path) -> Vec<Save> {
+    // The profile's Memory Stick lives outside this disc's play-time directory.
+    if sys == "psp" {
+        return Vec::new();
+    }
     let frame = |name: &str| {
         let path = dir.join(format!("{name}.ppm"));
         let (_, secs) = ppm_head(&path)?;
@@ -3386,7 +3400,7 @@ mod tests {
         ] {
             std::fs::write(dir.join(file), data).unwrap();
         }
-        let saves = saves_on_card(&dir);
+        let saves = saves_on_card("snes", &dir);
         std::fs::remove_dir_all(&dir).unwrap();
         let kinds: Vec<SaveKind> = saves.iter().map(|x| x.kind).collect();
         assert_eq!(kinds, [SaveKind::Qr, SaveKind::Sram, SaveKind::State(2), SaveKind::State(1)]);
@@ -3400,7 +3414,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("solui-many-states-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("state-256"), b"state").unwrap();
-        let saves = saves_on_card(&dir);
+        let saves = saves_on_card("snes", &dir);
         assert_eq!(saves.len(), 1, "the 256th state must remain available to load");
         std::fs::remove_dir_all(dir).unwrap();
     }

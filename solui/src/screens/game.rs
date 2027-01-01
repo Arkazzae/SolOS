@@ -282,7 +282,7 @@ fn about(t: &mut Tree, s: &State, g: &GameView, game: &crate::fixture::Game, sav
     }
     let how = match g.sys {
         "nds" => tr("No-Intro, po kodzie gry lub nazwie"),
-        "ps1" => tr("Redump, po numerze płyty"),
+        "ps1" | "psp" => tr("Redump, po numerze płyty"),
         _ => tr("No-Intro, po sumie CRC"),
     };
     let cheevos = match (s.ra.is_some(), set) {
@@ -307,7 +307,11 @@ fn about(t: &mut Tree, s: &State, g: &GameView, game: &crate::fixture::Game, sav
         // Every game played, not only Start's (recent): the game host's own count.
         (tr("Czas gry"), model::time_of(g.sys, g.title).filter(|_| s.history).map_or_else(|| tr("Jeszcze nie grana").to_owned(), model::played)),
         (tr("Ostatnio"), model::days_since(g.sys, g.title).filter(|_| s.history).map_or(String::new(), model::ago)),
-        ("Zapisy", if saves.is_empty() { "Brak".to_owned() } else { saves.len().to_string() }),
+        ("Zapisy", match g.sys {
+            "psp" => "Memory Stick".to_owned(),
+            _ if saves.is_empty() => "Brak".to_owned(),
+            _ => saves.len().to_string(),
+        }),
         (tr("Osiągnięcia"), cheevos),
     ];
     let cols = vec![taffy::prelude::minmax(taffy::prelude::length(0.0), taffy::prelude::fr(1.0)); if s.handheld { 4 } else { 3 }];
@@ -328,6 +332,11 @@ fn about(t: &mut Tree, s: &State, g: &GameView, game: &crate::fixture::Game, sav
 const SAVES_ROWS: usize = 5;
 
 fn saves_tab(t: &mut Tree, s: &State, g: &GameView, saves: &[Save]) {
+    if g.sys == "psp" {
+        let note = tr("Zapisuj i wczytuj grę z jej menu. Zapisy na karcie Memory Stick należą do Twojego profilu. PSP nie obsługuje Quick Resume ani stanów.");
+        t.text("empty-note", css().pad(S6, S6).r(R_PANEL).bg(SURFACE).fs(T_S).color(TEXT_2), note);
+        return;
+    }
     let hard = s.ra_hardcore() && !s.ra_no_set;
     let waiting = saves.iter().filter(|x| x.wait).count();
     let (icon, line) = match &s.cloud {

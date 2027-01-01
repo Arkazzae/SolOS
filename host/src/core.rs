@@ -12,6 +12,7 @@ use std::path::Path;
 use solui::input::Action;
 
 mod p8;
+mod psp;
 
 pub trait Core {
     /// The picture's width and height, now: the Super Nintendo's changes
@@ -44,8 +45,8 @@ pub trait Core {
     }
     /// Runs a frame with these buttons held (Input::pad's bits).
     fn run_frame(&mut self, pad: u32);
-    /// A fatal guest error ends the session and leaves the last working Quick Resume intact.
-    fn fault(&self) -> Option<String> {
+    /// A guest can exit normally or fail. Either ends the session, even in fast forward.
+    fn outcome(&self) -> Option<Result<(), String>> {
         None
     }
     /// A core that can draw on the GPU takes a context of the display's (its own glow bindings
@@ -106,6 +107,10 @@ pub trait Core {
     /// Nintendo's 32 kHz: a frame's is stretched to a refresh's), and whether
     /// it is stereo (left and right in turns) or one channel.
     fn audio(&self) -> (&[i16], bool);
+    /// Both Quick Resume and manual states need a snapshot of the whole machine.
+    fn supports_states(&self) -> bool {
+        true
+    }
     /// The whole machine, for Quick Resume, and back from it.
     fn save_state(&self) -> Vec<u8>;
     fn load_state(&mut self, data: &[u8]) -> Result<(), String>;
@@ -163,8 +168,8 @@ fn local_unix_time() -> u64 {
 }
 
 /// The consoles the host runs, by their ids.
-pub const CONSOLES: [&str; 13] =
-    ["nes", "snes", "md", "gb", "gbc", "gba", "nds", "ps1", "n64", "pico8", "sms", "gg", "pce"];
+pub const CONSOLES: [&str; 14] =
+    ["nes", "snes", "md", "gb", "gbc", "gba", "nds", "ps1", "psp", "n64", "pico8", "sms", "gg", "pce"];
 
 /// A core for a console, by its id, with its game's file: a cartridge read
 /// whole, a disc's image (hundreds of MB) as the game reads its sectors;
@@ -172,6 +177,9 @@ pub const CONSOLES: [&str; 13] =
 pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
     if sys == "ps1" {
         return Ok(Box::new(Ps1::new(path)?));
+    }
+    if sys == "psp" {
+        return Ok(Box::new(psp::Psp::new(path)?));
     }
     if sys == "nds" {
         return Ok(Box::new(Nds::open(path)?));
@@ -754,8 +762,8 @@ impl Core for Nds {
         self.machine.run_frame(buttons(pad, &map));
     }
 
-    fn fault(&self) -> Option<String> {
-        self.machine.fault().map(|fault| format!("nds: {fault}"))
+    fn outcome(&self) -> Option<Result<(), String>> {
+        self.machine.fault().map(|fault| Err(format!("nds: {fault}")))
     }
 
     fn takes_stick(&self) -> bool {

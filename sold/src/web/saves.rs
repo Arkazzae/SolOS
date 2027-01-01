@@ -65,7 +65,7 @@ pub(super) fn all(cloud: bool) -> HashMap<(String, String), Kept> {
         let Ok(console) = sys.file_name().into_string() else { continue };
         for game in fs::read_dir(sys.path()).into_iter().flatten().flatten() {
             let Ok(name) = game.file_name().into_string() else { continue };
-            if name.starts_with('.') {
+            if name.starts_with('.') || data::shared_save(&console, &name) {
                 continue;
             }
             let mut kept = Kept::default();
@@ -94,6 +94,9 @@ pub(super) fn all(cloud: bool) -> HashMap<(String, String), Kept> {
 /// A game named in the request: its folder under the saves.
 fn folder_of(req_dir: Option<&String>, req_file: Option<&String>) -> Result<PathBuf, (u16, String)> {
     let (_, sys, file) = named_game(req_dir, req_file).ok_or((400, "Nie ma takiej gry".to_owned()))?;
+    if sys == "psp" {
+        return Err((400, "wspólne dane gier PSP".into()));
+    }
     Ok(data::saves().join(sys).join(stem(file)))
 }
 
@@ -299,6 +302,13 @@ pub(super) fn remove(dir: &Path, slot: &str) -> Result<(), (u16, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn per_game_slots_never_target_shared_psp_storage() {
+        for name in ["memory-stick.iso", "console-key.iso", "Game.iso"] {
+            assert!(folder_of(Some(&"psp".into()), Some(&name.into())).is_err());
+        }
+    }
 
     #[test]
     fn a_frame_becomes_a_picture_a_browser_can_show() {

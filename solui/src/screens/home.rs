@@ -227,7 +227,11 @@ fn card(t: &mut Tree, s: &State, it: &Item, i: usize, focus: bool) {
             if r.ram && s.in_ram { tr("Wraca od razu").to_owned() } else { trf("Wczytanie z karty, {0}", &[tr(r.load)]) },
         ),
         Item::Recent(r) => {
-            let meta = tr("Od początku. Zapisy są w szczegółach gry.").into();
+            let meta = if r.sys == "psp" {
+                tr("Wczytaj zapis w menu gry.")
+            } else {
+                tr("Od początku. Zapisy są w szczegółach gry.")
+            }.to_owned();
             ("play", tr("Ostatnio grana"), trf("Grano {0}", &[&r.play]), tr("Graj"), meta)
         }
         Item::New(title, sys) => {

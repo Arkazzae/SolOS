@@ -161,6 +161,11 @@ pub fn sha256_file(path: &Path) -> io::Result<String> {
     Ok(hash.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect())
 }
 
+/// Shared PSP storage must never be treated as an individual game's folder.
+pub fn shared_save(console: &str, name: &str) -> bool {
+    console.eq_ignore_ascii_case("psp") && (name.eq_ignore_ascii_case("memory-stick") || name.eq_ignore_ascii_case("console-key"))
+}
+
 /// The saves under a profile's saves directory (saves()), as console/game/file paths: exactly three
 /// levels, regular files only, none starting with a dot (temporary files)
 /// and none ending in .cloud (a version waiting in a conflict).
@@ -190,7 +195,7 @@ pub fn walk_saves(saves: &Path) -> io::Result<Vec<String>> {
             continue;
         }
         for (game, t) in entries(&saves.join(&console))? {
-            if !t.is_dir() {
+            if !t.is_dir() || shared_save(&console, &game) {
                 continue;
             }
             for (file, t) in entries(&saves.join(&console).join(&game))? {
@@ -343,13 +348,13 @@ mod tests {
         let dir = scratch("walk");
         for p in ["snes/Super Mario World/sram", "snes/Super Mario World/qr", "snes/Super Mario World/sram.cloud",
             "snes/Super Mario World/.sram.1.tmp", "gba/Golden Sun/state-1", "gba/Golden Sun/deeper/x", "gba/stray",
-            "stray", ".hidden/g/f"]
+            "stray", ".hidden/g/f", "psp/console-key", "psp/memory-stick/file", "psp/Game/time"]
         {
             let path = dir.join(p);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, b"x").unwrap();
         }
-        let want = ["gba/Golden Sun/state-1", "snes/Super Mario World/qr", "snes/Super Mario World/sram"];
+        let want = ["gba/Golden Sun/state-1", "psp/Game/time", "snes/Super Mario World/qr", "snes/Super Mario World/sram"];
         assert_eq!(walk_saves(&dir).unwrap(), want);
         assert!(walk_saves(&dir.join("missing")).unwrap().is_empty());
     }

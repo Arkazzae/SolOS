@@ -191,6 +191,9 @@ fn hero(t: &mut Tree, s: &State, e: &Entry) {
             Some(sys) if sys.id == "nds" => {
                 Some(tr("Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu."))
             }
+            Some(sys) if sys.id == "psp" => {
+                Some(tr("Obsługa PSP jest eksperymentalna. Niektóre gry mogą zwalniać lub się nie uruchomić."))
+            }
             Some(sys) if sys.partial && !s.handheld => {
                 Some(tr("Ta konsola uciągnie tylko część gier N64. Gry, które zwalniają, mają oznaczenie w przeglądarce gier."))
             }

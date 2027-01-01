@@ -1,4 +1,4 @@
-//! Run the real binary, NES core, EGL presentation and Quick Resume without a physical display.
+//! Run the real binary, its cores, EGL presentation and Quick Resume without a physical display.
 //! The cartridge is a tiny mapper-0 program which paints the universal background red.
 
 use std::fs;
@@ -7,6 +7,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::Duration;
+
+#[path = "../../cores/psp/tests/common/iso_image.rs"]
+mod iso_image;
+#[path = "../../cores/psp/tests/common/module_image.rs"]
+mod module_image;
 
 fn cartridge(root: &Path) -> PathBuf {
     let mut rom = b"NES\x1a\x01\x01\0\0\0\0\0\0\0\0\0\0".to_vec();
@@ -168,6 +173,121 @@ fn the_frontend_and_the_archives_know_the_same_files() {
     assert_eq!(archive::extensions("gg"), Some(["gg", "sms"].as_slice()));
     assert_eq!(solui::games::extensions("gg"), Some(["gg"].as_slice()));
     assert_eq!(archive::extensions("ps1"), None);
+    assert_eq!(solui::games::extensions("psp"), Some(["iso"].as_slice()));
+    assert_eq!(archive::extensions("psp"), None);
+}
+
+/// A PSP program that appends a boot record to the Memory Stick, draws a red band across the LCD
+/// for four vblanks and returns to the kernel.
+fn psp_disc() -> Vec<u8> {
+    use module_image::word;
+    const ENTRY: u32 = 0x0880_4000;
+    let mut elf = module_image::image(ENTRY, false, "Stripe", None, 0xd632_acdb);
+    // Import sceDisplayWaitVblankStart, sceIoOpen, sceIoWrite and sceIoClose.
+    word(&mut elf, 0x16c, ENTRY + 0x100);
+    word(&mut elf, 0x170, ENTRY + 0x128);
+    for (at, name, count, nids, stub) in [(0x200, 0x130, 1, 0x160, 0x180), (0x214, 0x140, 3, 0x164, 0x188)] {
+        word(&mut elf, at, ENTRY + name);
+        elf[at + 8] = 5;
+        elf[at + 10] = count;
+        word(&mut elf, at + 12, ENTRY + nids);
+        word(&mut elf, at + 16, ENTRY + stub);
+    }
+    elf[0x230..0x23a].copy_from_slice(b"sceDisplay");
+    elf[0x240..0x250].copy_from_slice(b"IoFileMgrForUser");
+    for (i, nid) in [0x984c_27e7, 0x109f_50bc, 0x42ec_03ac, 0x810c_4bc3].into_iter().enumerate() {
+        word(&mut elf, 0x260 + i * 4, nid);
+    }
+    let path = b"ms0:/PSP/SAVEDATA/BOOT.BIN\0";
+    elf[0x1d0..0x1d0 + path.len()].copy_from_slice(path);
+    // Place the program after the import table, leaving the ELF module info intact.
+    word(&mut elf, 24, ENTRY + 0x1a0);
+    word(&mut elf, 0x1c4, ENTRY + 0x1a0);
+    word(&mut elf, 68, 0x300);
+    let jal = |stub: u32| 0x0c00_0000 | ((ENTRY + stub) >> 2);
+    let code = [
+        0x03e0_8021, // move s0, ra
+        0x3c04_0880, // lui a0, 0x0880
+        0x3484_40d0, // ori a0, a0, 0x40d0 (path)
+        0x2405_0302, // li a1, WRONLY | CREAT | APPEND
+        jal(0x188),  // sceIoOpen
+        0x2406_01ff, // li a2, 0777
+        0x0040_8821, // move s1, v0 (file descriptor)
+        0x0220_2021, // move a0, s1
+        0x3c05_0880, // lui a1, 0x0880
+        0x34a5_4044, // ori a1, a1, 0x4044 (module name)
+        jal(0x190),  // sceIoWrite
+        0x2406_0006, // li a2, 6
+        jal(0x198),  // sceIoClose
+        0x0220_2021, // move a0, s1
+        0x2411_0004, // li s1, 4
+        0x3c08_0404, // frame: lui t0, 0x0404 (row 128, 512 pixels to a row)
+        0x3509_8000, // ori t1, t0, 0x8000 (row 144)
+        0x240a_00ff, // li t2, 255 (red)
+        0xad0a_0000, // pixel: sw t2, 0(t0)
+        0x2508_0004, // addiu t0, t0, 4
+        0x1509_fffd, // bne t0, t1, pixel
+        0,
+        jal(0x180),  // sceDisplayWaitVblankStart
+        0,
+        0x2631_ffff, // addiu s1, s1, -1
+        0x1620_fff5, // bnez s1, frame
+        0,
+        0x0200_0008, // jr s0
+        0x2402_0000, // li v0, 0
+    ];
+    for (i, instruction) in code.into_iter().enumerate() {
+        word(&mut elf, 0x2a0 + i * 4, instruction);
+    }
+    iso_image::image(&elf, None)
+}
+
+#[test]
+fn psp_boots_a_disc_restarts_and_returns_without_machine_states() {
+    let root = std::env::temp_dir().join(format!("solhost-psp-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    fs::create_dir_all(&root).unwrap();
+    let game = root.join("Stripe.iso");
+    fs::write(&game, psp_disc()).unwrap();
+    let mut host = Command::new(env!("CARGO_BIN_EXE_solhost"))
+        .arg("psp").arg(&game)
+        .env("SOL_PLAYING", root.join("playing")).env("SOLUI_DEVICE", "tsp").env("SOL_DISPLAY", "offscreen")
+        .env("SOLHOST_SOUND", "0").env("SOLHOST_DATA", &root).env("SOLHOST_SAVES", root.join("saves"))
+        .env("SOLHOST_START", "resume").env("SOLHOST_QR", "1").env("SOLHOST_STATES", "1")
+        .env("SOLHOST_MENU", "1").env("SOLHOST_MENU_AT", "1").env("SOLHOST_QUICK_SAVE_AT", "1")
+        .env("SOLHOST_FRAMES", "10").env("SOLHOST_SHOT", root.join("late.ppm")).env("SOLHOST_SHOT_FRAME", "10")
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
+        .spawn().unwrap();
+    let _watch = watchdog(host.id(), 60);
+    let mut stdout = BufReader::new(host.stdout.take().unwrap());
+    let mut line = String::new();
+    if stdout.read_line(&mut line).unwrap() == 0 {
+        let output = host.wait_with_output().unwrap();
+        panic!("host ended before the PSP menu: {}", String::from_utf8_lossy(&output.stderr));
+    }
+    let menu: Vec<_> = line.trim_end().split('\t').collect();
+    assert_eq!(menu.first(), Some(&"system-menu"), "{line}");
+    assert_eq!(&menu[2..4], ["480", "272"]);
+    let frame = fs::read(menu[1]).unwrap();
+    let pixels = &frame[frame.len() - 480 * 272 * 3..];
+    let middle = (136 * 480 + 240) * 3;
+    assert_eq!(&pixels[middle..middle + 3], [255, 0, 0]);
+    assert_eq!(&pixels[..3], [0, 0, 0]);
+    let psp = root.join("saves/psp");
+    let file = psp.join("memory-stick/PSP/SAVEDATA/BOOT.BIN");
+    assert_eq!(fs::read(&file).unwrap(), b"Stripe");
+    host.stdin.take().unwrap().write_all(b"save\nreset\n").unwrap();
+    line.clear();
+    stdout.read_line(&mut line).unwrap();
+    assert_eq!(line, "save-failed\n");
+    let output = host.wait_with_output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(!root.join("late.ppm").exists(), "the guest exited before the host's frame limit");
+    assert_eq!(fs::read(file).unwrap(), b"StripeStripe");
+    assert!(psp.join("console-key").is_file());
+    assert!(psp.join("Stripe/time").is_file());
+    assert_eq!(fs::read_dir(psp.join("Stripe")).unwrap().count(), 1, "only play time");
+    fs::remove_dir_all(root).unwrap();
 }
 
 #[test]

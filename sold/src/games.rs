@@ -29,7 +29,7 @@ pub fn mounted_root() -> Result<PathBuf, String> {
 /// A PICO-8 cartridge has two extensions, .p8.png (a plain .png is none). A
 /// console's own extension is first: the Game Boys read each other's files,
 /// and an upload goes to the console it is the first of (web.rs).
-pub const CONSOLES: [(&str, &[&str], &[&str]); 14] = [
+pub const CONSOLES: [(&str, &[&str], &[&str]); 15] = [
     ("nes", &["nes", "famicom"], &["nes"]),
     ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "megadrive", "genesis"], &["md", "gen", "smd", "bin"]),
@@ -43,6 +43,7 @@ pub const CONSOLES: [(&str, &[&str], &[&str]); 14] = [
     ("psp", &["psp"], &["iso"]),
     ("n64", &["n64"], &["z64", "n64", "v64", "u64"]),
     ("pce", &["pce", "pcengine", "tg16"], &["pce"]),
+    ("saturn", &["saturn", "segasaturn"], &["iso", "bin", "chd"]),
     ("pico8", &["pico8", "pico-8", "p8"], &["p8.png", "p8"]),
 ];
 
@@ -76,7 +77,7 @@ fn lone_bin(file: &str, named: &[String]) -> bool {
 }
 
 /// The consoles' names in the card's guide (prepare).
-const NAMES: [(&str, &str); 14] = [
+const NAMES: [(&str, &str); 15] = [
     ("nes", "NES i Famicom"),
     ("snes", "SNES i Super Famicom"),
     ("md", "Mega Drive i Genesis"),
@@ -90,6 +91,7 @@ const NAMES: [(&str, &str); 14] = [
     ("psp", "PlayStation Portable"),
     ("n64", "Nintendo 64"),
     ("pce", "PC Engine"),
+    ("saturn", "Sega Saturn"),
     ("pico8", "PICO-8"),
 ];
 
@@ -151,7 +153,7 @@ fn guide_pl(games: &Path) -> String {
          Obok gry lub archiwum umieść odpowiednio sufami.rom lub bsx.rom.\n\
          Drugi kartridż do Gra.st nazwij Gra.slot-b.\n\n\
          Gry z kartridży mogą leżeć też w archiwach .zip, .rar i .7z, po jednej\n\
-         grze w archiwum. Gry Nintendo DS i obrazy płyt PS1 i PSP muszą być rozpakowane.\n\n\
+         grze w archiwum. Gry Nintendo DS i obrazy płyt PS1, PSP i Saturna muszą być rozpakowane.\n\n\
          Płyty PlayStation .cue leżą razem ze swoimi plikami .bin. Gra na kilku\n\
          płytach dostaje własny folder w {ps1}, z płytami i plikiem .m3u, który je\n\
          wymienia, np. {ps1}/Final Fantasy VII/Final Fantasy VII (Europe).m3u.\n\n\
@@ -180,7 +182,7 @@ fn guide_en(games: &Path) -> String {
          Put sufami.rom or bsx.rom respectively beside the game or its archive.\n\
          For a second cartridge with Game.st, use Game.slot-b.\n\n\
          Cartridge games may also be in .zip, .rar and .7z archives, one game to\n\
-         an archive. Unpack Nintendo DS games and PS1 and PSP discs.\n\n\
+         an archive. Unpack Nintendo DS games and discs for PS1, PSP and Saturn.\n\n\
          PlayStation .cue discs sit next to their .bin files. A game on several\n\
          discs gets a folder of its own in {ps1}, with the discs and an .m3u file\n\
          listing them, e.g. {ps1}/Final Fantasy VII/Final Fantasy VII (Europe).m3u.\n\n\
@@ -350,7 +352,7 @@ mod tests {
         let dirs = fs::read_dir(&games).unwrap().flatten().filter(|e| e.path().is_dir());
         let mut dirs: Vec<String> = dirs.map(|e| e.file_name().into_string().unwrap()).collect();
         dirs.sort();
-        assert_eq!(dirs, ["gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pce", "pico8", "psp", "psx", "sms", "snes"]);
+        assert_eq!(dirs, ["gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pce", "pico8", "psp", "psx", "saturn", "sms", "snes"]);
         let guide = fs::read_to_string(games.join(GUIDE)).unwrap();
         assert!(guide.contains("\n  nds       Nintendo DS           .nds .srl\n"), "{guide}");
         assert!(guide.contains("\n  psp       PlayStation Portable  .iso\n"), "{guide}");
@@ -497,7 +499,7 @@ mod tests {
             }
             match archive::extensions(sys) {
                 Some(known) => assert_eq!(known, exts, "{sys}"),
-                None => assert!(matches!(sys, "ps1" | "nds" | "psp")),
+                None => assert!(matches!(sys, "ps1" | "nds" | "psp" | "saturn")),
             }
         }
     }

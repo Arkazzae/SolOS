@@ -11,6 +11,8 @@ interface Exports {
   attach(key: number, keyLen: number, data: number, len: number): void;
   open(sys: number, sysLen: number, rom: number, romLen: number): number;
   open_ps1(len: number): number;
+  open_saturn(len: number): number;
+  is_saturn_disc(len: number): number;
   open_nds(rom: number, romLen: number): number;
   close(): void;
   run_frame(pad1: number, pad2: number, pad3: number, pad4: number): void;
@@ -94,15 +96,22 @@ export class Machine {
     return machine;
   }
 
+  /** Probe a compressed CD on a fresh instance, before choosing a system. */
+  static async isSaturnDisc(module: WebAssembly.Module, bytes: Uint8Array): Promise<boolean> {
+    const probe = await Machine.load(module);
+    probe.disc = bytes;
+    return !!probe.x.is_saturn_disc(bytes.length);
+  }
+
   /** Powers on a game on a console (systems.ts's ids); throws why not. */
   open(system: string, rom: Uint8Array, media: Record<string, Uint8Array> = {}): void {
     for (const [name, data] of Object.entries(media)) {
       this.pass(encode.encode(name), (k, n) => this.pass(data, (p, len) => this.x.attach(k, n, p, len)));
     }
     let result: number;
-    this.disc = system === 'ps1' ? rom : undefined;
+    this.disc = system === 'ps1' || system === 'saturn' ? rom : undefined;
     if (this.disc) {
-      result = this.x.open_ps1(this.disc.length);
+      result = system === 'saturn' ? this.x.open_saturn(this.disc.length) : this.x.open_ps1(this.disc.length);
     } else if (system === 'nds') {
       // DS cards can be 512 MiB. open_nds takes ownership of this allocation even on failure.
       const ptr = this.x.alloc(rom.length);
@@ -129,7 +138,7 @@ export class Machine {
   /** Runs a frame with each player's buttons held (bits of Pad). */
   runFrame(pads: readonly number[]): void {
     this.x.run_frame(pads[0] ?? 0, pads[1] ?? 0, pads[2] ?? 0, pads[3] ?? 0);
-    if (this.ds && this.x.fault()) throw new Error(this.outText());
+    if (this.x.fault()) throw new Error(this.outText());
   }
 
   get width(): number {

@@ -51,6 +51,10 @@ const IDENTITY: Readonly<Record<SystemId, Identity>> = {
     hue: '#844b80',
     epic: { en: 'Dual Screen', pl: 'Podwójny Ekran' },
   },
+  saturn: {
+    hue: '#494f91',
+    epic: { en: 'Twin Processors', pl: 'Dwa procesory' },
+  },
   ps1: {
     hue: '#576476',
     epic: { en: 'Disc Revolution', pl: 'Rewolucja na Płycie' },

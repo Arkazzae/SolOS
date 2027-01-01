@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'n64' | 'pce' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'saturn' | 'n64' | 'pce' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -68,6 +68,13 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     id: 'nds', short: 'DS', name: 'Nintendo DS', full: 'Nintendo DS', extensions: ['nds', 'srl'], players: 1,
     buttons: [...NINTENDO, [Pad.north, 'X'], [Pad.west, 'Y'], [Pad.l1, 'L'], [Pad.r1, 'R']],
   },
+  saturn: {
+    id: 'saturn', short: 'SAT', name: 'Sega Saturn', full: 'Sega Saturn', extensions: ['iso', 'bin', 'chd'], players: 2,
+    buttons: [
+      [Pad.west, 'A'], [Pad.south, 'B'], [Pad.east, 'C'], [Pad.l1, 'X'], [Pad.north, 'Y'], [Pad.r1, 'Z'],
+      [Pad.l2, 'L'], [Pad.r2, 'R'], [Pad.start, 'Start'],
+    ],
+  },
   ps1: {
     id: 'ps1', short: 'PS1', name: 'PlayStation', full: 'PlayStation', extensions: ['chd', 'iso', 'bin', 'img'], players: 2,
     buttons: [[Pad.south, '×'], [Pad.east, '○'], [Pad.west, '□'], [Pad.north, '△'],
@@ -89,7 +96,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'n64', 'pce', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'saturn', 'n64', 'pce', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
@@ -118,10 +125,15 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
   if (ext === 'p8' || ext === 'p8.png') return 'pico8';
   if (ext === 'nds' || ext === 'srl') return 'nds';
   if (ext === 'chd') {
-    // CD CHDs have 2448-byte units (sector plus subcode).
+    // CD CHDs have 2448-byte units. The library checks the compressed first sector for Saturn.
     if (rom.length < 124 || !matchAt(rom, 0, 'MComprHD')) return null;
     const header = new DataView(rom.buffer, rom.byteOffset, 124);
     return header.getUint32(12) === 5 && header.getUint32(60) === 2448 ? 'ps1' : null;
+  }
+  if (ext === 'iso' || ext === 'bin') {
+    const saturn = (at: number) => matchAt(rom, at, 'SEGA SEGASATURN ');
+    if ((rom.length % 2048 === 0 && saturn(0)) ||
+        (rom.length % 2352 === 0 && (saturn(16) || saturn(24)))) return 'saturn';
   }
   if (ext === 'iso' || ext === 'img' || ext === 'bin') {
     // Identify PlayStation data tracks before trying Mega Drive .bin images.

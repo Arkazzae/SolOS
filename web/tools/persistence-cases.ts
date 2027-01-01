@@ -219,6 +219,65 @@ async function pcEngine(): Promise<void> {
   }
 }
 
+// The Saturn BIOS test disc. Its SH-2 program increments the first byte of backup RAM once per boot.
+async function saturn(): Promise<void> {
+  const iso = new Uint8Array(32 * 2048);
+  const bytes = new DataView(iso.buffer);
+  iso.set(new TextEncoder().encode('SEGA SEGASATURN '));
+  iso.set(new TextEncoder().encode('JTUBKAEL'), 0x40);
+  bytes.setUint32(0xe0, 0x1000);
+  bytes.setUint32(0xe4, 0x06004000);
+  bytes.setUint32(0xec, 0x06001e00);
+  // Load the address into r1, read the byte into r0, increment, store and sleep.
+  [0xd102, 0x6010, 0x7001, 0x2100, 0x001b, 0x0009].forEach((word, i) => bytes.setUint16(0xe00 + 2 * i, word));
+  bytes.setUint32(0xe0c, 0x00180001);
+  const raw = new Uint8Array(32 * 2352);
+  for (let i = 0; i < 32; i++) {
+    const at = i * 2352;
+    raw.fill(0xff, at + 1, at + 11);
+    raw[at + 15] = 1;
+    raw.set(iso.subarray(i * 2048, (i + 1) * 2048), at + 16);
+  }
+  check(detect('track.bin', raw) === 'saturn', 'raw Saturn track not recognised');
+  const { game } = await store.add(new File([iso], 'saturn.ISO'));
+  check(game.system === 'saturn', 'wrong console for Saturn ISO');
+  const speaker = await Speaker.start();
+  try {
+    const backup = new Uint8Array(32768);
+    backup[0] = 0x40;
+    await store.putSram(game.id, backup);
+    for (const step of ['boot', 'resume', 'slot'] as const) {
+      const current = await store.game(game.id);
+      check(current, 'Saturn disc missing');
+      const { session, said, done } = await openSession(current, speaker);
+      try {
+        check(session.resumed === (step !== 'boot'), 'unexpected Saturn resume status');
+        if (step === 'boot') {
+          await drive(session, 200);
+          check(await session.saveSlot(), 'Saturn slot save failed');
+          check((await store.sram(game.id))?.[0] === 0x41, 'Saturn backup RAM was not loaded');
+          await session.restart();
+        }
+        if (step === 'slot') check(await session.loadSlot(), 'Saturn slot restore failed');
+        await drive(session, 200);
+        check(!said.failed.length && await session.leave(), 'Saturn exit failed');
+      } finally {
+        session.stop();
+        done();
+      }
+      const saved = await store.game(game.id);
+      check(saved?.resume && saved.shot, 'Saturn Quick Resume picture missing');
+      const ram = await store.sram(game.id);
+      check(ram?.length === 32768 && ram[0] === (step === 'slot' ? 0x41 : 0x42), 'wrong Saturn boot count after ' + step);
+      // Make the next boot distinguishable from a successful restore of the whole machine.
+      if (step === 'boot') await store.putSram(game.id, backup);
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
+}
+
 // The host's single-file ISO fixture. PSX.EXE loops in place.
 async function playStation(): Promise<void> {
   const iso = new Uint8Array(20 * 2048);
@@ -819,6 +878,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['transaction abort rejects and allows retry', abortedWrite],
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],
+    ['Saturn ISO, BIN, backup RAM, slot and Quick Resume', saturn],
     ['PlayStation disc, memory card, restart, slot and Quick Resume', playStation],
     ['Nintendo 64 input, byte orders, video, SRAM, slot and Quick Resume', nintendo64],
     ['PC Engine HuCard, Run, SRAM, slot and Quick Resume', pcEngine],

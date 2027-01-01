@@ -12,6 +12,12 @@ pub struct WorkerDisc {
     at: u64,
 }
 
+/// Inspect just the first sector of a CD on library import.
+#[unsafe(no_mangle)]
+pub extern "C" fn is_saturn_disc(len: u32) -> i32 {
+    ::disc::is_saturn(WorkerDisc::new(len)) as i32
+}
+
 impl WorkerDisc {
     pub fn new(len: u32) -> Self {
         Self { len, at: 0 }

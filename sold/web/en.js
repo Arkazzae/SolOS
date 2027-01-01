@@ -6,6 +6,8 @@
 
 const EN_WEB = {
   'Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu.': 'Move the stylus with the sticks or hold LT and use the D-pad. Press RT to touch the screen.',
+  'Dwa procesory': 'Twin Processors',
+  'Gry z płyt CD.': 'Games on CD.',
   'Kieszonkowy Salon Gier': 'Pocket Arcade',
   'Gry z kart HuCard.': 'HuCard games.',
   'Wgraj rozpakowany plik Nintendo DS (.nds lub .srl).': 'Upload an unpacked Nintendo DS file (.nds or .srl).',
@@ -211,7 +213,7 @@ const EN_WEB = {
   'Przeciągnij gry tutaj': 'Drag games here',
   'albo kliknij, żeby wybrać pliki. ': 'or click to choose files. ',
   'Konsola rozpozna każdą grę i odłoży ją do folderu jej konsoli.': 'The console recognises each game and puts it in its console\'s folder.',
-  'ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), PSP (.iso), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Do gier Sufami Turbo i Satellaview dołącz odpowiednio sufami.rom lub bsx.rom.': 'ROMs, also in .zip, .rar and .7z archives, PlayStation disc images (.chd, .cue with .bin, .iso, .img, .pbp), PSP (.iso), PICO-8 cartridges (.p8.png). Upload Nintendo DS games (.nds, .srl) unpacked. Include sufami.rom for Sufami Turbo or bsx.rom for Satellaview.',
+  'ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), PSP (.iso), Sega Saturn (.iso, .bin, .chd), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Do gier Sufami Turbo i Satellaview dołącz odpowiednio sufami.rom lub bsx.rom.': 'ROMs, also in .zip, .rar and .7z archives, PlayStation disc images (.chd, .cue with .bin, .iso, .img, .pbp), PSP (.iso), Sega Saturn (.iso, .bin, .chd), PICO-8 cartridges (.p8.png). Upload Nintendo DS games (.nds, .srl) unpacked. Include sufami.rom for Sufami Turbo or bsx.rom for Satellaview.',
   '{0} czeka w unsorted/': '{0} is waiting in unsorted/',
   'Konsola nie poznała pliku po rozszerzeniu. Wybierz konsolę, a plik trafi do jej folderu.': 'The console did not know the file by its extension. Choose a console and the file goes to its folder.',
   'Konsola dla {0}': 'Console for {0}',

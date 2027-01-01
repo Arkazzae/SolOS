@@ -6,7 +6,7 @@ browser in Svelte. The player adds their own game files. The library and persona
 Two-player NES rooms exchange controller input and temporary machine states through a Rust relay. The app is self-hostable
 ([web/README.md](../web/README.md)).
 
-The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md), [Nintendo 64](n64.md), [PlayStation](psx.md), [PC Engine](pce.md) and
+The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md), [Nintendo 64](n64.md), [PlayStation](psx.md), [Sega Saturn](saturn.md), [PC Engine](pce.md) and
 PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
 Both Sega diagnostics were also imported through the file picker and played after an offline reload
 in Chromium. Holding Z turned each picture green, and Quick Resume kept that frame at the console’s
@@ -71,11 +71,12 @@ and everything else come with the page. The release WebAssembly module with all 
 message) wait at `out`/`out_len` until the next such call. A core's panic goes to the browser's console through
 an imported `sol.log`.
 
-For PlayStation the library stores the disc as a Blob in IndexedDB. The page transfers its
-buffer to the game worker, which calls `open_ps1(len)`. The shared CD reader calls back
+For PlayStation and Saturn the library stores the disc as a Blob in IndexedDB. The page transfers its
+buffer to the game worker, which calls `open_ps1(len)` or `open_saturn(len)`. The shared CD reader calls back
 through `sol.read_disc(offset, dest, len)` to copy only the requested bytes into WebAssembly.
 The full disc must fit in the worker's memory. CHD v5 carries the track table. An ISO, BIN
-or IMG supplies one data track with 2048 or 2352 bytes per sector.
+or IMG supplies one data track with 2048 or 2352 bytes per sector. Saturn uses ISO or BIN.
+For CHD imports the shared CD reader checks the first sector for the Saturn hardware ID.
 
 Each core is a thin adapter (`src/cores/`) that gives the page the picture a TV or the handheld's screen showed:
 
@@ -89,6 +90,7 @@ Each core is a thin adapter (`src/cores/`) that gives the page the picture a TV 
 | Game Gear | 160×144 LCD window, full TV picture in Master System mode | square, 8:7 in Master System mode | 59.92 | stereo, 48 kHz | 1 |
 | Game Boy, Game Boy Color | 160×144: four shades in the original's green, or the Color's RGB555 | square | 59.73 | stereo, 48 kHz | 1 |
 | Game Boy Advance | 240×160 | square | 59.73 | stereo, 48 kHz | 1 |
+| Sega Saturn | variable, usually 320 or 352 pixels wide | adjusted for 4:3 | 60 NTSC, 50 PAL | stereo, 44.1 kHz | 2 digital |
 | PlayStation | variable, typically 320×240 | adjusted for 4:3 | 60 | stereo, 44.1 kHz | 2 digital |
 | Nintendo 64 | variable VI output, usually 320×240 | adjusted for 4:3 | 60 NTSC, 50 PAL | stereo, 48 kHz | 4 |
 | PC Engine | variable HuCard display, typically 256×240 | 8:7, 6:7 or 4:7 | 60.05 at 262 lines | stereo, 48 kHz | 4 |
@@ -153,6 +155,11 @@ Measured 2026-11-23, 600 frames each:
 | Mega Drive | make-test-rom | same | 2179 / 3012 |
 | PICO-8 | orbit | same | 57763 / 89882 |
 
+Saturn's bumpmap and cloth demos and Sonic R's first data track matched the native picture,
+audio and state length over 600 frames each. Chromium resumed ISO, BIN and CHD after
+offline reloads. A generated disc increments a backup RAM byte at power-on so the browser
+test can distinguish a fresh boot from Quick Resume and a manual slot restore.
+
 Wipeout on CHD matched the native picture, audio and state length over 600 frames and
 resumed after an offline reload in Chromium. A small generated ISO tests the memory
 card, restart, a manual slot and Quick Resume without requiring a game file.
@@ -196,7 +203,7 @@ times what a game needs.
   (120 Hz, 144 Hz) frames run as the elapsed time holds, at the console's own rate. If the worker falls far
   behind, the page drops the time instead of rushing to catch up.
 - **Fast forward**, as the console's *Przyspieszenie*: the menu's choice (off, 2×, 4×, no limit) for the rest
-  of the session, or no limit while Tab or a pad's RT is held (except on DS, N64 and PlayStation). A refresh asks
+  of the session, or no limit while Tab or a pad's RT is held (except on DS, N64, Saturn and PlayStation). A refresh asks
   for that many times the frames, no limit for 16, with a budget of 70 % of a refresh: the worker runs a frame
   after the first only while one as long as the last still ends within it, so a slow machine keeps every
   refresh. Only the last frame's sound goes to the worklet, so the ring keeps its level and the sound its
@@ -227,7 +234,7 @@ keyed `<profile>/<game>`.
 | `games` | filename-based name and tags, console, size, date added, Sega cartridge CRC and a PICO-8 PNG cartridge's own picture | on add, or the first read of an older Sega record |
 | `roms` | the game and optional companion files under a separate `media/<game>` key | on add |
 | `progress` | a profile's game: when played, last frame as PNG, whether a Quick Resume state or a slot exists, favourite | on play, with each snapshot, a star |
-| `saves` | battery RAM, flash, EEPROM, PICO-8's cartdata or a 128 KiB PlayStation memory card | every 5 s if it changed, and when the menu opens |
+| `saves` | battery RAM, flash, EEPROM, PICO-8's cartdata, 32 KiB of Saturn backup RAM or a 128 KiB PlayStation memory card | every 5 s if it changed, and when the menu opens |
 | `resume` | the whole machine, for Quick Resume | every minute, when the tab is hidden, when leaving the game |
 | `slots` | the menu's save state, one per game | from the menu |
 

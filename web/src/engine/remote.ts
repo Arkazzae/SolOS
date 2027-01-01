@@ -55,7 +55,7 @@ export class Remote {
     return new Promise<T>((resolve, reject) => {
       this.calls.set(id, { resolve: resolve as (value: unknown) => void, reject });
       // The worker owns the disc or DS cartridge until close. Avoid duplicating large images.
-      const transfer = message.kind === 'open' && (message.system === 'nds' || message.system === 'ps1')
+      const transfer = message.kind === 'open' && (message.system === 'nds' || message.system === 'ps1' || message.system === 'saturn')
         && message.rom.buffer instanceof ArrayBuffer
         ? [message.rom.buffer] : [];
       this.worker.postMessage({ ...message, id }, transfer);

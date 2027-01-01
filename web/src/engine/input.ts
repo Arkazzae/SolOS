@@ -30,7 +30,7 @@ export function keyFor(bit: number): string {
   return code ? code.replace(/^(Key|Digit)/, '').replace(/(Left|Right)$/, '') : '';
 }
 
-/** Fast forward while held: Tab, or a pad's RT outside DS, PS1 and N64 games. */
+/** Fast forward while held: Tab, or a pad's RT outside DS, PS1, Saturn and N64 games. */
 const FAST_KEY = 'Tab';
 /** How far a stick goes before it is a direction. */
 const STICK = 0.5;
@@ -73,7 +73,7 @@ function n64Stick(axes: readonly number[], keys: number): number {
 
 export interface Poll {
   sticks?: number[];
-  /** Each player's buttons held, including RT on the DS, PS1 and N64; the keyboard in the first when it plays. */
+  /** Each player's buttons held, including RT on the DS, PS1, Saturn and N64; the keyboard in the first when it plays. */
   pads: number[];
   /** Fast forward held: Tab, or RT on any pad. */
   fast: boolean;
@@ -90,9 +90,9 @@ export class Input {
   private playing = false;
   system: SystemId | null = null;
 
-  /** RT presses the stylus on DS, C-right on N64 or R2 on PlayStation. */
+  /** RT presses the stylus on DS, C-right on N64 R2 on PlayStation or R on Saturn. */
   private get usesTriggers(): boolean {
-    return this.system === 'nds' || this.system === 'n64' || this.system === 'ps1';
+    return this.system === 'nds' || this.system === 'n64' || this.system === 'ps1' || this.system === 'saturn';
   }
 
   private stickKeys = 0;

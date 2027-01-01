@@ -749,7 +749,7 @@ fn sync_with(store: &dyn Store, remote: &BTreeMap<String, Remote>, places: &Plac
     let mut tally = Tally::default();
     let mut local = BTreeMap::new();
     let mut unread = BTreeSet::new();
-    for path in data::walk_saves(&places.saves)? {
+    for path in data::walk_saves(&places.saves, false)? {
         // Without its hash a save is neither on the card nor off it: it waits for the next sync.
         match fs::read(places.saves.join(&path)) {
             Ok(bytes) => {
@@ -1035,8 +1035,9 @@ mod tests {
         assert!(parse_list(&line.replace(&"ab".repeat(32), "bad hash")).is_err());
         assert!(check_save_path("snes/G/sram").is_ok());
         assert!(check_save_path("psp/Game/time").is_ok());
+        assert!(check_save_path("gamecube/Game/state-1").is_ok());
         for path in ["snes/G/sram.cloud", "snes/G/sram/extra", "snes/G", "/etc/passwd", "../cloud/config",
-            "psp/memory-stick/save", "psp/console-key/sram"] {
+            "psp/memory-stick/save", "psp/console-key/sram", "gamecube/card-a.raw", "gamecube/CARD-A.RAW/qr"] {
             assert!(check_save_path(path).is_err(), "{path}");
         }
     }

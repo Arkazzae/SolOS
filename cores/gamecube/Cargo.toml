@@ -1,0 +1,14 @@
+[package]
+name = "gamecube"
+version = "0.1.0"
+edition = "2024"
+description = "GameCube emulation core and PowerPC diagnostics for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+savestate = { path = "../../shared/savestate" }
+
+# Host-side, read-only disc access (ISO, RVZ); the core keeps all file I/O outside its API.
+[dev-dependencies]
+disc = { path = "../../shared/disc" }

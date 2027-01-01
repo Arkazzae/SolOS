@@ -24,7 +24,7 @@ pub struct System {
     pub tile: f32,
     /// What the official name leaves out (the arcade's boards).
     pub sub: &'static str,
-    /// Only part of its games run on the Zero 2 W.
+    /// Only part of its games run on the target hardware.
     pub partial: bool,
     /// Its games are in libretro's tables, so one can be matched by hand
     /// (PICO-8's are not: a cartridge's name and picture are its own).
@@ -45,7 +45,7 @@ const fn system(
 }
 
 /// The consoles the game host runs (host/src/core.rs CONSOLES), in their order.
-pub static SYSTEMS: [System; 15] = [
+pub static SYSTEMS: [System; 16] = [
     system("nes", "NES", "NES", "Ośmiobitowy Pionier", "Tu wszystko się zaczęło.", 0x964944, (256, 240), 288.0),
     system("snes", "SNES", "SNES", "Król 16 Bitów", "Złota era kartridży.", 0x715293, (256, 224), 152.0),
     system("md", "Mega Drive", "MD", "Błękitna Błyskawica", "Szybkość ponad wszystko.", 0x116b98, (320, 224), 288.0),
@@ -76,6 +76,10 @@ pub static SYSTEMS: [System; 15] = [
         tables: false,
         ..system("saturn", "Sega Saturn", "SAT", "Dwa procesory", "Gry z płyt CD.", 0x494f91, (320, 224), 216.0)
     },
+    System {
+        partial: true,
+        ..system("gamecube", "Nintendo GameCube", "GC", "Fioletowa Kostka", "Gry Nintendo na małych płytach.", 0x554794, (640, 480), 288.0)
+    },
     // A cartridge's picture is its box: 160x205.
     System {
         tables: false,
@@ -94,22 +98,23 @@ pub fn supports_states(sys: &str) -> bool {
 
 /// Each console's mark, the chip on its covers (solui's marks: its logo in one colour, white, cut down to what
 /// reads that small): the size it is drawn at, its file twice that.
-const MARKS: [(&str, (u16, u16)); 15] = [
+const MARKS: [(&str, (u16, u16)); 16] = [
     ("nes", (83, 20)),
     ("snes", (83, 14)),
+    ("md", (81, 18)),
+    ("sms", (70, 26)),
     ("gb", (85, 16)),
     ("gbc", (58, 26)),
     ("gba", (79, 24)),
+    ("gg", (78, 26)),
+    ("nds", (61, 26)),
     ("ps1", (33, 26)),
     ("psp", (82, 14)),
     ("n64", (29, 26)),
     ("pce", (72, 20)),
     ("saturn", (80, 20)),
+    ("gamecube", (36, 26)),
     ("pico8", (78, 14)),
-    ("md", (81, 18)),
-    ("sms", (70, 26)),
-    ("gg", (78, 26)),
-    ("nds", (61, 26)),
 ];
 
 /// A console's mark's size on its chip.
@@ -554,9 +559,9 @@ pub static FAVS: [(&str, &str); 5] = [
 /// N64 runs only part of the library on a Zero 2 W; these two are the heavy ones.
 pub static SLOW: [(&str, &str); 2] = [("GoldenEye 007", "n64"), ("The Legend of Zelda: Ocarina of Time", "n64")];
 
-/// DS and PSP titles can slow down on either device. The listed N64 titles only get a warning on the TV.
+/// DS, PSP and GameCube titles can slow down on either device. The listed N64 titles only get a warning on the TV.
 pub fn slow_game(handheld: bool, sys: &str, title: &str) -> Option<&'static str> {
-    (matches!(sys, "nds" | "psp") || (!handheld && SLOW.contains(&(title, sys)))).then(|| tr("Może zwalniać na tej konsoli"))
+    (matches!(sys, "nds" | "psp" | "gamecube") || (!handheld && SLOW.contains(&(title, sys)))).then(|| tr("Może zwalniać na tej konsoli"))
 }
 
 /// A game in a library list: by its system and title, and the fixture's.
@@ -1167,8 +1172,8 @@ pub static SETTINGS: [Category; 10] = [
                     "pad.connected",
                     "Pady połączone",
                     Kind::Info,
-                    "Każdy pad gra jako osobny gracz: na PlayStation dwóch, na NES, SNES, N64 i PICO-8 do czterech, \
-                     gdy gra na tylu pozwala.",
+                    "Każdy gracz ma własny pad. Na PlayStation i Saturnie zagrają dwie osoby, a na NES, SNES, \
+                     N64, GameCube, PC Engine i PICO-8 do czterech, jeśli gra na to pozwala.",
                 )
             },
             setting(
@@ -1181,8 +1186,8 @@ pub static SETTINGS: [Category; 10] = [
                 "pad.buttons",
                 "Przyciski w grach",
                 Kind::Choice(&[("console", "Jak na konsoli"), ("xbox", "Jak na padzie Xbox")], 0),
-                "Jak na konsoli: przyciski leżą tam, gdzie na jej padzie, więc A Nintendo to prawy przycisk, \
-                 B na Xboksie. Jak na padzie Xbox: A to A, a B to B, jak w menu.",
+                "Opcja „Jak na konsoli” odwzorowuje układ oryginalnego pada. A jest po prawej na SNES i na \
+                 dole na GameCube. Opcja „Jak na padzie Xbox” przypisuje A do A i B do B.",
             ),
         ],
     },
@@ -1465,11 +1470,8 @@ pub static HANDHELD: [Category; 9] = [
                 "pad.buttons",
                 "Przyciski w grach",
                 Kind::Choice(&[("console", "Jak na konsoli"), ("xbox", "Według liter")], 0),
-                // The built-in pad has Nintendo's letters where Nintendo has them, so the game host
-                // gives it the same in either (game_buttons): only a Bluetooth pad's change.
-                "Dla padów Bluetooth. Jak na konsoli: przyciski leżą tam, gdzie na jej padzie, więc A Nintendo to \
-                 prawy przycisk, B na Xboksie. Według liter: A to A, a B to B. Wbudowane przyciski mają układ \
-                 Nintendo i działają tak samo w obu.",
+                "Dla układu konsoli liczy się położenie przycisku. A jest po prawej na SNES i na dole na \
+                 GameCube. Opcja „Według liter” przypisuje A do A i B do B.",
             ),
         ],
     },

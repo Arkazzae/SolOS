@@ -68,6 +68,7 @@ Every system lives in `cores/` as an independent library crate:
 | **Master System / Game Gear** | `cores/sms` | Shared Z80, Mode 4 video, PSG sound with Game Gear stereo, Sega and Codemasters mappers, cartridge RAM, save states, and offline cartridge recognition in `web/` | [docs/sms.md](docs/sms.md) |
 | **NES** | `cores/nes` | Cycle-exact CPU, PPU, and APU; NROM, MMC1, UxROM, CNROM, MMC3, AxROM; passes `nestest` and 70+ Blargg ROMs; supports 2-player online rooms in the browser | [docs/nes.md](docs/nes.md) |
 | **Super Nintendo** | `cores/snes` | 65C816 with bus access times and DMA/HDMA, every PPU mode up to 512×478 (interlace, pseudo-hires), SPC700 and S-DSP verified sample for sample against `snes_spc`; S-DD1, SA-1, Super FX, Cx4, DSP-1 to DSP-4, OBC1, Seta chips, SPC7110, cartridge clocks, Super Game Boy, Sufami Turbo, offline Satellaview, MSU-1 and light guns; passes `cputest`, `spctest` and GSUTest and runs Super Mario RPG, Star Ocean and Yoshi's Island | [docs/snes.md](docs/snes.md) |
+| **Nintendo GameCube** (experimental) | `cores/gamecube`, `cores/gamecube-gl` | PowerPC interpreter, software GX, stereo audio, four controllers, memory cards and Quick Resume. Native builds also support JIT, GPU rendering and paired discs. | [docs/gamecube.md](docs/gamecube.md) |
 | **Nintendo 64** | `cores/n64` | Interpreter and ARM dynarecs (CPU & RSP), NEON vector unit, multithreaded software RDP, graphics/audio HLE; boots and plays Super Mario 64, Mario Kart 64, GoldenEye 007, Paper Mario, Ocarina of Time, and Donkey Kong 64 with sound and saves | [docs/n64.md](docs/n64.md) |
 | **PlayStation** | `cores/psx` | R3000A with 32-bit/64-bit ARM dynarec, GTE, threaded software GPU, SPU (XA and CD-DA), MDEC, DualShock, Multitap, memory cards, CHD discs, and a built-in BIOS | [docs/psx.md](docs/psx.md) |
 | **Sega Saturn** (experimental) | `cores/saturn` | Dual SH-2 interpreters, software VDP1 and VDP2, SCSP audio, built-in BIOS, two digital pads, backup RAM and Quick Resume on console and in the browser | [docs/saturn.md](docs/saturn.md) |
@@ -77,7 +78,7 @@ Every system lives in `cores/` as an independent library crate:
 
 Common infrastructure lives in `shared/`:
 - `shared/savestate` for deterministic save states across cores
-- `shared/disc` for PlayStation and Saturn discs
+- `shared/disc` for GameCube, PlayStation and Saturn discs
 - `shared/m68k` for the Saturn sound processor
 - `shared/archive` for reading a cartridge kept inside a `.zip`, `.rar` or `.7z`
 - `shared/z80` shared between Master System, Game Gear, and Mega Drive

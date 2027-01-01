@@ -142,7 +142,9 @@ fn can_card(games: &Path, parts: &[&str], dir: bool) -> Can {
 /// What the rules say of a path among the saves: <console>/<game>/<file>.
 fn can_saves(parts: &[&str], dir: bool) -> Can {
     match (parts, dir) {
-        ([sys, name, ..], _) if data::shared_save(sys, name) => locked("wspólne dane gier PSP"),
+        ([sys, name, ..], _) if data::shared_save(sys, name) => {
+            locked(if sys.eq_ignore_ascii_case("psp") { "wspólne dane gier PSP" } else { "wspólna karta pamięci GameCube" })
+        }
         ([_], true) => locked("folder konsoli, konsola go zakłada"),
         ([_, _], true) => Can { del: true, ..Can::default() },
         ([_, _, f], false) if *f == "time" => locked("czas gry, pisze go konsola"),
@@ -404,7 +406,7 @@ pub(super) fn rename(web: &Web, form: &BTreeMap<String, String>) -> Answer {
             return Err((400, format!("Po rozszerzeniu konsola poznaje grę, więc zostaje: .{}", keep(old))));
         }
         if let Some((sys, _)) = exts {
-            if sys == "psp" {
+            if matches!(sys, "psp" | "gamecube") {
                 super::check_destination(sys, new)?;
             }
             if saves_clash(&data::saves(), (sys, stem(old)), (sys, stem(new))) {
@@ -441,7 +443,7 @@ pub(super) fn shift(web: &Web, form: &BTreeMap<String, String>) -> Answer {
         moved.insert("sys".to_owned(), sys.to_owned());
         return super::moved(web, &moved);
     }
-    if sys == "psp" {
+    if matches!(sys, "psp" | "gamecube") {
         super::check_destination(sys, name)?;
     }
     if !(is_game_of(sys, exts, name) || (sys == "ps1" && extension(name) == "bin")) {
@@ -597,6 +599,8 @@ mod tests {
         assert!(!can_saves(&["psp", "memory-stick", "sram"], false).del);
         assert!(!can_saves(&["psp", "console-key"], false).del);
         assert!(!can_saves(&["snes"], true).del);
+        assert!(!can_saves(&["gamecube", "card-a.raw"], false).del);
+        assert!(can_saves(&["gamecube", "Game", "state-1"], false).del);
         fs::remove_dir_all(games).unwrap();
     }
 

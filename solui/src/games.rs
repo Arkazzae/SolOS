@@ -17,7 +17,7 @@ use crate::model::{self, Catalog, SYSTEMS};
 
 /// Each console's folder (the setup's tree, first) and the other names
 /// people give it: the emulators' Pi has psx.
-const FOLDERS: [(&str, &[&str]); 15] = [
+const FOLDERS: [(&str, &[&str]); 16] = [
     ("nes", &["nes", "famicom"]),
     ("snes", &["snes", "sfc", "superfamicom"]),
     ("md", &["md", "megadrive", "genesis"]),
@@ -32,6 +32,7 @@ const FOLDERS: [(&str, &[&str]); 15] = [
     ("n64", &["n64"]),
     ("pce", &["pce", "pcengine", "tg16"]),
     ("saturn", &["saturn", "segasaturn"]),
+    ("gamecube", &["gamecube", "gc", "ngc"]),
     ("pico8", &["pico8", "pico-8", "p8"]),
 ];
 
@@ -56,7 +57,7 @@ pub fn card_folders() -> (Vec<String>, bool) {
 /// The files a console's games come in, its own first; a disc's .bin tracks
 /// are not games, its .cue is. A cartridge's game may also be in an archive
 /// (is_archive).
-const EXTENSIONS: [(&str, &[&str]); 15] = [
+const EXTENSIONS: [(&str, &[&str]); 16] = [
     ("nes", &["nes"]),
     ("snes", &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "gen", "smd", "bin"]),
@@ -71,6 +72,7 @@ const EXTENSIONS: [(&str, &[&str]); 15] = [
     ("n64", &["z64", "n64", "v64", "u64"]),
     ("pce", &["pce"]),
     ("saturn", &["iso", "bin", "chd"]),
+    ("gamecube", &["gcm", "rvz", "iso"]),
     // A cartridge has two extensions: Celeste.p8.png (a plain .png is none).
     ("pico8", &["p8.png", "p8"]),
 ];
@@ -92,6 +94,16 @@ pub fn extensions(sys: &str) -> Option<&'static [&'static str]> {
 /// name the folder the game host creates for an individual disc's play time.
 pub fn reserved_psp_stem(stem: &str) -> bool {
     stem.eq_ignore_ascii_case("memory-stick") || stem.eq_ignore_ascii_case("console-key")
+}
+
+/// Slot A is one file in saves/gamecube, beside the individual games' directories.
+pub fn reserved_gamecube_stem(stem: &str) -> bool {
+    stem.eq_ignore_ascii_case("card-a.raw")
+}
+
+/// Discs are read directly from the image. Systems with metadata tables use the disc serial.
+pub(crate) fn disc_system(sys: &str) -> bool {
+    matches!(sys, "ps1" | "psp" | "saturn" | "gamecube")
 }
 
 /// Whether a file is an archive a cartridge may be in, by its name: as
@@ -362,8 +374,11 @@ fn scan_after(dir: &Path, before: &Catalog) -> Catalog {
             if sys == "psp" && reserved_psp_stem(stem) {
                 continue;
             }
+            if sys == "gamecube" && reserved_gamecube_stem(stem) {
+                continue;
+            }
             // Discs and large DS cards are read directly from the file.
-            let archived = !matches!(sys, "ps1" | "psp" | "nds" | "saturn") && is_archive(&file);
+            let archived = sys != "nds" && !disc_system(sys) && is_archive(&file);
             let lone = sys == "ps1" && lone_bin(&file, &named);
             if (is_game(extensions, &file) || archived || lone) && !hidden.contains(&(sys, stem)) {
                 // The title from the name the tables know it by, else from the file's
@@ -765,6 +780,10 @@ mod tests {
         put("psp/Demo.iso");
         put("saturn/Demo.iso");
         put("saturn/Archive.zip");
+        put("gamecube/Demo.iso");
+        put("gamecube/Card-A.RAW.iso");
+        put("psp/Memory-Stick.iso");
+        put("psp/Console-Key.iso");
         put("bios/SCPH1001.BIN");
         put("Thumbs.db");
         let c = scan(&dir);
@@ -775,11 +794,14 @@ mod tests {
         ps1.sort();
         assert_eq!(ps1, ["Alone", "Crash Bandicoot", "Demo", "Doom", "Final Fantasy VII"]);
         assert_eq!(of("pce")[0].title, "Diagnostic");
-        assert_eq!(of("saturn").len(), 1);
         assert_eq!(of("saturn")[0].title, "Demo");
         // Several platforms read ISO images. The console folder selects the core.
         assert!(c.files.iter().any(|(sys, _, file)| *sys == "ps1" && file.ends_with("psx/Demo.iso")));
-        assert!(c.files.iter().any(|(sys, _, file)| *sys == "psp" && file.ends_with("psp/Demo.iso")));
+        for platform in ["psp", "saturn", "gamecube"] {
+            assert_eq!(of(platform).len(), 1);
+            let name = format!("{platform}/Demo.iso");
+            assert!(c.files.iter().any(|(sys, _, file)| *sys == platform && file.ends_with(&name)));
+        }
         let ff7 = c.files.iter().find(|(_, t, _)| *t == "Final Fantasy VII").unwrap();
         assert!(ff7.2.ends_with("Final Fantasy VII (Europe)/Final Fantasy VII (Europe).m3u"), "{:?}", ff7.2);
         // Two regions of one game keep their whole names.

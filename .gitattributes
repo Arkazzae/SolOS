@@ -1,1 +1,3 @@
 .githooks/* text eol=lf
+# A final tab represents an empty last column in generated game tables.
+sold/gamedb/*.tsv whitespace=-blank-at-eol

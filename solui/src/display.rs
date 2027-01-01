@@ -190,10 +190,18 @@ impl Display {
             return Ok(Presented { first, at: None });
         }
         if matches!(self.backend, Backend::Offscreen) {
-            // A pbuffer has no vblank. Keep runtime tests at the display's pace.
-            std::thread::sleep(self.period().saturating_sub(self.last_swap.elapsed()));
+            // A pbuffer has no vblank. Keep a fixed refresh clock so sleep
+            // overshoot does not accumulate. Drop missed periods after a stall.
+            let period = self.period();
+            let next = self.last_swap + period;
+            let now = Instant::now();
+            if now < next {
+                std::thread::sleep(next - now);
+            }
+            self.last_swap = if now >= next + period { now } else { next };
+        } else {
+            self.last_swap = Instant::now();
         }
-        self.last_swap = Instant::now();
         Ok(Presented { first, at: Some(monotonic()) })
     }
 

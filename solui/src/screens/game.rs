@@ -151,7 +151,7 @@ pub fn build(t: &mut Tree, s: &State) {
                 let screen = (s.covers && g.tab == 0 && game.about.is_some()).then(|| title_screen(g.sys, g.title)).flatten();
                 t.el("gp-head", css().flex().items(AlignItems::FLEX_START).gap(S6), |t| {
                     t.el("gp-heading", css().col().grow(1.0).shrinks(), |t| {
-                        t.text("eyebrow", css().fs(T_XS).fw(700.0).color(TEXT_2), &format!("{} · {}", sys.name, sys.epic));
+                        t.text("eyebrow", css().fs(T_XS).fw(700.0).color(TEXT_2), &format!("{} · {}", sys.name, tr(sys.epic)));
                         t.text("h-l", h_l().mt(S2), g.title);
                         let meta = model::game_meta(game);
                         let meta_css = css().mt(S4).fs(T_XS).color(TEXT_2);
@@ -282,7 +282,7 @@ fn about(t: &mut Tree, s: &State, g: &GameView, game: &crate::fixture::Game, sav
     }
     let how = match g.sys {
         "nds" => tr("No-Intro, po kodzie gry lub nazwie"),
-        "ps1" | "psp" => tr("Redump, po numerze płyty"),
+        sys if crate::games::disc_system(sys) => tr("Redump, po numerze płyty"),
         _ => tr("No-Intro, po sumie CRC"),
     };
     let cheevos = match (s.ra.is_some(), set) {
@@ -340,6 +340,7 @@ fn saves_tab(t: &mut Tree, s: &State, g: &GameView, saves: &[Save]) {
     let hard = s.ra_hardcore() && !s.ra_no_set;
     let waiting = saves.iter().filter(|x| x.wait).count();
     let (icon, line) = match &s.cloud {
+        _ if g.sys == "gamecube" => ("cloudOff", tr("Wspólna karta pamięci GameCube jest tylko w pełnej kopii zapasowej.").to_owned()),
         None => ("cloudOff", tr("Chmura wyłączona. Włączysz ją w Ustawienia › Zapisy i chmura.").to_owned()),
         Some(name) if waiting > 0 => ("cloudUp", trf("{0} · na wysłanie po następnej grze: {1}", &[name, &zapisy(waiting)])),
         Some(name) => ("cloud", trf("{0} · wszystkie zapisy są w chmurze", &[name])),

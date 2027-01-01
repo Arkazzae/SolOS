@@ -21,6 +21,7 @@ disappear at any moment. Small text files written atomically are enough, and dir
 | `/data/user` | the current profile's id, one line | `solui` |
 | `/data/users/<id>/profile` | the profile: its `name`, `key` and `pads` ([docs/ui.md](ui.md)) | `solui` |
 | `/data/users/<id>/saves/<console>/<game>/<file>` | the profile's game saves | the game host, `sold` |
+| `/data/users/<id>/saves/gamecube/card-a.raw` | the profile's shared GameCube card | the game host, `sold backup` |
 | `/data/users/<id>/favourites` | the profile's favourites (Hall of Fame): console and game file name | `solui`, `sold web` |
 | `/data/users/<id>/activity` | the profile's play sessions: a line each, its end in Unix time (0 when the clock could not tell), its seconds, the console and the game's file name without the extension, apart by tabs | the game host |
 | `/data/users/<id>/ra/` | the profile's RetroAchievements account, unlocks and queue ([docs/cheevos.md](cheevos.md)) | `sold ra`, the game host |
@@ -73,7 +74,11 @@ written back as it was, unless the setting it belongs to is changed here.
 
 A profile's saves ([docs/ui.md](ui.md)). `<console>` is the short name used in the mockup (`nes`,
 `snes`, `gb`, `gbc`, `gba`, `ps1`, `n64`, …). `<game>` is the game's file name in `/games` without the
-extension, so the same game on two consoles has the same path if the file has the same name.
+extension. Each console has its own directory.
+
+[GameCube](gamecube.md) games in one profile share `gamecube/card-a.raw`. Full backups include
+the card. The per-game sync transfers Quick Resume and numbered states independently of the card.
+A state restore leaves the card unchanged.
 
 | File | Content |
 |---|---|

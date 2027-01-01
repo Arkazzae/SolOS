@@ -42,9 +42,10 @@ SYSTEMS = {
     'psp': 'Sony - PlayStation Portable',
     'ps1': 'Sony - PlayStation',
     'n64': 'Nintendo - Nintendo 64',
+    'gamecube': 'Nintendo - GameCube',
 }
 # The consoles whose games are Redump's discs, known by their serials.
-DISCS = {'ps1', 'psp'}
+DISCS = {'ps1', 'psp', 'gamecube'}
 
 # A dump is left out when a tag of its name or of its file's (No-Intro puts Aftermarket and Unl on
 # the file only) has one of these words: not a game as it was sold. Unlicensed games stay (Tengen's

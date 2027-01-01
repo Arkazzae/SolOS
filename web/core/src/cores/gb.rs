@@ -16,7 +16,7 @@ pub struct Gb {
 /// The original Game Boy's four shades, lightest first: its green.
 const SHADES: [u32; 4] = [0xe0f8d0, 0x88c070, 0x346856, 0x081820];
 
-const MAP: [(u32, u8); 8] = [
+pub(super) const MAP: [(u32, u8); 8] = [
     (EAST, gb::A),
     (SOUTH, gb::B),
     (SELECT, gb::SELECT),

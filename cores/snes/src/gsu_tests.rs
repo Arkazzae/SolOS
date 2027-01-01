@@ -182,6 +182,37 @@ fn odd_words_use_xor_one_and_ram_buffer_finishes_after_stop() {
 }
 
 #[test]
+fn mirrored_word_accesses_match_the_byte_buffers_on_all_boards() {
+    for len in [0x8000, 0x10000, 0x20000] {
+        for (bank, address) in [(0, 0x7ffeu16), (0, 0xffff), (1, 0), (1, 0xffff)] {
+            let mut ram = vec![0x5a; len];
+            let mut bytes = ram.clone();
+            let mut word = Gsu::new(false);
+            word.scmr = 0x18;
+            word.rambr = bank;
+            word.rombr = 0x70 + bank;
+            word.r[14] = address;
+            word.start_rom();
+            let mut byte = word.clone();
+            let mut a = Memory { rom: &[], ram: &mut ram };
+            let mut b = Memory { rom: &[], ram: &mut bytes };
+            word.write_word(address, 0xabcd, &mut a);
+            byte.write_ram(address, 0xcd, &mut b);
+            byte.write_ram(address ^ 1, 0xab, &mut b);
+            // ROM data read from the same address finishes before the store.
+            assert_eq!(word.rom_data, 0x5a);
+            let i = (usize::from(bank) * 65536 + usize::from(address)) % len;
+            assert_eq!((a.ram[i], a.ram[i ^ 1]), (0xcd, 0x5a));
+            assert_eq!(word.read_word(address, &mut a), 0xabcd);
+            assert_eq!(byte.read_ram(address, &mut b), 0xcd);
+            assert_eq!(byte.read_ram(address ^ 1, &mut b), 0xab);
+            assert_eq!(word.left, byte.left);
+            assert!(ram == bytes);
+        }
+    }
+}
+
+#[test]
 fn code_cache_fill_rotation_and_ownership_waits_are_observable() {
     let mut chip = Gsu::new(false);
     let mut rom = vec![0; 0x8000];

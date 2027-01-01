@@ -21,7 +21,7 @@ const compiled: Promise<WebAssembly.Module> = WebAssembly.compileStreaming(fetch
 let screen: Screen | null = null;
 let sound: MessagePort | null = null;
 let machine: Machine | null = null;
-let game: { system: string; rom: Uint8Array } | null = null;
+let game: { system: string; rom: Uint8Array; media?: Record<string, Uint8Array> } | null = null;
 /** The cartridge's save last committed by the page, to tell when it changes. */
 let keptSram: Uint8Array | null = null;
 /** The last snapshot's save, for powering on again after a core's fault or a failed database write. */
@@ -37,9 +37,9 @@ function same(a: Uint8Array | null, b: Uint8Array | null): boolean {
 }
 
 /** A fresh machine with the game in, its clock set and its save put back. */
-async function power(system: string, rom: Uint8Array, sram: Uint8Array | null): Promise<Machine> {
+async function power(source: NonNullable<typeof game>, sram: Uint8Array | null): Promise<Machine> {
   const next = await Machine.load(await compiled);
-  next.open(system, rom);
+  next.open(source.system, source.rom, source.media);
   next.setClock();
   if (sram) next.loadSram(sram);
   return next;
@@ -135,8 +135,8 @@ async function request(message: Request): Promise<unknown> {
   switch (message.kind) {
     case 'open': {
       machine = null;
-      game = { system: message.system, rom: message.rom };
-      const m = await power(message.system, message.rom, message.sram);
+      game = { system: message.system, rom: message.rom, media: message.media };
+      const m = await power(game, message.sram);
       keptSram = lastSram = message.sram;
       let resumed = false;
       if (message.state) {
@@ -181,7 +181,7 @@ async function request(message: Request): Promise<unknown> {
     case 'reset': {
       // Power off and on, the cartridge's save kept; after a core's fault too, with the last save.
       if (!game) return null;
-      const m = await power(game.system, game.rom, machine?.sram() ?? lastSram ?? keptSram);
+      const m = await power(game, machine?.sram() ?? lastSram ?? keptSram);
       machine = m;
       draw(m);
       return null;

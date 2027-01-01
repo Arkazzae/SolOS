@@ -15,6 +15,14 @@ const IDENTITY: Readonly<Record<SystemId, Identity>> = {
     hue: '#964944',
     epic: { en: 'The 8-Bit Pioneer', pl: 'Ośmiobitowy Pionier' },
   },
+  snes: {
+    hue: '#715293',
+    epic: { en: 'King of the 16-bit Era', pl: 'Król 16 Bitów' },
+  },
+  sgb: {
+    hue: '#604c8f',
+    epic: { en: 'Game Boy on TV', pl: 'Game Boy na telewizorze' },
+  },
   md: {
     hue: '#116b98',
     epic: { en: 'Blue Lightning', pl: 'Błękitna Błyskawica' },
@@ -58,4 +66,4 @@ export const HUE_NONE = '#1f6f7a';
 export const hue = (id: SystemId) => IDENTITY[id].hue;
 export const epic = (id: SystemId) => IDENTITY[id].epic[lang()];
 /** The console's picture (public/platforms, a transparent WebP); 'all' for every game's shelf. */
-export const art = (id: SystemId | 'all') => `${import.meta.env.BASE_URL}platforms/${id}.webp`;
+export const art = (id: SystemId | 'all') => `${import.meta.env.BASE_URL}platforms/${id === 'sgb' ? 'gb' : id}.webp`;

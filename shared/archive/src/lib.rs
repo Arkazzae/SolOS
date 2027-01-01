@@ -77,7 +77,7 @@ pub fn later_volumes(path: &Path) -> Vec<PathBuf> {
 pub fn extensions(sys: &str) -> Option<&'static [&'static str]> {
     Some(match sys {
         "nes" => &["nes"],
-        "snes" => &["sfc", "smc", "swc", "fig"],
+        "snes" => &["sfc", "smc", "swc", "fig", "st", "bs"],
         "md" => &["md", "gen", "smd", "bin"],
         // The console's id says which a cartridge is for. No-Intro's Game Gear set names the cartridges of the
         // Game Gear's Master System mode .sms.
@@ -400,6 +400,10 @@ mod tests {
         // A cartridge's PICO-8 picture is a game, a Game Boy's other kind too.
         assert_eq!(game_in(&[member("Celeste.p8.png")], "pico8").unwrap().name, "Celeste.p8.png");
         assert_eq!(game_in(&[member("Game.gbc")], "gb").unwrap().name, "Game.gbc");
+        for (sys, cart) in [("snes", "Duo.st"), ("snes", "Pack.BS"), ("gb", "Game.sgb")] {
+            let files = [member("Duo.slot-b"), member("bsx.rom"), member(cart)];
+            assert_eq!(game_in(&files, sys).unwrap().name, cart);
+        }
         // Several dumps of one game: a sound one before a hack, a verified one, the USA's before Japan's.
         let goodtools = ["C (J) [S][!].gg", "C (J) [S][h1].gg", "C (U) [S][h1].gg", "C (U) [S][!].gg"].map(member);
         assert_eq!(game_in(&goodtools, "gg").unwrap().name, "C (U) [S][!].gg");

@@ -13,7 +13,7 @@ const N: u8 = 0x80;
 
 pub(crate) trait Bus {
     fn read(&mut self, addr: u16) -> u8;
-    fn write(&mut self, addr: u16, value: u8);
+    fn write(&mut self, addr: u16, value: u8, page_one: bool);
     fn idle(&mut self);
 }
 
@@ -151,8 +151,12 @@ impl Cpu {
             }
         }
     }
+    fn store(&self, bus: &mut impl Bus, addr: u16, value: u8) {
+        // TEST is protected by P even for absolute-address stores.
+        bus.write(addr, value, self.r.psw & P != 0);
+    }
     fn push(&mut self, bus: &mut impl Bus, v: u8) {
-        bus.write(0x100 | u16::from(self.r.sp), v);
+        self.store(bus, 0x100 | u16::from(self.r.sp), v);
         self.r.sp = self.r.sp.wrapping_sub(1);
     }
     fn pull(&mut self, bus: &mut impl Bus) -> u8 {
@@ -262,7 +266,7 @@ impl Cpu {
                 if group == 3 {
                     bus.idle();
                 } else {
-                    bus.write(dest, result);
+                    self.store(bus, dest, result);
                 }
             } else {
                 let value = if form == 8 {
@@ -298,7 +302,7 @@ impl Cpu {
                 let addr = self.address(bus, mode);
                 let value = bus.read(addr);
                 let result = self.modify(group, value);
-                bus.write(addr, result);
+                self.store(bus, addr, result);
             }
             return;
         }
@@ -317,7 +321,8 @@ impl Cpu {
             let addr = self.dp(off);
             let value = bus.read(addr);
             let mask = 1 << (op >> 5);
-            bus.write(
+            self.store(
+                bus,
                 addr,
                 if op & 0x10 == 0 {
                     value | mask
@@ -354,7 +359,7 @@ impl Cpu {
             0x6e => {
                 let addr = self.address(bus, Direct);
                 let v = bus.read(addr).wrapping_sub(1);
-                bus.write(addr, v);
+                self.store(bus, addr, v);
                 self.branch(bus, v != 0);
             }
             0xfe => {
@@ -479,14 +484,14 @@ impl Cpu {
                     0xcb | 0xcc | 0xdb => self.r.y,
                     _ => self.r.a,
                 };
-                bus.write(addr, v);
+                self.store(bus, addr, v);
             }
             0xaf | 0xbf => {
                 self.dummy(bus);
                 let addr = self.dp(self.r.x);
                 if op == 0xaf {
                     bus.idle();
-                    bus.write(addr, self.r.a);
+                    self.store(bus, addr, self.r.a);
                 } else {
                     let v = bus.read(addr);
                     self.r.a = self.nz(v);
@@ -498,13 +503,13 @@ impl Cpu {
                 let value = self.fetch(bus);
                 let addr = self.address(bus, Direct);
                 bus.read(addr);
-                bus.write(addr, value);
+                self.store(bus, addr, value);
             }
             0xfa => {
                 let src = self.address(bus, Direct);
                 let value = bus.read(src);
                 let dest = self.address(bus, Direct);
-                bus.write(dest, value);
+                self.store(bus, dest, value);
             }
             0xba | 0xda | 0x5a | 0x7a | 0x9a => {
                 let off = self.fetch(bus);
@@ -512,8 +517,8 @@ impl Cpu {
                 let next = self.dp(off.wrapping_add(1));
                 let lo = bus.read(addr);
                 if op == 0xda {
-                    bus.write(addr, self.r.a);
-                    bus.write(next, self.r.y);
+                    self.store(bus, addr, self.r.a);
+                    self.store(bus, next, self.r.y);
                 } else {
                     if op != 0x5a {
                         bus.idle();
@@ -544,10 +549,10 @@ impl Cpu {
                 let next = self.dp(off.wrapping_add(1));
                 let lo = bus.read(addr);
                 let adjusted = u16::from(lo).wrapping_add(if op == 0x3a { 1 } else { 0xffff });
-                bus.write(addr, adjusted as u8);
+                self.store(bus, addr, adjusted as u8);
                 let hi = bus.read(next);
                 let result = (u16::from(hi) << 8).wrapping_add(adjusted);
-                bus.write(next, (result >> 8) as u8);
+                self.store(bus, next, (result >> 8) as u8);
                 self.nz16(result);
             }
             0x1e | 0x3e | 0x5e | 0x7e | 0xad | 0xc8 => {
@@ -599,9 +604,9 @@ impl Cpu {
                     0xaa => self.flag(C, bit),
                     0xca => {
                         bus.idle();
-                        bus.write(addr, value & !mask | if c { mask } else { 0 });
+                        self.store(bus, addr, value & !mask | if c { mask } else { 0 });
                     }
-                    _ => bus.write(addr, value ^ mask),
+                    _ => self.store(bus, addr, value ^ mask),
                 }
             }
             0x0e | 0x4e => {
@@ -609,7 +614,8 @@ impl Cpu {
                 let value = bus.read(addr);
                 self.nz(self.r.a.wrapping_sub(value));
                 bus.read(addr);
-                bus.write(
+                self.store(
+                    bus,
                     addr,
                     if op == 0x0e {
                         value | self.r.a

@@ -11,6 +11,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+snes = { path = "../../cores/snes" }
 gb = { path = "../../cores/gb" }
 gba = { path = "../../cores/gba" }
 md = { path = "../../cores/md" }

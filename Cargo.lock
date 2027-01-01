@@ -1196,6 +1196,7 @@ dependencies = [
 name = "snes"
 version = "0.1.0"
 dependencies = [
+ "gb",
  "savestate",
 ]
 
@@ -1309,6 +1310,7 @@ dependencies = [
  "nes",
  "pico8",
  "sms",
+ "snes",
 ]
 
 [[package]]

@@ -163,13 +163,14 @@ export class Session {
     const session = new Session(canvas, game, speaker, input, options, events);
     try {
       const localProgress = !session.room || (session.room.seat === 0 && options.hostProgress);
-      const [rom, sram, state] = await Promise.all([
+      const [rom, media, sram, state] = await Promise.all([
         store.rom(game.id),
+        game.system === 'snes' || game.system === 'sgb' ? store.media(game.id) : undefined,
         localProgress ? store.sram(game.id) : undefined,
         localProgress && options.quickResume ? store.resumeState(game.id) : undefined,
       ]);
       if (!rom) throw new Error('the file is gone');
-      const opened = await session.remote.call<Opened>({ kind: 'open', system: game.system, rom, sram: sram ?? null, state: state ?? null });
+      const opened = await session.remote.call<Opened>({ kind: 'open', system: game.system, rom, media, sram: sram ?? null, state: state ?? null });
       if (session.status.failed) throw new Error(session.status.failed);
       session.pace = new Pace(opened.frameHz);
       session.resumed = opened.resumed;

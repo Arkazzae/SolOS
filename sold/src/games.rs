@@ -31,7 +31,7 @@ pub fn mounted_root() -> Result<PathBuf, String> {
 /// and an upload goes to the console it is the first of (web.rs).
 pub const CONSOLES: [(&str, &[&str], &[&str]); 13] = [
     ("nes", &["nes", "famicom"], &["nes"]),
-    ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig"]),
+    ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "megadrive", "genesis"], &["md", "gen", "smd", "bin"]),
     ("sms", &["sms", "mastersystem", "master-system"], &["sms"]),
     ("gb", &["gb", "gameboy"], &["gb", "sgb", "gbc"]),
@@ -144,6 +144,10 @@ fn guide_pl(games: &Path) -> String {
          Gry wrzuca się do folderu ich konsoli. Konsola pokazuje platformę dopiero\n\
          wtedy, gdy w jej folderze jest choć jedna gra.\n\n\
          {rows}\n\
+         Gry Super Game Boy (.sgb) trafiają do folderu Game Boya. Możesz dołączyć\n\
+         sgb.rom. Gry Sufami Turbo (.st) i Satellaview (.bs) trafiają do SNES.\n\
+         Obok gry lub archiwum umieść odpowiednio sufami.rom lub bsx.rom.\n\
+         Drugi kartridż do Gra.st nazwij Gra.slot-b.\n\n\
          Gry z kartridży mogą leżeć też w archiwach .zip, .rar i .7z, po jednej\n\
          grze w archiwum. Gry Nintendo DS i obrazy płyt PS1 i PSP muszą być rozpakowane.\n\n\
          Płyty PlayStation .cue leżą razem ze swoimi plikami .bin. Gra na kilku\n\
@@ -169,6 +173,10 @@ fn guide_en(games: &Path) -> String {
          Games go into their console's folder. The console shows a platform only\n\
          once its folder has at least one game.\n\n\
          {rows}\n\
+         Put Super Game Boy games (.sgb) and optional sgb.rom in the Game Boy\n\
+         folder. Sufami Turbo (.st) and Satellaview (.bs) go in the SNES folder.\n\
+         Put sufami.rom or bsx.rom respectively beside the game or its archive.\n\
+         For a second cartridge with Game.st, use Game.slot-b.\n\n\
          Cartridge games may also be in .zip, .rar and .7z archives, one game to\n\
          an archive. Unpack Nintendo DS games and PS1 and PSP discs.\n\n\
          PlayStation .cue discs sit next to their .bin files. A game on several\n\
@@ -371,6 +379,20 @@ mod tests {
         let (found, _) = scan(&games);
         assert!(found.iter().all(|g| g.sys == "nds"));
         assert_eq!(found.iter().map(|g| g.file.as_str()).collect::<Vec<_>>(), ["A.NDS", "B.srl"]);
+        fs::remove_dir_all(&games).unwrap();
+    }
+
+    #[test]
+    fn only_playable_adapter_files_appear_in_the_library() {
+        let games = crate::data::scratch("games-adapters");
+        prepare(&games, false).unwrap();
+        for f in ["gb/TV.sgb", "gb/sgb.rom", "snes/Duo.ST", "snes/Duo.slot-b", "snes/sufami.rom",
+                  "snes/Pack.bs", "snes/bsx.rom", "snes/Player.msu", "snes/Player-1.pcm"] {
+            fs::write(games.join(f), b"").unwrap();
+        }
+        let mut found: Vec<String> = scan(&games).0.into_iter().map(|g| format!("{}/{}", g.sys, g.file)).collect();
+        found.sort();
+        assert_eq!(found, ["gb/TV.sgb", "snes/Duo.ST", "snes/Pack.bs"]);
         fs::remove_dir_all(&games).unwrap();
     }
 

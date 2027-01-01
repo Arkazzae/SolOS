@@ -128,6 +128,62 @@ fn dma_snapshots_keep_setup_and_every_b_bus_pattern_position() {
 }
 
 #[test]
+fn dma_memory_upload_batches_equal_single_bytes_across_events_and_wraps() {
+    for (mode, port, bank, addr, bytes) in [
+        (1, 0x18, 0x7f, 0xffd5u16, 173u16), // odd VRAM phase at bank wrap
+        (1, 0x18, 0x40, 0x7ffd, 0),        // full 64 KiB from ROM
+        (0, 0x22, 0x7e, 0x1feb, 519),      // CGRAM latch and wrap
+        (0, 4, 0, 0x1fd5, 544),            // mirror into the I/O page
+        (0, 0x80, 0x40, 0x8041, 221),      // WRAM port address wraps
+        (0, 0x80, 0x7e, 0, 513),           // WRAM collision
+    ] {
+        let mut bus = machine();
+        for (i, b) in bus.wram.iter_mut().enumerate() {
+            *b = (i ^ (i >> 8)) as u8;
+        }
+        bus.waddr = 0x1fffc;
+        bus.ppu.write(0, 0x80);
+        bus.ppu.write(0x15, 0x80);
+        bus.dma[0] = [0; 16];
+        bus.dma[0][0] = mode;
+        bus.dma[0][1] = port;
+        [bus.dma[0][2], bus.dma[0][3]] = addr.to_le_bytes();
+        bus.dma[0][4] = bank;
+        [bus.dma[0][5], bus.dma[0][6]] = bytes.to_le_bytes();
+        bus.dma_pending = 1;
+        // Force a refresh partway through the first batch and an HDMA
+        // write on the following H-blank.
+        bus.v = 1;
+        bus.h = REFRESH - 111;
+        bus.wram[0x100..0x103].copy_from_slice(&[0x81, 0x99, 0]);
+        bus.dma[1] = [0; 16];
+        bus.dma[1][1] = 0x18;
+        bus.dma[1][3] = 1;
+        bus.dma[1][4] = 0x7e;
+        bus.hdma_enable = 2;
+        bus.hdma_init();
+        bus.schedule_event();
+        let mut single = bus.clone();
+        while bus.step_dmas::<true>() {
+            while single.clocks < bus.clocks {
+                assert!(single.step_dma());
+            }
+            assert_eq!(single.clocks, bus.clocks);
+            assert_eq!(single.dma, bus.dma);
+            assert_eq!(single.dma_index, bus.dma_index);
+            assert_eq!(single.event_h, bus.event_h);
+            assert_eq!(single.open, bus.open);
+        }
+        assert!(!single.step_dma());
+        let mut a = Vec::new();
+        let mut b = Vec::new();
+        bus.save(&mut a);
+        single.save(&mut b);
+        assert!(a == b, "port {port:x}, source {bank:x}:{addr:04x}");
+    }
+}
+
+#[test]
 fn hdma_preempts_after_the_complete_dma_byte_then_dma_resumes() {
     let mut bus = machine();
     bus.wram[..2].copy_from_slice(&[0x11, 0x22]);

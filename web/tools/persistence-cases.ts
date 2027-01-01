@@ -234,6 +234,89 @@ async function dsCartridge(): Promise<void> {
   }
 }
 
+// Synthetic cartridge and base images, including a real slot B read.
+async function nintendoAdapters(): Promise<void> {
+  const handheld = new Uint8Array(0x8000);
+  handheld[0x100] = 0x76;
+  handheld[0x146] = 3;
+  handheld[0x14b] = 0x33;
+  const cart = new Uint8Array(0x8000);
+  cart.set([0xa9, 0x5a, 0x8f, 0, 0, 0x70, 0xdb]);
+  cart.set([0x20, 2, 5, 3], 0x7fd5);
+  cart[0x7ffd] = 0x80;
+  const bios = new Uint8Array(0x40000);
+  const a = new Uint8Array(0x80000);
+  const b = new Uint8Array(0x80000);
+  for (const image of [bios, a, b]) image.set(new TextEncoder().encode('BANDAI SFC-ADX'));
+  bios.set(new TextEncoder().encode('SFC-ADX BACKUP'), 16);
+  bios.set([0x5c, 0x80, 0x80, 0x20], 0x40);
+  bios.set([0x40, 0x80], 0x7ffc);
+  a.set([4, 1], 0x36);
+  b.set([4, 4], 0x36);
+  b[16] = 0x37;
+  a.set([0xaf, 0x10, 0, 0x40, 0x8f, 0, 0x80, 0x60, 0xdb], 0x80);
+  const sgb = new Uint8Array(0x8000);
+  sgb.set([0x20, 0xe3], 0x7fd5);
+  sgb[0x7ffd] = 0x80;
+  sgb[0] = 0xdb;
+  const bsx = new Uint8Array(0x100000);
+  bsx[0] = 0xdb;
+  bsx.set([0x30, 0xe5], 0x7fd5);
+  bsx[0x7ffd] = 0x80;
+  const pack = new Uint8Array(0x100000).fill(0xff);
+  pack.set(new TextEncoder().encode('LOCAL TEST      '), 0xffc0);
+  pack.set([0x31, 0x90, 0x33], 0xffd8);
+  const gb = await store.add(new File([handheld], 'demo.gb'));
+  const speaker = await Speaker.start();
+  try {
+    for (const [file, extra, expected] of [
+      [new File([cart], 'demo.SFC'), [], 0x5a],
+      [new File([handheld], 'demo.sgb'), [], null],
+      [new File([handheld], 'demo.sgb'), [new File([sgb], 'sgb.rom')], null],
+      [new File([a], 'duo.st'), [new File([bios], 'sufami.rom'), new File([b], 'duo.slot-b')], 0x37],
+      [new File([pack], 'demo.bs'), [new File([bsx], 'bsx.rom')], null],
+    ] as const) {
+      const { game } = await store.add(file, extra);
+      check(game.id !== gb.game.id, 'an SGB snapshot would overwrite GB');
+      check(game.system === (file.name.endsWith('.sgb') ? 'sgb' : 'snes'), 'wrong adapter');
+      const first = await openSession(game, speaker);
+      try {
+        await drive(first.session, 240);
+        check(!first.said.failed.length && await first.session.leave(), file.name + ' failed to run');
+      } finally {
+        first.done();
+      }
+      const saved = await store.game(game.id);
+      check(saved?.resume && saved.shot, file.name + ' did not save');
+      const image = await createImageBitmap(saved.shot);
+      check(image.width === 256 && image.height === 224, file.name + ' TV size');
+      image.close();
+      if (expected !== null) check((await store.sram(game.id))?.[0] === expected, file.name + ' SRAM');
+      if (game.system === 'sgb') {
+        const state = await store.resumeState(game.id);
+        const magic = extra.length ? 'SOLSNES' : 'SOLSGB';
+        check(state && new TextDecoder().decode(state.slice(0, magic.length)) === magic, 'wrong SGB mode');
+      }
+      if (file.name === 'demo.bs') {
+        const battery = await store.sram(game.id);
+        check(battery?.length === 0x8000 + pack.length && battery[0x8000 + 0xffc0] === 0x4c, 'missing BS-X pack');
+      }
+      const second = await openSession(saved, speaker);
+      try {
+        check(second.session.resumed, file.name + ' did not resume');
+        check(await second.session.leave(), file.name + ' failed to exit');
+      } finally {
+        second.done();
+      }
+      await store.remove(game.id);
+      check(!await store.media(game.id), 'firmware left behind');
+    }
+  } finally {
+    speaker.close();
+    await store.remove(gb.game.id);
+  }
+}
+
 async function openRetry(): Promise<void> {
   // A separate module instance keeps this deliberately failed open out of the other cases.
   const path = '/src/engine/store.ts?open-retry-test';
@@ -560,6 +643,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],
     ['Nintendo DS import, two screens, touch, slot and resume', dsCartridge],
+    ['SNES, Super Game Boy, Sufami Turbo and Satellaview import and resume', nintendoAdapters],
     ['worker retains uncommitted SRAM', uncommittedWorkerSave],
     ['manual save retries failed cartridge persistence', manualRetry],
     ['failed exit retains the game and saves on retry', failedExit],

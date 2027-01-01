@@ -3,8 +3,8 @@
 //! counter latch and frame event to it as before, and sends the same calls,
 //! in order, to a copy on each drawing thread: each copy changes exactly as
 //! the machine's would have, and draws its share of the lines (every other
-//! one, with two) into the machine's canvas. Drawing a line changes a copy
-//! only in STAT77's sprite flags, which collect over a frame, so the flags
+//! one, with two) into the machine's canvas. Every copy advances its raster
+//! latches. STAT77's sprite flags accumulate independently, so the flags
 //! of all copies together are those of drawing every line.
 //! The machine leaves the canvas alone until it waits for the drawing
 //! (`sync`): before it makes the frame's picture, before STAT77 is read,
@@ -19,6 +19,7 @@ use std::sync::{Arc, Condvar, Mutex};
 #[derive(Clone, Copy)]
 pub(crate) enum Op {
     Write(u8, u8),
+    DisplayChange(u16),
     Read(u8, u16, u16, bool),
     Latch(u16, u16),
     /// A line, drawn into the canvas at this address.
@@ -170,6 +171,7 @@ fn draw(receiver: Receiver<Message>, shared: &Shared, index: usize, count: usize
                     for &op in ops.iter() {
                         match op {
                             Op::Write(reg, value) => ppu.write(reg, value),
+                            Op::DisplayChange(h) => ppu.display_change(h),
                             Op::Read(reg, h, v, pal) => {
                                 ppu.read(reg, h, v, pal);
                             }
@@ -188,7 +190,7 @@ fn draw(receiver: Receiver<Message>, shared: &Shared, index: usize, count: usize
                                 }
                             }
                             // Another copy's line.
-                            Op::Line(..) => {}
+                            Op::Line(row, _) => ppu.note_line(usize::from(row)),
                             Op::BeginVblank => ppu.begin_vblank(),
                             Op::EndVblank => ppu.vblank = false,
                             Op::BeginFrame => ppu.begin_frame(),

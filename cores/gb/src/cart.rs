@@ -62,7 +62,7 @@ enum Mbc {
 pub struct Cart {
     /// The ROM's hash, which save states carry.
     pub hash: u64,
-    rom: Vec<u8>,
+    pub(super) rom: Vec<u8>,
     ram: Vec<u8>,
     battery: bool,
     mbc: Mbc,
@@ -110,7 +110,8 @@ impl Cart {
             battery,
             mbc,
             rtc: matches!(kind, 0x0f | 0x10).then(Rtc::default),
-            ram_enabled: false,
+            // ROM+RAM boards have no bank controller to switch RAM on.
+            ram_enabled: matches!(kind, 0x08 | 0x09),
             rumble: matches!(kind, 0x1c..=0x1e),
             motor: false,
         })
@@ -318,6 +319,20 @@ state!(Cart { ram, mbc, rtc, ram_enabled });
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ram_without_a_bank_controller_is_always_accessible() {
+        for kind in [8, 9] {
+            let mut rom = vec![0; 0x8000];
+            rom[0x147] = kind;
+            rom[0x149] = 2;
+            let mut cart = Cart::parse(&rom).unwrap();
+            cart.write_ram(0xa321, 0x59, 0);
+            cart.write_rom(0, 0, 0);
+            assert_eq!(cart.read_ram(0xa321), 0x59);
+            assert_eq!(cart.save_data(0).is_some(), kind == 9);
+        }
+    }
 
     /// A rumble cartridge: bit 3 of the RAM bank register runs its motor,
     /// the bits under it page the RAM; an MBC5 without a motor pages with

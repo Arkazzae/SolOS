@@ -2,6 +2,7 @@ use crate::{
     apu::Apu,
     cart::{Cart, Region},
     cpu,
+    gun::Gun,
     ppu::Ppu,
 };
 use savestate::state;
@@ -64,6 +65,8 @@ pub(crate) struct Bus {
     pub tap: Multitap,
     /// A mouse in port 1 or 2, while plugged in; saved after the multitap.
     pub mouse: Mouse,
+    /// Optional port 2 receiver, saved as a named record after the mouse.
+    pub gun: Gun,
     dma: [[u8; 16]; 8],
     pub dma_pending: u8,
     dma_active: u8,
@@ -77,6 +80,7 @@ pub(crate) struct Bus {
     hdma_completed: u8,
     hdma_transfer: [bool; 8],
     pub apu: Apu,
+    pub msu: Option<Box<crate::Msu1>>,
 }
 
 /// A Super Multitap (Multiplayer 5) in port 2: pads 2 to 5, two at a time
@@ -250,6 +254,7 @@ impl Bus {
             buttons: [0; 2],
             tap: Multitap::default(),
             mouse: Mouse::default(),
+            gun: Gun::None,
             joy_strobe: false,
             joy_shift: [0; 2],
             joy_result: [0; 2],
@@ -266,6 +271,7 @@ impl Bus {
             hdma_completed: 0,
             hdma_transfer: [false; 8],
             apu: Apu::new(),
+            msu: None,
         }
     }
 
@@ -313,6 +319,7 @@ impl Bus {
             && self.apu.valid_state()
             && self.mouse.port.is_none_or(|port| port < 2)
             && self.mouse.speed < 3
+            && !(self.gun.connected() && (self.tap.plugged || self.mouse.port == Some(1)))
     }
     fn valid_dma(&self) -> bool {
         if self.hdma_pending != 0 || self.dma_index >= 4 {
@@ -349,9 +356,14 @@ impl Bus {
     pub fn sync_apu(&mut self) {
         let hz = if self.pal() { 21_281_370 } else { 21_477_272 };
         // Split quotient/remainder to avoid overflow in long sessions.
-        let target = (self.clocks / hz) * crate::apu::CLOCK_HZ
-            + (self.clocks % hz) * crate::apu::CLOCK_HZ / hz;
-        self.apu.run_until(target);
+        let half_hz = crate::apu::CLOCK_HZ * 2;
+        let target = (self.clocks / hz) * half_hz
+            + (self.clocks % hz) * half_hz / hz;
+        let start = self.apu.bus.dsp.samples.len();
+        self.apu.sync(target);
+        if let Some(msu) = &mut self.msu {
+            msu.mix(&mut self.apu.bus.dsp.samples[start..]);
+        }
     }
     fn blank_line(&self) -> u16 {
         if self.ppu.regs[0x33] & 4 != 0 {
@@ -432,6 +444,8 @@ impl Bus {
         let addr = addr & 0xffffff;
         if let Some(i) = Self::wram_index(addr) {
             self.wram[i]
+        } else if addr & 0x40fff8 == 0x2000 && let Some(msu) = &self.msu {
+            msu.peek(addr as u16)
         } else {
             self.cart.read(addr).unwrap_or(self.open)
         }
@@ -453,6 +467,10 @@ impl Bus {
     #[inline(never)]
     fn read_other(&mut self, addr: u32) -> u8 {
         if addr & 0x400000 == 0 && addr & 0xffff < 0x6000 {
+            // The BS-X selects its MCC bits and SRAM pages by bank.
+            if matches!(addr as u16, 0x2188..=0x2199 | 0x5000..=0x5fff) {
+                return self.cart.satellite_io(addr, self.open, self.clocks);
+            }
             self.sync_cart_io(addr as u16, false);
             self.io_read(addr as u16)
         } else {
@@ -475,6 +493,13 @@ impl Bus {
     #[inline(never)]
     fn write_other(&mut self, addr: u32, value: u8) {
         if addr & 0x400000 == 0 && addr & 0xffff < 0x6000 {
+            if matches!(addr as u16, 0x2188..=0x2199 | 0x5000..=0x5fff)
+                && self.cart.info.mapper == crate::Mapper::Satellaview
+            {
+                self.cart.sync(self.clocks);
+                self.cart.write(addr, value);
+                return;
+            }
             self.sync_cart_io(addr as u16, true);
             self.io_write(addr as u16, value);
         } else {
@@ -486,7 +511,7 @@ impl Bus {
     /// The cartridge's chip catches up before an I/O access that reaches it.
     #[inline]
     fn sync_cart_io(&mut self, addr: u16, write: bool) {
-        if matches!(addr, 0x2200..=0x23ff | 0x3000..=0x37ff | 0x4300..=0x437f | 0x4800..=0x480f) {
+        if matches!(addr, 0x2200..=0x23ff | 0x3000..=0x38ff | 0x4300..=0x437f | 0x4800..=0x483f) {
             if write {
                 self.cart.sync(self.clocks);
             } else {
@@ -495,11 +520,36 @@ impl Bus {
         }
     }
 
+    /// The gun pulls the second controller's I/O line low at the beam
+    /// position. Approximate the pulse width as one low-resolution dot.
+    fn rdio(&self) -> u8 {
+        if self.gun.beam(self.v) == Some(self.h & !3) && self.v < self.blank_line() {
+            self.wrio & 0x7f
+        } else {
+            self.wrio
+        }
+    }
+
+    fn latch_counters(&mut self) {
+        self.ppu.latch_counters(self.h / 4, self.v);
+        if let Some(video) = &self.video.0 {
+            video.push(crate::video::Op::Latch(self.h / 4, self.v));
+        }
+    }
+
     fn io_read(&mut self, addr: u16) -> u8 {
         match addr {
-            0x2200..=0x23ff | 0x3000..=0x37ff => {
+            0x2000..=0x2007 => {
+                if addr == 0x2000 && self.msu.is_some() {
+                    self.sync_apu();
+                }
+                self.msu.as_mut().map_or(self.open, |msu| msu.read(addr))
+            }
+            0x2200..=0x23ff | 0x3000..=0x38ff | 0x4800..=0x483f => {
                 self.cart.read_cpu(u32::from(addr)).unwrap_or(self.open)
             }
+            // SLHV also uses port 2's I/O line. No new edge while low.
+            0x2137 if self.rdio() & 0x80 == 0 => self.open,
             0x2100..=0x213f => {
                 if let Some(video) = &self.video.0 {
                     // Drawing sets STAT77's sprite flags.
@@ -521,6 +571,9 @@ impl Bus {
             }
             0x4016 | 0x4017 if self.mouse.port == Some((addr & 1) as u8) => {
                 (self.open & 0xfc) | self.mouse.read(self.joy_strobe) | if addr & 1 != 0 { 0x1c } else { 0 }
+            }
+            0x4017 if self.gun.connected() => {
+                (self.open & 0xfc) | self.gun.read(self.joy_strobe) | 0x1c
             }
             0x4017 if self.tap.plugged => {
                 let pair = self.tap_pair();
@@ -567,7 +620,7 @@ impl Bus {
                     }
                     | u8::from(self.joy_until != 0)
             }
-            0x4213 => self.wrio,
+            0x4213 => self.rdio(),
             0x4214 => self.quotient as u8,
             0x4215 => (self.quotient >> 8) as u8,
             0x4216 => self.product as u8,
@@ -585,28 +638,50 @@ impl Bus {
                     self.open
                 }
             }
-            0x4800..=0x480f => self.cart.read(u32::from(addr)).unwrap_or(self.open),
+            0x2800 | 0x4840..=0x4842 => self.cart.rtc.as_mut()
+                .and_then(|rtc| rtc.read(addr, self.clocks)).unwrap_or(self.open),
             _ => self.open,
         }
     }
 
+    #[inline]
+    fn write_ppu(&mut self, addr: u8, value: u8) {
+        if addr == 0 && (value ^ self.ppu.regs[0]) & 0x8f != 0
+            && self.h < HBLANK && self.v != 0 && self.v < self.blank_line()
+        {
+            self.ppu.display_change(self.h);
+            if let Some(video) = &self.video.0 {
+                video.push(crate::video::Op::DisplayChange(self.h));
+            }
+        }
+        self.ppu.write(addr, value);
+        if let Some(video) = &self.video.0 {
+            video.push(crate::video::Op::Write(addr, value));
+        }
+    }
+
+    fn write_wram_port(&mut self, value: u8) {
+        self.wram[self.waddr as usize] = value;
+        self.waddr = (self.waddr + 1) & 0x1ffff;
+    }
+
     fn io_write(&mut self, addr: u16, value: u8) {
         match addr {
-            0x2200..=0x23ff | 0x3000..=0x37ff => self.cart.write(u32::from(addr), value),
-            0x2100..=0x2133 => {
-                self.ppu.write(addr as u8, value);
-                if let Some(video) = &self.video.0 {
-                    video.push(crate::video::Op::Write(addr as u8, value));
+            0x2000..=0x2007 => {
+                if addr >= 0x2005 && self.msu.is_some() {
+                    self.sync_apu();
+                }
+                if let Some(msu) = &mut self.msu {
+                    msu.write(addr, value);
                 }
             }
+            0x2200..=0x23ff | 0x3000..=0x38ff | 0x4800..=0x483f => self.cart.write(u32::from(addr), value),
+            0x2100..=0x2133 => self.write_ppu(addr as u8, value),
             0x2140..=0x217f => {
                 self.sync_apu();
                 self.apu.bus.input[usize::from(addr & 3)] = value;
             }
-            0x2180 => {
-                self.wram[self.waddr as usize] = value;
-                self.waddr = (self.waddr + 1) & 0x1ffff;
-            }
+            0x2180 => self.write_wram_port(value),
             0x2181..=0x2183 => {
                 let shift = (addr - 0x2181) * 8;
                 self.waddr =
@@ -614,6 +689,10 @@ impl Bus {
             }
             0x4016 => {
                 let strobe = value & 1 != 0;
+                if strobe && !self.joy_strobe && self.gun.connected() {
+                    self.gun.latch();
+                    self.schedule_event();
+                }
                 if self.mouse.port.is_some() && strobe != self.joy_strobe {
                     if strobe {
                         self.mouse.latch();
@@ -637,11 +716,8 @@ impl Bus {
                 self.nmitimen = value;
             }
             0x4201 => {
-                if self.wrio & 0x80 != 0 && value & 0x80 == 0 {
-                    self.ppu.latch_counters(self.h / 4, self.v);
-                    if let Some(video) = &self.video.0 {
-                        video.push(crate::video::Op::Latch(self.h / 4, self.v));
-                    }
+                if self.rdio() & 0x80 != 0 && value & 0x80 == 0 {
+                    self.latch_counters();
                 }
                 self.wrio = value;
             }
@@ -673,7 +749,11 @@ impl Bus {
             0x420b => self.dma_pending = value,
             0x420c => self.hdma_enable = value,
             0x420d => self.fast = value & 1 != 0,
-            0x4800..=0x480f => self.cart.write(u32::from(addr), value),
+            0x2801 | 0x4840..=0x4842 => {
+                if let Some(rtc) = &mut self.cart.rtc {
+                    rtc.write(addr, value, self.clocks);
+                }
+            }
             0x4300..=0x437f => {
                 self.cart.write(u32::from(addr), value);
                 let reg = usize::from(addr & 15);
@@ -684,7 +764,7 @@ impl Bus {
             }
             _ => {}
         }
-        if matches!(addr, 0x4200 | 0x4203 | 0x4206..=0x420a) {
+        if matches!(addr, 0x4200 | 0x4203 | 0x4206..=0x420a) || addr == 0x2133 && self.gun.connected() {
             self.schedule_event();
         }
     }
@@ -704,6 +784,11 @@ impl Bus {
         };
         if self.nmitimen & 0x30 != 0 && irq_h > self.h {
             next = next.min(irq_h);
+        }
+        if let Some(h) = self.gun.beam(self.v)
+            && h > self.h && self.v < self.blank_line()
+        {
+            next = next.min(h);
         }
         for until in [self.math_until, self.joy_until] {
             if until != 0 {
@@ -761,6 +846,12 @@ impl Bus {
             if self.h == REFRESH {
                 clocks += 40;
             }
+            if self.gun.beam(self.v) == Some(self.h) && self.v < self.blank_line() {
+                self.gun.flash();
+                if self.wrio & 0x80 != 0 {
+                    self.latch_counters();
+                }
+            }
             // HDMA runs on lines 0 to the last shown one: line 0's transfer
             // is in place for the first line drawn (bsnes' hdmaPosition).
             if self.h == HBLANK && self.v < self.blank_line() {
@@ -805,6 +896,9 @@ impl Bus {
                             self.mouse.shift = self.mouse.report << 16 | 0xffff;
                         }
                         self.auto_read_tap();
+                        if self.gun.connected() {
+                            self.joy_pending[1] = self.gun.auto_read();
+                        }
                     }
                 }
                 if self.v == self.lines() {
@@ -906,6 +1000,9 @@ impl Bus {
                 {
                     break;
                 }
+                if self.dma_to_memory(channel) {
+                    break;
+                }
             }
         }
         self.service_hdma();
@@ -914,6 +1011,55 @@ impl Bus {
             self.dma_channel = 8;
             self.dma_index = 0;
         }
+    }
+
+    /// Send the rest of a sequential upload up to, but excluding, the next
+    /// event. These ports neither reschedule events nor inspect the channel.
+    /// Keep each cartridge read at its own clock for coprocessors, preserve
+    /// the open bus, and use the same PPU writes as the CPU and drawing thread.
+    fn dma_to_memory(&mut self, channel: usize) -> bool {
+        let d = self.dma[channel];
+        let port = d[1];
+        // Mode 0 to OAM, CGRAM or WRAM, or mode 1 to both VRAM ports.
+        if !matches!((d[0], port), (0, 4 | 0x22 | 0x80) | (1, 0x18)) {
+            return false;
+        }
+        let addr = u16::from_le_bytes([d[2], d[3]]);
+        let a = u32::from(d[4]) << 16 | u32::from(addr);
+        // Stay in one 8 KiB page so the whole run has the same A-bus
+        // classification. Leave I/O sources and WRAM collisions to dma_byte.
+        if a & 0x400000 == 0 && (0x2000..0x6000).contains(&addr)
+            || port == 0x80 && Self::wram_index(a).is_some()
+        {
+            return false;
+        }
+        // The first byte already ran, so even a 64 KiB transfer has a
+        // nonzero 16-bit count here.
+        let count = u16::from_le_bytes([d[5], d[6]]);
+        let n = count
+            .min((self.event_h - self.h - 1) / 8)
+            .min(0x2000 - (addr & 0x1fff));
+        let index = self.dma_index;
+        for i in 0..n {
+            self.clocks += 4;
+            self.h += 4;
+            let value = self.read_raw(a + u32::from(i));
+            self.clocks += 4;
+            self.h += 4;
+            if port == 0x80 {
+                self.write_wram_port(value);
+            } else {
+                let offset = index.wrapping_add(i as u8) & d[0];
+                self.write_ppu(port + offset, value);
+            }
+        }
+        [self.dma[channel][2], self.dma[channel][3]] = addr.wrapping_add(n).to_le_bytes();
+        [self.dma[channel][5], self.dma[channel][6]] = (count - n).to_le_bytes();
+        self.dma_index = index.wrapping_add(n as u8) & 3;
+        if count == n {
+            self.cancel_dma(channel);
+        }
+        true
     }
 
     fn cancel_dma(&mut self, channel: usize) {

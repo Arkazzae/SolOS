@@ -9,6 +9,8 @@ pub(super) mod nds;
 mod nes;
 mod pico8;
 mod sms;
+mod snes;
+pub(crate) use snes::Media;
 
 /// The time now, as the page gives it: seconds since 1970 in UTC, and the
 /// same in the player's time zone.
@@ -63,9 +65,10 @@ pub trait Core {
 /// them), with its game's file; or why not. The
 /// Game Boy and the Game Boy Color are one core: the cartridge says which
 /// console it is for, whichever shelf the page put it on.
-pub fn open(sys: &str, rom: &[u8]) -> Result<Box<dyn Core>, String> {
+pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, String> {
     Ok(match sys {
         "nds" => Box::new(nds::Nds::new(rom.to_vec())?),
+        "snes" | "sgb" => return snes::open(sys, rom, files),
         "nes" => Box::new(nes::Nes::new(rom)?),
         "gb" | "gbc" => Box::new(gb::Gb::new(rom)?),
         "gba" => Box::new(gba::Gba::new(rom)?),
@@ -131,12 +134,14 @@ mod tests {
 
     #[test]
     fn unknown_consoles_and_files_are_refused() {
-        assert!(open("snes", &[0; 1024]).is_err());
+        let files = Media::new();
+        let open = |sys: &str, rom: &[u8]| super::open(sys, rom, &files);
+        assert!(open("unregistered", &[0; 1024]).is_err());
         for sys in ["sms", "gg"] {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "gb", "gbc", "gba", "nds", "md", "pico8"] {
+        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "nds", "md", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

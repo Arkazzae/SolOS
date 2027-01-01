@@ -37,7 +37,7 @@
 const CONSOLES = [
   { id: 'nes', folders: ['nes', 'famicom'], exts: ['nes'], name: 'NES', short: 'NES',
     epic: 'Ośmiobitowy Pionier', tagline: 'Tu wszystko się zaczęło.', hue: '#964944', mark: [83, 20], res: [256, 240], tile: 288, status: 'active' },
-  { id: 'snes', folders: ['snes', 'sfc', 'superfamicom'], exts: ['sfc', 'smc', 'swc', 'fig'], name: 'SNES', short: 'SNES',
+  { id: 'snes', folders: ['snes', 'sfc', 'superfamicom'], exts: ['sfc', 'smc', 'swc', 'fig', 'st', 'bs'], name: 'SNES', short: 'SNES',
     epic: 'Król 16 Bitów', tagline: 'Złota era kartridży.', hue: '#715293', mark: [83, 14], res: [256, 224], tile: 152, status: 'active' },
   { id: 'md', folders: ['md', 'megadrive', 'genesis'], exts: ['md', 'gen', 'smd', 'bin'], name: 'Mega Drive', short: 'MD',
     epic: 'Błękitna Błyskawica', tagline: 'Szybkość ponad wszystko.', hue: '#116b98', mark: [81, 18], res: [320, 224], tile: 288, status: 'active' },

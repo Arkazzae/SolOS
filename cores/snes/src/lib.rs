@@ -1,8 +1,8 @@
 //! Super Nintendo core for Sol OS, without host I/O: 65C816, LoROM/HiROM/ExHiROM,
 //! DMA/HDMA, pads and a scanline PPU (modes 0..7, up to 512x478).
 //! S-SMP runs its own SPC700, IPL and timers; S-DSP generates stereo sound.
-//! Cartridge chips include S-DD1, SA-1, Super FX, Cx4 and DSP-n (with firmware). Raster/DSP pipeline accuracy,
-//! shared-bus contention and other enhancement chips are pending.
+//! Cartridge chips include S-DD1, SA-1, Super FX, Cx4, DSP-1 through DSP-4,
+//! OBC1, SPC7110, S-RTC and the Seta ST010, ST011 and ST018.
 
 mod apu;
 mod bus;
@@ -12,11 +12,22 @@ mod cpu;
 mod dsp;
 mod dsp1;
 mod dsp2;
+mod dsp3;
+mod dsp4;
 mod gsu;
+mod gun;
+mod msu;
+mod obc1;
 mod ppu;
+mod rtc;
 mod sa1;
 mod sdd1;
+mod seta;
+mod sgb;
+pub use sgb::SuperGameBoy;
 mod spc;
+mod spc7110;
+mod st018;
 mod upd7725;
 mod video;
 mod wait;
@@ -24,6 +35,9 @@ mod wait;
 pub use cart::{CartridgeInfo, Error, Mapper, Region};
 pub use cpu::Registers;
 pub use dsp::SAMPLE_HZ;
+pub use gun::{Justifier, SuperScope};
+use gun::Gun;
+pub use msu::{Msu1, MsuMedia, MsuReader};
 pub use ppu::{HEIGHT, WIDTH};
 pub use ppu::{MAX_HEIGHT, MAX_WIDTH};
 use savestate::{State, state, take};
@@ -103,11 +117,14 @@ impl Snes {
         Self::with_firmware(rom, None)
     }
 
-    /// As `new`, for a cartridge with a DSP-n: `Error::MissingFirmware` from
-    /// `new` names the µPD77C25 image (8 KiB, `dsp1b.rom` and the like) to
-    /// give here. Other cartridges ignore it.
+    /// Supply the program and data for a cartridge processor. ST011 and
+    /// ST018 require the image named by MissingFirmware. ST010 and DSP-n
+    /// use built-in commands when the caller provides no image.
     pub fn with_firmware(rom: &[u8], firmware: Option<&[u8]>) -> Result<Self, Error> {
-        let cart = cart::Cart::parse_with(rom, firmware)?;
+        Self::from_cart(cart::Cart::parse_with(rom, firmware)?)
+    }
+
+    fn from_cart(cart: cart::Cart) -> Result<Self, Error> {
         let mut snes = Self {
             cpu: cpu::Cpu::new(),
             bus: bus::Bus::new(cart),
@@ -115,6 +132,7 @@ impl Snes {
         };
         snes.cpu.r.pc = u16::from(snes.bus.peek(0xfffc)) | u16::from(snes.bus.peek(0xfffd)) << 8;
         // The PPU draws on two other cores; set_ppu_threads(0) keeps it here.
+        #[cfg(not(target_arch = "wasm32"))]
         snes.set_ppu_threads(2);
         Ok(snes)
     }
@@ -167,6 +185,9 @@ impl Snes {
     /// Plugs a Super Multitap into port 2, or takes it out: pads 2 to 5 on
     /// its sockets (bus::Multitap).
     pub fn set_multitap(&mut self, plugged: bool) {
+        if plugged {
+            self.remove_gun();
+        }
         self.bus.tap.plugged = plugged;
     }
 
@@ -174,6 +195,9 @@ impl Snes {
     /// port's pad, or takes it out (bus::Mouse). Mario Paint wants port 1.
     pub fn set_mouse(&mut self, port: Option<usize>) {
         assert!(port.is_none_or(|p| p < 2), "a mouse goes in port 1 or 2");
+        if port == Some(1) {
+            self.remove_gun();
+        }
         self.bus.mouse.port = port.map(|p| p as u8);
     }
 
@@ -198,7 +222,8 @@ impl Snes {
             self.steps::<true>();
         }
         self.bus.sync_apu();
-        self.bus.cart.sync(self.bus.clocks);
+        self.bus.cart.finish_frame(self.bus.clocks);
+        self.bus.cart.mix_handheld(&mut self.bus.apu.bus.dsp.samples);
         if let Some(video) = &self.bus.video.0 {
             self.bus.ppu.set_sprite_flags(video.sprite_flags());
         }
@@ -259,20 +284,70 @@ impl Snes {
         self.bus.peek(addr)
     }
 
+    /// Seed a real-time clock with local civil time in seconds since 1970.
+    /// From here on it runs on emulated time, including in save states.
+    pub fn set_clock(&mut self, local_seconds: u64) {
+        self.bus.cart.set_satellite_clock(local_seconds, self.bus.clocks);
+        if let Some(rtc) = &mut self.bus.cart.rtc {
+            rtc.set_clock(local_seconds, self.bus.clocks);
+        }
+    }
+
+    /// Account for time elapsed while the game was suspended.
+    pub fn pass_time(&mut self, seconds: u64) {
+        if let Some(gb) = self.bus.cart.handheld_mut() { gb.pass_time(seconds); }
+        self.bus.cart.pass_satellite_time(seconds);
+        if let Some(rtc) = &mut self.bus.cart.rtc {
+            rtc.pass_time(seconds);
+        }
+    }
+
+    /// Raw SRAM without any clock metadata.
     pub fn save_data(&self) -> Option<&[u8]> {
         if self.bus.cart.info.battery {
-            Some(&self.bus.cart.ram)
+            Some(self.bus.cart.handheld().map_or(&self.bus.cart.ram[..], gb::Gb::cart_ram))
         } else {
             None
         }
     }
 
-    /// Strict size checking prevents a save from being partially applied.
-    pub fn load_save_data(&mut self, data: &[u8]) -> Result<(), Error> {
-        if data.len() != self.bus.cart.ram.len() {
-            return Err(Error::BadSave);
+    /// Battery file. Clock boards append the calendar and a Unix timestamp.
+    /// A zero timestamp keeps a headless run independent of wall time.
+    pub fn save_data_at(&self, timestamp: u64) -> Option<Vec<u8>> {
+        if let Some(gb) = self.bus.cart.handheld() { return gb.save_data(timestamp); }
+        let mut data = self.save_data()?.to_vec();
+        if let Some(rtc) = &self.bus.cart.rtc {
+            let mut clock = rtc.clone();
+            clock.sync(self.bus.clocks);
+            clock.save_battery(&mut data, timestamp);
         }
-        self.bus.cart.ram.copy_from_slice(data);
+        Some(data)
+    }
+
+    pub fn load_save_data(&mut self, data: &[u8]) -> Result<(), Error> {
+        self.load_save_data_at(data, 0)
+    }
+
+    /// Accept raw SRAM too. Validate the clock record before changing SRAM.
+    pub fn load_save_data_at(&mut self, data: &[u8], timestamp: u64) -> Result<(), Error> {
+        if let Some(gb) = self.bus.cart.handheld_mut() {
+            let ram = gb.game().cart_ram().len();
+            let size = gb.game().save_data(0).ok_or(Error::BadSave)?.len();
+            if data.len() != ram && data.len() != size && !(size == ram + 48 && data.len() == ram + 44) {
+                return Err(Error::BadSave);
+            }
+            gb.load_save_data(data, timestamp);
+            return Ok(());
+        }
+        let len = self.bus.cart.ram.len();
+        if data.len() != len {
+            let tail = data.get(len..).ok_or(Error::BadSave)?;
+            let clock = self.bus.cart.rtc.as_mut().ok_or(Error::BadSave)?;
+            if !clock.load_battery(tail, timestamp, self.bus.clocks) {
+                return Err(Error::BadSave);
+            }
+        }
+        self.bus.cart.ram.copy_from_slice(&data[..len]);
         Ok(())
     }
 
@@ -288,9 +363,22 @@ impl Snes {
         out.push(STATE_VERSION);
         self.bus.cart.hash.save(&mut out);
         self.save(&mut out);
-        // The multitap and the mouse last: a state from before them has none.
+        // Old states may lack the multitap and mouse. Further peripherals
+        // use named records only when connected.
         self.bus.tap.save(&mut out);
         self.bus.mouse.save(&mut out);
+        match &self.bus.gun {
+            Gun::None => {}
+            Gun::Scope(scope) => savestate::put_record(&mut out, "scope", scope.as_ref()),
+            Gun::Justifiers(pair) => savestate::put_record(&mut out, "justifiers", pair.as_ref()),
+        }
+        self.bus.apu.save_prefix(&mut out);
+        if let Some(msu) = &self.bus.msu {
+            savestate::put_record(&mut out, "msu1", msu.as_ref());
+        }
+        if self.bus.ppu.raster.active() {
+            savestate::put_record(&mut out, "raster", &self.bus.ppu.raster);
+        }
         out
     }
 
@@ -316,7 +404,43 @@ impl Snes {
         if !input.is_empty() {
             next.bus.mouse.load(&mut input)?;
         }
-        if !input.is_empty() || !next.bus.valid_state() || !next.cpu.valid_state() {
+        next.bus.gun = Gun::None;
+        next.bus.apu.clear_prefix();
+        if let Some(msu) = &mut next.bus.msu {
+            msu.reset();
+        }
+        let mut msu_loaded = false;
+        next.bus.ppu.raster = ppu::Raster::default();
+        let mut raster_loaded = false;
+        while !input.is_empty() {
+            let (name, mut value) = savestate::take_record(&mut input)?;
+            match name {
+                b"scope" if !next.bus.gun.connected() => {
+                    let mut scope = gun::Scope::default();
+                    scope.load(&mut value)?;
+                    next.bus.gun = Gun::Scope(Box::new(scope));
+                }
+                b"justifiers" if !next.bus.gun.connected() => {
+                    let mut pair = gun::Pair::default();
+                    pair.load(&mut value)?;
+                    next.bus.gun = Gun::Justifiers(Box::new(pair));
+                }
+                b"spc700" => next.bus.apu.load_prefix(&mut value)?,
+                b"msu1" if !msu_loaded => {
+                    next.bus.msu.as_mut().ok_or(Error::BadState)?.load(&mut value)?;
+                    msu_loaded = true;
+                }
+                b"raster" if !raster_loaded => {
+                    next.bus.ppu.raster.load(&mut value)?;
+                    raster_loaded = true;
+                }
+                _ => return Err(Error::BadState),
+            }
+            if !value.is_empty() {
+                return Err(Error::BadState);
+            }
+        }
+        if !next.bus.valid_state() || !next.cpu.valid_state() {
             return Err(Error::BadState);
         }
         next.bus.apu.bus.dsp.samples.clear();
@@ -331,3 +455,6 @@ impl Snes {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod board_tests;

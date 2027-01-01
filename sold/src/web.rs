@@ -544,8 +544,7 @@ fn browser(agent: &str) -> String {
 
 // ---------- The games on the card ----------
 
-/// A BIOS, by the names other emulators look for: refused (BIOS), as Sol supports none, its
-/// emulators having their own.
+/// External BIOS images for systems with a built-in replacement.
 fn is_bios(file: &str) -> bool {
     let f = file.to_lowercase();
     (f.starts_with("scph") && f.ends_with(".bin"))
@@ -592,6 +591,18 @@ fn check_destination(sys: &str, file: &str) -> Result<(), (u16, String)> {
 fn place(games: &Path, file: &str) -> Place {
     if is_bios(file) {
         return Place::Bios;
+    }
+    // Keep adapter firmware and MSU streams beside the cartridge without
+    // advertising these files as playable games to the card scanner.
+    let lower = file.to_ascii_lowercase();
+    if lower == "sgb.rom" {
+        return Place::Console("gb", "rozszerzeniu");
+    }
+    if matches!(lower.as_str(), "sufami.rom" | "bsx.rom" | "st010.rom" | "st011.rom" | "st018.rom" | "dsp3.rom" | "dsp4.rom")
+        || lower.ends_with(".slot-b") || lower.ends_with(".msu")
+        || lower.strip_suffix(".pcm").and_then(|s| s.rsplit_once('-')).is_some_and(|(_, n)| n.parse::<u16>().is_ok())
+    {
+        return Place::Console("snes", "rozszerzeniu");
     }
     if let Some(first) = archive::first_volume(file) {
         let beside = CONSOLES.iter().find(|&&(sys, ..)| folder(games, sys).is_some_and(|dir| games.join(dir).join(&first).is_file()));
@@ -2202,6 +2213,14 @@ mod tests {
         fs::create_dir_all(games.join("psx")).unwrap();
         fs::write(games.join("psx/Crash (USA).cue"), "FILE \"Crash (USA).bin\" BINARY\n  TRACK 01 MODE2/2352\n").unwrap();
         assert_eq!(place(&games, "Chrono Trigger (USA).sfc"), Place::Console("snes", "rozszerzeniu"));
+        for name in ["game.st", "GAME.BS", "game.slot-b", "bsx.rom", "sufami.rom", "st018.rom", "game.msu", "game-2.pcm"] {
+            assert_eq!(place(&games, name), Place::Console("snes", "rozszerzeniu"), "{name}");
+        }
+        for name in ["game.sgb", "sgb.rom"] {
+            assert_eq!(place(&games, name), Place::Console("gb", "rozszerzeniu"));
+        }
+        assert_eq!(place(&games, "unknown.rom"), Place::Unsorted);
+        assert_eq!(place(&games, "speech.pcm"), Place::Unsorted);
         assert_eq!(place(&games, "Crash (USA).bin"), Place::Track);
         assert_eq!(place(&games, "Wipeout (Europe) (Track 2).bin"), Place::Track);
         assert_eq!(place(&games, "moja_gra_v2.bin"), Place::Unsorted);

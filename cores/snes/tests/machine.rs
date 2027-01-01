@@ -1,6 +1,49 @@
 mod common;
 use snes::{Error, HEIGHT, Mapper, Region, Snes, WIDTH};
 
+/// Drive the cartridge ports from the S-CPU. Save between the two bytes of a
+/// result, then let a fresh machine finish the read through the bank mirror.
+#[test]
+fn dsp3_and_dsp4_resume_in_the_middle_of_a_result_without_firmware() {
+    // DSP-3 sets a 66 × 65 board, then finds cell (3, 5).
+    // DSP-4 multiplies 0x0700 by 2 as in the race startup.
+    for (title, bank, command, expected) in [
+        (&b"SD\xb6\xde\xdd\xc0\xde\xd1GX"[..], 0x20, [6, 66, 65, 3, 3, 5], 333u16),
+        (&b"TOP GEAR 3000"[..], 0x30, [0, 0, 0, 7, 2, 0], 0x0e00),
+    ] {
+        let mut p = common::Program::new();
+        for byte in command {
+            p.0.extend([0xa9, byte, 0x8f, 0x00, 0x80, bank]); // LDA #byte, STA long
+        }
+        p.0.extend([0xaf, 0x00, 0x80, bank, 0x85, 0]); // LDA long, STA $00
+        p.0.extend([0xaf, 0xff, 0xbf, bank | 0x80, 0x85, 1, 0xdb]);
+        let mut rom = common::rom(&p.0);
+        rom[0x7fc0..0x7fc0 + title.len()].copy_from_slice(title);
+        rom[0x7fd5] = 0x30;
+        rom[0x7fd6] = if bank == 0x20 { 5 } else { 3 };
+        rom[0x7fd8] = if bank == 0x20 { 3 } else { 0 };
+        let mut snes = Snes::new(&rom).unwrap();
+        for _ in 0..16 {
+            snes.step();
+        }
+        let [lo, hi] = expected.to_le_bytes();
+        assert_eq!(snes.peek(0), lo);
+        let port = u32::from(bank) << 16 | 0x8000;
+        assert_eq!(snes.peek(port), hi);
+        assert_eq!(snes.peek(port | 0x4000) & 0x90, 0x90);
+        let mut copy = Snes::new(&rom).unwrap();
+        copy.load_state(&snes.save_state()).unwrap();
+        for machine in [&mut snes, &mut copy] {
+            for _ in 0..3 {
+                machine.step();
+            }
+            assert!(machine.stopped());
+            assert_eq!(machine.peek(1), hi);
+        }
+        assert_eq!(snes.save_state(), copy.save_state());
+    }
+}
+
 #[test]
 fn long_multichannel_dma_yields_each_field_and_defers_cpu_and_nmi() {
     for region in [Region::Ntsc, Region::Pal] {

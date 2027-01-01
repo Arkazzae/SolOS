@@ -17,5 +17,6 @@ gba = { path = "../../cores/gba" }
 md = { path = "../../cores/md" }
 nds = { path = "../../cores/nds" }
 nes = { path = "../../cores/nes" }
+pce = { path = "../../cores/pce" }
 pico8 = { path = "../../cores/pico8" }
 sms = { path = "../../cores/sms" }

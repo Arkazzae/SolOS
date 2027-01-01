@@ -118,6 +118,7 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/ps1.webp", "image/webp", include_bytes!("../web/img/ps1.webp")),
     ("/img/psp.webp", "image/webp", include_bytes!("../web/img/psp.webp")),
     ("/img/n64.webp", "image/webp", include_bytes!("../web/img/n64.webp")),
+    ("/img/pce.webp", "image/webp", include_bytes!("../web/img/pce.webp")),
     ("/img/pico8.webp", "image/webp", include_bytes!("../web/img/pico8.webp")),
 ];
 
@@ -1757,6 +1758,10 @@ mod tests {
         assert_eq!(place_archive(&games, "Streets.zip").unwrap(), Place::Console("md", "archiwum"));
         assert_eq!(place(&games, "Sonic.md"), Place::Console("md", "rozszerzeniu"));
         assert_eq!(place(&games, "Sonic.bin"), Place::Unsorted);
+        assert_eq!(place(&games, "Demo.PCE"), Place::Console("pce", "rozszerzeniu"));
+        put("Card.zip", archive::zip(&[("Demo.pce", b"card")], false));
+        assert_eq!(place_archive(&games, "Card.zip").unwrap(), Place::Console("pce", "archiwum"));
+        assert!(games.join("pce/Card.zip").is_file());
         for file in ["Game.NDS", "Game.srl"] {
             assert_eq!(place(&games, file), Place::Console("nds", "rozszerzeniu"));
             assert!(check_destination("nds", file).is_ok());

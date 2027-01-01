@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'pce' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -68,6 +68,10 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     id: 'nds', short: 'DS', name: 'Nintendo DS', full: 'Nintendo DS', extensions: ['nds', 'srl'], players: 1,
     buttons: [...NINTENDO, [Pad.north, 'X'], [Pad.west, 'Y'], [Pad.l1, 'L'], [Pad.r1, 'R']],
   },
+  pce: {
+    id: 'pce', short: 'PCE', name: 'PC Engine', full: 'PC Engine / TurboGrafx-16', extensions: ['pce'], players: 4,
+    buttons: [[Pad.south, 'II'], [Pad.east, 'I'], [Pad.start, 'Run'], [Pad.select, 'Select']],
+  },
   pico8: {
     id: 'pico8', short: 'PICO-8', name: 'PICO-8', full: 'PICO-8', extensions: ['p8.png', 'p8'], players: 4,
     buttons: [[Pad.south, 'O'], [Pad.east, 'X'], [Pad.start, 'Pause']],
@@ -75,7 +79,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'pce', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
@@ -103,6 +107,11 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
   const ext = extension(name);
   if (ext === 'p8' || ext === 'p8.png') return 'pico8';
   if (ext === 'nds' || ext === 'srl') return 'nds';
+  if (ext === 'pce') {
+    // HuCards may start with a 512-byte copier header. Match the core's size limits.
+    const size = rom.length - (rom.length % 0x2000 === 512 ? 512 : 0);
+    return size >= 0x2000 && size <= 0x280000 ? 'pce' : null;
+  }
   if (ext === 'sgb') return 'sgb';
   if (SYSTEMS.snes.extensions.includes(ext)) return 'snes';
   if (ines(rom)) return 'nes';

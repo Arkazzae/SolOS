@@ -29,7 +29,7 @@ pub fn mounted_root() -> Result<PathBuf, String> {
 /// A PICO-8 cartridge has two extensions, .p8.png (a plain .png is none). A
 /// console's own extension is first: the Game Boys read each other's files,
 /// and an upload goes to the console it is the first of (web.rs).
-pub const CONSOLES: [(&str, &[&str], &[&str]); 13] = [
+pub const CONSOLES: [(&str, &[&str], &[&str]); 14] = [
     ("nes", &["nes", "famicom"], &["nes"]),
     ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "megadrive", "genesis"], &["md", "gen", "smd", "bin"]),
@@ -42,6 +42,7 @@ pub const CONSOLES: [(&str, &[&str], &[&str]); 13] = [
     ("ps1", &["ps1", "psx", "playstation"], &["chd", "cue", "pbp", "m3u", "iso", "img", "mdf"]),
     ("psp", &["psp"], &["iso"]),
     ("n64", &["n64"], &["z64", "n64", "v64", "u64"]),
+    ("pce", &["pce", "pcengine", "tg16"], &["pce"]),
     ("pico8", &["pico8", "pico-8", "p8"], &["p8.png", "p8"]),
 ];
 
@@ -75,7 +76,7 @@ fn lone_bin(file: &str, named: &[String]) -> bool {
 }
 
 /// The consoles' names in the card's guide (prepare).
-const NAMES: [(&str, &str); 13] = [
+const NAMES: [(&str, &str); 14] = [
     ("nes", "NES i Famicom"),
     ("snes", "SNES i Super Famicom"),
     ("md", "Mega Drive i Genesis"),
@@ -88,6 +89,7 @@ const NAMES: [(&str, &str); 13] = [
     ("ps1", "PlayStation"),
     ("psp", "PlayStation Portable"),
     ("n64", "Nintendo 64"),
+    ("pce", "PC Engine"),
     ("pico8", "PICO-8"),
 ];
 
@@ -348,10 +350,11 @@ mod tests {
         let dirs = fs::read_dir(&games).unwrap().flatten().filter(|e| e.path().is_dir());
         let mut dirs: Vec<String> = dirs.map(|e| e.file_name().into_string().unwrap()).collect();
         dirs.sort();
-        assert_eq!(dirs, ["gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pico8", "psp", "psx", "sms", "snes"]);
+        assert_eq!(dirs, ["gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pce", "pico8", "psp", "psx", "sms", "snes"]);
         let guide = fs::read_to_string(games.join(GUIDE)).unwrap();
         assert!(guide.contains("\n  nds       Nintendo DS           .nds .srl\n"), "{guide}");
         assert!(guide.contains("\n  psp       PlayStation Portable  .iso\n"), "{guide}");
+        assert!(guide.contains("\n  pce       PC Engine             .pce\n"), "{guide}");
         // The Mega Drive's folder is the one the card has, megadrive, and the column grows to hold it.
         assert!(guide.contains("\n  psx       PlayStation") && guide.contains("\n  megadrive Mega Drive i Genesis"), "{guide}");
         // In English: the English guide, and the Polish one gone, unchanged as it was.

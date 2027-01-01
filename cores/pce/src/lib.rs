@@ -367,6 +367,11 @@ impl Pce {
         self.hw.vdc.dimensions()
     }
 
+    /// The VCE selects 262 or 263 lines per frame.
+    pub fn frame_hz(&self) -> f64 {
+        f64::from(psg::CLOCK * 6) / f64::from(LINE_CLOCKS * self.hw.vce.lines())
+    }
+
     /// The active picture, tightly packed, in RGB565 format.
     pub fn frame(&self) -> &[u16] {
         self.hw.vdc.frame()

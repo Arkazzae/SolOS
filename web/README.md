@@ -5,7 +5,7 @@ driven by a pad or the keyboard. Players add their own game files; games, saves 
 browser. Two-player NES rooms relay pad input and temporary emulator snapshots. Once loaded, the page works offline and can be installed as an app.
 
 Consoles: NES (`.nes`), Mega Drive (`.md`, `.gen`, `.smd`, `.bin`), Master System (`.sms`), Game Gear (`.gg`),
-Game Boy (`.gb`), Super Game Boy (`.sgb`), Game Boy Color (`.gbc`, `.cgb`), Game Boy Advance (`.gba`), Nintendo DS (`.nds`, `.srl`) and PICO-8 (`.p8`, `.p8.png`).
+Game Boy (`.gb`), Super Game Boy (`.sgb`), Game Boy Color (`.gbc`, `.cgb`), Game Boy Advance (`.gba`), Nintendo DS (`.nds`, `.srl`), PC Engine / TurboGrafx-16 HuCards (`.pce`) and PICO-8 (`.p8`, `.p8.png`).
 Super Nintendo accepts `.sfc`, `.smc`, `.swc`, `.fig`, Sufami Turbo (`.st`) and Satellaview (`.bs`).
 
 Select the game and any extra files together. For `Title.st`, add `sufami.rom` and optionally a

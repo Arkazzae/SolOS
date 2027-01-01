@@ -59,6 +59,8 @@ const CONSOLES = [
     epic: 'PlayStation w Kieszeni', tagline: 'Gry z płyt UMD na szerokim ekranie.', hue: '#336789', mark: [82, 14], res: [480, 272], tile: 360, status: 'active', partial: true },
   { id: 'n64', folders: ['n64'], exts: ['z64', 'n64', 'v64', 'u64'], name: 'Nintendo 64', short: 'N64',
     epic: 'Potęga 64 Bitów', tagline: 'Cztery pady, jeden kanapowy turniej.', hue: '#2f7442', mark: [29, 26], res: [320, 240], tile: 152, status: 'active', partial: true },
+  { id: 'pce', folders: ['pce', 'pcengine', 'tg16'], exts: ['pce'], name: 'PC Engine', short: 'PCE',
+    epic: 'Kieszonkowy Salon Gier', tagline: 'Gry z kart HuCard.', hue: '#216f68', mark: [72, 20], res: [256, 240], tile: 216, status: 'active', tables: false },
   { id: 'pico8', folders: ['pico8', 'pico-8', 'p8'], exts: ['p8.png', 'p8'], name: 'PICO-8', short: 'P8',
     epic: 'Fantazyjna Konsola', tagline: '128 na 128 pikseli i szesnaście kolorów.', hue: '#8f4869', mark: [78, 14], res: [128, 128], tile: 276, status: 'active', tables: false },
   // Cores that are early, with art made elsewhere but no identity decided: nothing here

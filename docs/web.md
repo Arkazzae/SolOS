@@ -6,7 +6,7 @@ browser in Svelte. The player adds their own game files. The library and persona
 Two-player NES rooms exchange controller input and temporary machine states through a Rust relay. The app is self-hostable
 ([web/README.md](../web/README.md)).
 
-The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md) and
+The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md), [PC Engine](pce.md) and
 PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
 Both Sega diagnostics were also imported through the file picker and played after an offline reload
 in Chromium. Holding Z turned each picture green, and Quick Resume kept that frame at the console’s
@@ -84,6 +84,7 @@ Each core is a thin adapter (`src/cores/`) that gives the page the picture a TV 
 | Game Gear | 160×144 LCD window, full TV picture in Master System mode | square, 8:7 in Master System mode | 59.92 | stereo, 48 kHz | 1 |
 | Game Boy, Game Boy Color | 160×144: four shades in the original's green, or the Color's RGB555 | square | 59.73 | stereo, 48 kHz | 1 |
 | Game Boy Advance | 240×160 | square | 59.73 | stereo, 48 kHz | 1 |
+| PC Engine | variable HuCard display, typically 256×240 | 8:7, 6:7 or 4:7 | 60.05 at 262 lines | stereo, 48 kHz | 4 |
 | PICO-8 | 128×128, its 32 colours | square | 60 | mono, 22 050 Hz | 4 |
 
 The Game Boy and the Game Boy Color are one core: the cartridge's header says which console it runs on. A
@@ -123,7 +124,7 @@ stand in for the C library's.
 same button presses and the same fixed clock. It compares a hash of every frame's picture and sound, and the
 size of the save state at the end. The wasm build must match the native one bit for bit, the same rule the ARM
 builds follow. With no arguments it runs the fetched test ROMs present on disk, generates diagnostic
-cartridges for Mega Drive, Master System and Game Gear, and runs PICO-8's `examples/carts/orbit.p8`.
+cartridges for Mega Drive, Master System, Game Gear and PC Engine, and runs PICO-8's `examples/carts/orbit.p8`.
 
 The DS check matched video and stereo audio across 600 frames each for Scribblenauts
 Collection and Pokémon Black Version 2. A two-colour test card exercises both screens,
@@ -144,6 +145,11 @@ Measured 2026-11-23, 600 frames each:
 | GBA | armwrestler-gba-fixed | same | 3166 / 4584 |
 | Mega Drive | make-test-rom | same | 2179 / 3012 |
 | PICO-8 | orbit | same | 57763 / 89882 |
+
+The PC Engine diagnostic HuCard and HuC's shmup and scroll examples matched native
+video and audio over 600 frames each. In Chromium, the diagnostic exercises the Run
+button, battery RAM, a manual slot and Quick Resume. The shmup example also resumed
+after reloading the offline site.
 
 SNES (Object dropout test and Mega Man X2) and Super Game Boy (SameSuite's `command_mlt_req`)
 matched over 600 frames each. The browser tests also check Sufami Turbo's second slot,

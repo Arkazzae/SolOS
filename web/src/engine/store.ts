@@ -249,8 +249,8 @@ export async function add(file: File, selection: readonly File[] = []): Promise<
   if (system === 'nds') title.ds = await dsEntry(rom);
   if (hasCatalog(system)) title.crc = cartridgeCrc(system, rom);
   await write(['roms', 'games'], (tx) => {
-    // DS cards can exceed the serialized value limit. IndexedDB stores Blob data separately.
-    tx.objectStore('roms').put(system === 'nds' ? file.slice() : rom, id);
+    // DS cards and PlayStation discs can exceed the serialized value limit. IndexedDB stores Blob data separately.
+    tx.objectStore('roms').put(system === 'nds' || system === 'ps1' ? file.slice() : rom, id);
     if (hasFiles) tx.objectStore('roms').put(files, 'media/' + id);
     tx.objectStore('games').put(title);
   });

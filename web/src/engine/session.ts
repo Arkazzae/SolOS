@@ -202,11 +202,8 @@ export class Session {
     };
     if (!session.room) every(SRAM_EVERY, () => void session.keep(false));
     if (!session.room && session.quickResume) every(RESUME_EVERY, () => void session.keep(true));
-    if (game.system === 'nds') {
-      session.stylus = new Stylus(canvas);
-      input.stylus = true;
-    }
-    input.n64 = game.system === 'n64';
+    if (game.system === 'nds') session.stylus = new Stylus(canvas);
+    input.system = game.system;
     input.keyboard = true;
     return session;
   }
@@ -335,8 +332,7 @@ export class Session {
     if (this.closed) return;
     this.closed = true;
     this.stylus?.stop();
-    this.input.stylus = false;
-    this.input.n64 = false;
+    this.input.system = null;
     this.room?.close();
     this.input.keyboard = false;
     for (const off of this.cleanup) off();

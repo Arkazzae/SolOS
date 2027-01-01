@@ -18,12 +18,12 @@
 pub mod gamecube;
 mod image;
 
-pub use image::{Image, ImageTrack, image};
+pub use image::{Image, ImageTrack, cd_image, image};
 
 use chd::metadata::KnownMetadata;
 use chd::{Chd, header::Header};
 use std::fs::File;
-use std::io::{BufReader, Seek, SeekFrom};
+use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
 const FRAME: usize = 2448;
@@ -47,8 +47,8 @@ pub struct Track {
     cooked: bool,
 }
 
-pub struct ChdDisc {
-    chd: Chd<BufReader<File>>,
+pub struct ChdDisc<R: Read + Seek = BufReader<File>> {
+    chd: Chd<R>,
     tracks: Vec<Track>,
     end: u32,
     frames_per_hunk: u32,
@@ -94,7 +94,13 @@ impl From<chd::Error> for Error {
 
 impl ChdDisc {
     pub fn open(path: impl AsRef<Path>) -> Result<ChdDisc, Error> {
-        let mut file = BufReader::new(File::open(path)?);
+        Self::from_reader(BufReader::new(File::open(path)?))
+    }
+}
+
+impl<R: Read + Seek> ChdDisc<R> {
+    /// Read a CHD from a seekable source, including a browser worker.
+    pub fn from_reader(mut file: R) -> Result<Self, Error> {
         // Validate before Chd::open creates its codecs/map and before our hunk
         // allocation. chd 0.4 intentionally skips most V5 header validation.
         let header = Header::try_read_header(&mut file)?;

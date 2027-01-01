@@ -219,6 +219,67 @@ async function pcEngine(): Promise<void> {
   }
 }
 
+// The host's single-file ISO fixture. PSX.EXE loops in place.
+async function playStation(): Promise<void> {
+  const iso = new Uint8Array(20 * 2048);
+  const bytes = new DataView(iso.buffer);
+  const pvd = 16 * 2048;
+  const dir = 17 * 2048;
+  const exe = 18 * 2048;
+  const text = (offset: number, tag: string) => iso.set(new TextEncoder().encode(tag), offset);
+  iso[pvd] = iso[pvd + 6] = 1;
+  text(pvd + 1, 'CD001');
+  check(detect('other.iso', iso) === null, 'non-PlayStation ISO accepted');
+  text(pvd + 8, 'PLAYSTATION');
+  bytes.setUint32(pvd + 158, 17, true);
+  bytes.setUint32(pvd + 166, 2048, true);
+  iso[dir] = 42;
+  bytes.setUint32(dir + 2, 18, true);
+  bytes.setUint32(dir + 10, 4096, true);
+  iso[dir + 32] = 9;
+  text(dir + 33, 'PSX.EXE;1');
+  text(exe, 'PS-X EXE');
+  for (const at of [0x10, 0x18]) bytes.setUint32(exe + at, 0x80010000, true);
+  iso[exe + 0x1c] = 8;
+  bytes.setUint32(exe + 2048, 0x1000ffff, true);
+  const raw = new Uint8Array(20 * 2352);
+  raw.set(iso.subarray(pvd, dir), 16 * 2352 + 24);
+  check(detect('track.bin', raw) === 'ps1', 'raw data track not recognised');
+  raw.set(new TextEncoder().encode('SEGA'), 0x100);
+  raw.fill(0, 16 * 2352);
+  check(detect('cart.bin', raw) === 'md', 'Mega Drive .bin misidentified');
+  const { game } = await store.add(new File([iso], 'disc.ISO'));
+  check(game.system === 'ps1', 'wrong console for ISO');
+  const speaker = await Speaker.start();
+  try {
+    for (const resume of [false, true]) {
+      const current = await store.game(game.id);
+      check(current, 'disc missing from library');
+      const { session, said, done } = await openSession(current, speaker);
+      try {
+        check(session.resumed === resume, 'unexpected PS1 resume status');
+        await drive(session, 200);
+        if (!resume) {
+          check(await session.saveSlot(), 'PS1 slot save failed');
+          await session.restart();
+          check(await session.loadSlot(), 'PS1 slot restore failed');
+          await drive(session, 150);
+        }
+        check(!said.failed.length && await session.leave(), 'PS1 session failed');
+      } finally {
+        session.stop();
+        done();
+      }
+      const card = await store.sram(game.id);
+      check(card?.length === 131072 && card[0] === 77 && card[1] === 67, 'formatted PS1 memory card missing');
+      check((await store.game(game.id))?.shot, 'PS1 screenshot missing');
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
+}
+
 // A cartridge with its own tiny boot program. Set up 320x240 RGBA32 and
 // leave a red pixel in RDRAM. The header selects a 32 KiB SRAM board.
 async function nintendo64(): Promise<void> {
@@ -242,7 +303,7 @@ async function nintendo64(): Promise<void> {
 
   const target = new EventTarget();
   const input = new Input(target);
-  input.n64 = true;
+  input.system = 'n64';
   input.keyboard = true;
   for (const code of ['KeyI', 'KeyJ', 'Digit3']) target.dispatchEvent(new KeyboardEvent('keydown', { code }));
   const poll = input.poll();
@@ -758,6 +819,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['transaction abort rejects and allows retry', abortedWrite],
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],
+    ['PlayStation disc, memory card, restart, slot and Quick Resume', playStation],
     ['Nintendo 64 input, byte orders, video, SRAM, slot and Quick Resume', nintendo64],
     ['PC Engine HuCard, Run, SRAM, slot and Quick Resume', pcEngine],
     ['Nintendo DS import, two screens, touch, slot and resume', dsCartridge],

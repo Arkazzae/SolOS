@@ -35,19 +35,46 @@ pub trait Image: Send {
 /// The disc in a plain image or an EBOOT.PBP, by the file's extension.
 pub fn image(path: &Path) -> Result<Box<dyn Image>, Error> {
     let eboot = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("pbp"));
-    Ok(if eboot { Box::new(Pbp::open(path)?) } else { Box::new(Flat::open(path)?) })
+    Ok(if eboot { Box::new(Pbp::open(path)?) } else { Box::new(Flat::from_reader(File::open(path)?)?) })
 }
 
-struct Flat {
-    file: File,
+struct Flat<R> {
+    file: R,
     cooked: bool,
     sectors: u32,
 }
 
-impl Flat {
-    fn open(path: &Path) -> Result<Flat, Error> {
-        let mut file = File::open(path).map_err(Error::Io)?;
-        let size = file.metadata().map_err(Error::Io)?.len();
+/// Identify a single-file CD by its contents. A CHD carries its own track
+/// table. A plain 2048- or 2352-byte sector dump has one data track.
+pub fn cd_image<R: Read + Seek + Send + 'static>(mut file: R) -> Result<Box<dyn Image>, Error> {
+    let mut magic = [0; 8];
+    file.read_exact(&mut magic)?;
+    file.rewind()?;
+    if &magic == b"MComprHD" {
+        Ok(Box::new(crate::ChdDisc::from_reader(file)?))
+    } else {
+        Ok(Box::new(Flat::from_reader(file)?))
+    }
+}
+
+impl<R: Read + Seek + Send> Image for crate::ChdDisc<R> {
+    fn read(&mut self, lba: u32, sector: &mut [u8; SECTOR]) -> bool {
+        self.read(lba, sector)
+    }
+
+    fn tracks(&self) -> Vec<ImageTrack> {
+        self.tracks().iter().map(|t| ImageTrack { start: t.start, audio: t.audio }).collect()
+    }
+
+    fn end(&self) -> u32 {
+        self.end()
+    }
+}
+
+impl<R: Read + Seek> Flat<R> {
+    fn from_reader(mut file: R) -> Result<Self, Error> {
+        let size = file.seek(SeekFrom::End(0))?;
+        file.rewind()?;
         let mut head = [0; 12];
         file.read_exact(&mut head).map_err(Error::Io)?;
         let cooked = match () {
@@ -61,7 +88,7 @@ impl Flat {
     }
 }
 
-impl Image for Flat {
+impl<R: Read + Seek + Send> Image for Flat<R> {
     fn read(&mut self, lba: u32, sector: &mut [u8; SECTOR]) -> bool {
         if lba >= self.sectors {
             sector.fill(0);

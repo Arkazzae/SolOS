@@ -17,6 +17,8 @@
 //! library's, which std calls to read a file and to free memory.
 
 mod cores;
+#[cfg(target_arch = "wasm32")]
+mod disc;
 
 use std::cell::RefCell;
 
@@ -162,6 +164,13 @@ pub unsafe extern "C" fn open(sys: *const u8, sys_len: usize, rom: *const u8, ro
 pub unsafe extern "C" fn open_nds(ptr: *mut u8, len: usize) -> i32 {
     let rom = unsafe { Vec::from_raw_parts(ptr, len, len) };
     power_on(|_| Ok(Box::new(cores::nds::Nds::new(rom)?)))
+}
+
+/// Open the PS1 disc exposed by this worker's read_disc import.
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn open_ps1(len: u32) -> i32 {
+    power_on(|_| Ok(Box::new(cores::ps1::Ps1::new(disc::WorkerDisc::new(len))?)))
 }
 
 fn power_on(open: impl FnOnce(cores::Media) -> Result<Box<dyn Core>, String>) -> i32 {

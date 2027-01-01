@@ -10,6 +10,7 @@ interface Exports {
   out_len(): number;
   attach(key: number, keyLen: number, data: number, len: number): void;
   open(sys: number, sysLen: number, rom: number, romLen: number): number;
+  open_ps1(len: number): number;
   open_nds(rom: number, romLen: number): number;
   close(): void;
   run_frame(pad1: number, pad2: number, pad3: number, pad4: number): void;
@@ -60,6 +61,8 @@ export class Machine {
   private readonly x: Exports;
   private ds = false;
 
+  private disc?: Uint8Array;
+
   private constructor(x: Exports) {
     this.x = x;
   }
@@ -67,8 +70,15 @@ export class Machine {
   /** A fresh instance of the module, from its compiled form or its bytes. */
   static async load(module: WebAssembly.Module | BufferSource): Promise<Machine> {
     let memory: WebAssembly.Memory | undefined;
+    let machine: Machine;
     const imports = {
       sol: {
+        read_disc(offset: number, ptr: number, len: number) {
+          const from = offset >>> 0;
+          const bytes = machine.disc!.subarray(from, from + len);
+          if (bytes.length !== len) throw new RangeError('read past end of disc');
+          new Uint8Array(memory!.buffer, ptr >>> 0, len).set(bytes);
+        },
         log(ptr: number, len: number) {
           if (memory) console.error(utf8.decode(new Uint8Array(memory.buffer, ptr, len)));
         },
@@ -80,7 +90,8 @@ export class Machine {
         : (await WebAssembly.instantiate(module, imports)).instance;
     const x = instance.exports as unknown as Exports;
     memory = x.memory;
-    return new Machine(x);
+    machine = new Machine(x);
+    return machine;
   }
 
   /** Powers on a game on a console (systems.ts's ids); throws why not. */
@@ -89,7 +100,10 @@ export class Machine {
       this.pass(encode.encode(name), (k, n) => this.pass(data, (p, len) => this.x.attach(k, n, p, len)));
     }
     let result: number;
-    if (system === 'nds') {
+    this.disc = system === 'ps1' ? rom : undefined;
+    if (this.disc) {
+      result = this.x.open_ps1(this.disc.length);
+    } else if (system === 'nds') {
       // DS cards can be 512 MiB. open_nds takes ownership of this allocation even on failure.
       const ptr = this.x.alloc(rom.length);
       new Uint8Array(this.x.memory.buffer, ptr, rom.length).set(rom);
@@ -103,6 +117,7 @@ export class Machine {
 
   close(): void {
     this.x.close();
+    this.disc = undefined;
     this.ds = false;
   }
 
@@ -172,7 +187,7 @@ export class Machine {
 
   loadSram(data: Uint8Array): void {
     this.pass(data, (p, len) => this.x.load_sram(p, len));
-    if (this.ds && this.x.fault()) throw new Error(this.outText());
+    if (this.x.fault()) throw new Error(this.outText());
   }
 
   /** The time for a cartridge's clock: seconds since 1970 in UTC, and the player's time zone's offset

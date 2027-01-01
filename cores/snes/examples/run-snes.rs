@@ -1,5 +1,10 @@
 //! Headless runner with scripted pads, battery saves, snapshots and WAV/PPM.
+#[path = "../msu_files.rs"]
+mod msu_files;
+
 use std::{
+    collections::HashSet,
+    fs,
     io::Write,
     path::{Path, PathBuf},
 };
@@ -7,8 +12,8 @@ use std::{
 const USAGE: &str = "usage: run-snes ROM FRAMES OUT.ppm [EVERY] [--wav SOUND.wav]\n\
     [--press [2:]BUTTON@FRAME[:DURATION]]... [--warmup FRAMES]\n\
     [--save SRAM.srm] [--load-state STATE] [--save-state STATE] [--counters] [--samples OUT]\n\
-    [--ppu-threads COUNT] [--verify-ppu-thread] [--wram FRAME[,FRAME]...] [--firmware DSP.rom]\n\
-    [--spc FRAME:OUT.spc]\n\
+    [--ppu-threads COUNT] [--verify-ppu-thread] [--wram FRAME[,FRAME]...] [--firmware CHIP.rom]\n\
+    [--spc FRAME:OUT.spc] [--slot-b CART] [--sgb GAME.gb]\n\
 \n\
 The PPU draws its lines on two threads of their own, or COUNT (0 draws on\n\
 the machine's); --verify-ppu-thread also runs the machine drawing on its own\n\
@@ -22,9 +27,14 @@ as lines of thread, code address and samples (for llvm-symbolizer).\n\
 --wram writes the 128 KiB of WRAM after each FRAME given, next to OUT.ppm as\n\
 OUT-FRAME.wram, for comparisons with other emulators' memory.\n\
 \n\
---firmware gives a DSP-n cartridge its µPD77C25 image (dsp1b.rom and the like) to\n\
-run; without it a DSP-1 or DSP-2 cartridge uses the core's own version of the\n\
-chip and the others stop with the image's name.\n\
+--firmware supplies a cartridge processor image. ST011 (52 KiB) and ST018\n\
+(160 KiB) require one. ST010 and DSP-1 through DSP-4 can run without one.\n\
+For Sufami Turbo or Satellaview, pass the game as ROM and the base BIOS\n\
+through --firmware. --slot-b adds a second Sufami Turbo game.\n\
+For Super Game Boy, pass the SNES system ROM as ROM and --sgb GAME.gb.\n\
+Game.msu beside Game.sfc (or Game.gb) enables MSU-1 and Game-N.pcm tracks.\n\
+--save includes the clock on RTC boards. Headless time starts at 2000-01-01\n\
+and advances only during emulation.\n\
 \n\
 --spc writes the sound CPU's state after FRAME as an SPC file, for comparing\n\
 the DSP with other players (examples/play-spc.rs plays it on this core).";
@@ -53,6 +63,8 @@ struct Options {
     verify_ppu_thread: bool,
     wram: Vec<u32>,
     firmware: Option<PathBuf>,
+    slot_b: Option<PathBuf>,
+    sgb: Option<PathBuf>,
     spc: Option<(u32, PathBuf)>,
 }
 
@@ -67,6 +79,8 @@ impl Options {
         let (mut ppu_threads, mut verify_ppu_thread) = (2, false);
         let mut wram = Vec::new();
         let mut firmware = None;
+        let mut slot_b = None;
+        let mut sgb = None;
         let mut spc = None;
         while let Some(arg) = args.next() {
             let mut value = || args.next().ok_or_else(|| format!("{arg} requires a value"));
@@ -84,6 +98,8 @@ impl Options {
                 "--verify-ppu-thread" => verify_ppu_thread = true,
                 "--samples" => samples = Some(PathBuf::from(value()?)),
                 "--firmware" => firmware = Some(PathBuf::from(value()?)),
+                "--slot-b" => slot_b = Some(PathBuf::from(value()?)),
+                "--sgb" => sgb = Some(PathBuf::from(value()?)),
                 "--spc" => {
                     let v = value()?;
                     let (frame, path) = v.split_once(':').ok_or("--spc takes FRAME:OUT.spc")?;
@@ -117,6 +133,12 @@ impl Options {
         if warmup >= frames {
             return Err("--warmup must be smaller than FRAMES".into());
         }
+        if sgb.is_some() && (slot_b.is_some() || firmware.is_some()) {
+            return Err("--sgb takes the Super Game Boy system ROM as ROM, with no --firmware or --slot-b".into());
+        }
+        if slot_b.is_some() && firmware.is_none() {
+            return Err("--slot-b requires --firmware with the Sufami Turbo BIOS".into());
+        }
         Ok(Self {
             rom: positional[0].clone().into(),
             frames,
@@ -134,8 +156,29 @@ impl Options {
             verify_ppu_thread,
             wram,
             firmware,
+            slot_b,
+            sgb,
             spc,
         })
+    }
+
+    fn game(&self) -> &Path {
+        self.sgb.as_deref().unwrap_or(&self.rom)
+    }
+
+    fn machine(&self) -> Result<snes::Snes, Box<dyn std::error::Error>> {
+        let rom = fs::read(&self.rom)?;
+        let firmware = self.firmware.as_ref().map(fs::read).transpose()?;
+        let mut snes = if let Some(game) = &self.sgb {
+            snes::Snes::super_game_boy(&rom, &fs::read(game)?)?
+        } else if let Some(slot_b) = &self.slot_b {
+            let bios = firmware.as_deref().ok_or("missing Sufami Turbo BIOS")?;
+            snes::Snes::sufami_turbo(bios, &rom, Some(&fs::read(slot_b)?))?
+        } else {
+            snes::Snes::with_firmware(&rom, firmware.as_deref())?
+        };
+        snes.set_msu1(msu_files::open(self.game())?);
+        Ok(snes)
     }
 
     fn buttons(&self, frame: u32) -> [u16; 2] {
@@ -187,41 +230,91 @@ fn parse_press(value: &str) -> Result<Press, String> {
     })
 }
 
+// Keep path names even for outputs yet to be created. A later numbered
+// screenshot may coincide with one of those paths after it has been written.
+#[derive(Default)]
+struct Paths {
+    names: HashSet<PathBuf>,
+    #[cfg(unix)]
+    files: HashSet<(u64, u64)>,
+}
+
+fn parent(path: &Path) -> &Path {
+    path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."))
+}
+
+impl Paths {
+    fn reserve(&mut self, path: &Path) -> std::io::Result<bool> {
+        let name = path.file_name().ok_or_else(|| std::io::Error::other("missing filename"))?;
+        let mut unused = self.names.insert(fs::canonicalize(parent(path))?.join(name));
+        if path.try_exists()? || path.is_symlink() {
+            // Different names can still refer to the same file.
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::MetadataExt;
+                let info = fs::metadata(path)?;
+                unused &= self.files.insert((info.dev(), info.ino()));
+            }
+            #[cfg(not(unix))]
+            if path.is_symlink() {
+                unused &= self.names.insert(fs::canonicalize(path)?);
+            }
+        }
+        Ok(unused)
+    }
+
+    fn new(options: &Options) -> Result<Self, Box<dyn std::error::Error>> {
+        let mut paths = Self::default();
+        for path in [
+            Some(&options.rom),
+            options.firmware.as_ref(),
+            options.slot_b.as_ref(),
+            options.sgb.as_ref(),
+            // Loading and replacing the same snapshot is intentional.
+            options.load_state.as_ref().filter(|p| Some(*p) != options.save_state.as_ref()),
+        ].into_iter().flatten() {
+            paths.reserve(path)?;
+        }
+        let data = options.game().with_extension("msu");
+        if data.try_exists()? {
+            paths.reserve(&data)?;
+            // Tracks are opened lazily after the game starts.
+            let prefix = format!("{}-", data.file_stem().unwrap_or_default().to_string_lossy());
+            for entry in fs::read_dir(parent(&data))? {
+                let entry = entry?;
+                if let Some(name) = entry.file_name().to_str()
+                    && let Some(n) = name.strip_prefix(&prefix).and_then(|s| s.strip_suffix(".pcm"))
+                    && n.parse::<u16>().is_ok()
+                {
+                    paths.reserve(&entry.path())?;
+                }
+            }
+        }
+        for path in [
+            Some(&options.picture),
+            options.wav.as_ref(),
+            options.save.as_ref(),
+            options.save_state.as_ref(),
+            options.samples.as_ref(),
+            options.spc.as_ref().map(|(_, path)| path),
+        ].into_iter().flatten() {
+            paths.output(path)?;
+        }
+        Ok(paths)
+    }
+
+    fn output(&mut self, path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+        if !self.reserve(path)? {
+            return Err(format!("output must differ from media and other outputs: {}", path.display()).into());
+        }
+        Ok(())
+    }
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = Options::parse(std::env::args().skip(1))?;
-    let source = std::fs::canonicalize(&options.rom)?;
-    let mut destinations = Vec::new();
-    for path in [
-        Some(&options.picture),
-        options.wav.as_ref(),
-        options.save.as_ref(),
-        options.save_state.as_ref(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        let resolved = if path.exists() {
-            std::fs::canonicalize(path)?
-        } else {
-            let parent = path
-                .parent()
-                .filter(|p| !p.as_os_str().is_empty())
-                .unwrap_or(Path::new("."));
-            std::fs::canonicalize(parent)?
-                .join(path.file_name().ok_or("output path has no filename")?)
-        };
-        if resolved == source || destinations.contains(&resolved) {
-            return Err(format!(
-                "output paths must be distinct from the ROM and each other: {}",
-                path.display()
-            )
-            .into());
-        }
-        destinations.push(resolved);
-    }
-    let rom = std::fs::read(&options.rom)?;
-    let firmware = options.firmware.as_ref().map(std::fs::read).transpose()?;
-    let mut snes = snes::Snes::with_firmware(&rom, firmware.as_deref())?;
+    let mut paths = Paths::new(&options)?;
+    let mut snes = options.machine()?;
     eprintln!("{:?}", snes.cartridge());
     if let Some(path) = &options.save {
         if snes.save_data().is_none() {
@@ -292,20 +385,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if options.wram.contains(&frame) {
             let stem = options.picture.file_stem().unwrap_or_default().to_string_lossy();
             let wram: Vec<u8> = (0..0x20000).map(|i| snes.peek(0x7e0000 + i)).collect();
-            std::fs::write(options.picture.with_file_name(format!("{stem}-{frame:05}.wram")), wram)?;
+            let path = options.picture.with_file_name(format!("{stem}-{frame:05}.wram"));
+            paths.output(&path)?;
+            fs::write(path, wram)?;
         }
         if options.every.is_some_and(|n| frame % n == 0) {
-            let stem = options
-                .picture
-                .file_stem()
-                .unwrap_or_default()
-                .to_string_lossy();
-            save_picture(
-                &snes,
-                &options
-                    .picture
-                    .with_file_name(format!("{stem}-{frame:05}.ppm")),
-            )?;
+            let stem = options.picture.file_stem().unwrap_or_default().to_string_lossy();
+            let path = options.picture.with_file_name(format!("{stem}-{frame:05}.ppm"));
+            paths.output(&path)?;
+            save_picture(&snes, &path)?;
         }
     }
     let elapsed = started.elapsed().as_secs_f64();
@@ -354,7 +442,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         save_wav(&samples, path)?;
     }
     if let Some(path) = &options.save {
-        replace_file(path, snes.save_data().unwrap())?;
+        replace_file(path, &snes.save_data_at(0).unwrap())?;
     }
     if let Some(path) = &options.save_state {
         replace_file(path, &snes.save_state())?;
@@ -381,11 +469,7 @@ fn replace_file(path: &Path, data: &[u8]) -> std::io::Result<()> {
         file.write_all(data)?;
         file.sync_all()?;
         std::fs::rename(&temporary, path)?;
-        let parent = path
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
-        std::fs::File::open(parent)?.sync_all()
+        std::fs::File::open(parent(path))?.sync_all()
     })();
     if result.is_err() {
         let _ = std::fs::remove_file(&temporary);
@@ -421,6 +505,86 @@ fn save_wav(samples: &[i16], path: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn optional_media_require_consistent_arguments() {
+        let parse = |extra: &[&str]| {
+            Options::parse(["game.sfc", "1", "out.ppm"].into_iter().chain(extra.iter().copied()).map(String::from))
+        };
+        assert!(parse(&["--slot-b", "b.st"]).is_err());
+        assert!(parse(&["--sgb", "game.gb", "--firmware", "other"]).is_err());
+        assert!(parse(&["--slot-b", "b.st", "--sgb", "game.gb"]).is_err());
+        let sgb = parse(&["--sgb", "game.gb"]).unwrap();
+        assert_eq!(sgb.game(), Path::new("game.gb"));
+        let slots = parse(&["--slot-b", "b.st", "--firmware", "sufami.rom"]).unwrap();
+        assert_eq!(slots.game(), Path::new("game.sfc"));
+    }
+
+    #[test]
+    fn super_game_boy_uses_the_handheld_game_for_media_and_protects_both_roms() {
+        let dir = std::env::temp_dir().join(format!("sol-snes-sgb-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let mut bios = vec![0; 0x8000];
+        bios[0x7fd5..0x7fd7].copy_from_slice(&[0x20, 0xe3]);
+        bios[0x7ffd] = 0x80;
+        fs::write(dir.join("bios.sfc"), bios).unwrap();
+        fs::write(dir.join("game.gb"), vec![0; 0x8000]).unwrap();
+        fs::write(dir.join("game.msu"), [0x1b]).unwrap();
+        let path = |name| dir.join(name).display().to_string();
+        let mut options = Options::parse([
+            path("bios.sfc"), "1".into(), path("out.ppm"), "--sgb".into(), path("game.gb"),
+        ]).unwrap();
+        assert!(Paths::new(&options).is_ok());
+        let machine = options.machine().unwrap();
+        assert_eq!(machine.cartridge().mapper, snes::Mapper::SuperGameBoy);
+        assert_eq!(machine.peek(0x2001), 0x1b);
+        for name in ["bios.sfc", "game.gb", "game.msu"] {
+            options.spc = Some((1, dir.join(name)));
+            assert!(Paths::new(&options).is_err(), "{name}");
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn sufami_both_slots_and_msu_files_are_protected_against_outputs() {
+        let dir = std::env::temp_dir().join(format!("sol-snes-media-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let mut bios = vec![0; 256 * 1024];
+        bios[..14].copy_from_slice(b"BANDAI SFC-ADX");
+        bios[16..30].copy_from_slice(b"SFC-ADX BACKUP");
+        fs::write(dir.join("bios.rom"), bios).unwrap();
+        let mut cart = vec![0; 128 * 1024];
+        cart[..14].copy_from_slice(b"BANDAI SFC-ADX");
+        cart[0x36] = 1;
+        cart[0x37] = 2;
+        fs::write(dir.join("a.st"), &cart).unwrap();
+        cart[0x37] = 3;
+        fs::write(dir.join("b.st"), cart).unwrap();
+        fs::write(dir.join("a.msu"), [0x73]).unwrap();
+        fs::write(dir.join("a-2.pcm"), []).unwrap();
+        let path = |name| dir.join(name).display().to_string();
+        let mut options = Options::parse([
+            path("a.st"), "1".into(), path("out.ppm"),
+            "--firmware".into(), path("bios.rom"), "--slot-b".into(), path("b.st"),
+        ]).unwrap();
+        let mut paths = Paths::new(&options).unwrap();
+        fs::write(&options.picture, []).unwrap();
+        assert!(paths.output(&options.picture).is_err());
+        let machine = options.machine().unwrap();
+        assert_eq!(machine.sufami_ram_sizes(), Some([4096, 6144]));
+        assert_eq!(machine.peek(0x2001), 0x73);
+        for name in ["bios.rom", "a.st", "b.st", "a.msu", "a-2.pcm", "out.ppm"] {
+            options.wav = Some(dir.join(name));
+            assert!(Paths::new(&options).is_err(), "{name}");
+        }
+        #[cfg(unix)]
+        {
+            fs::hard_link(dir.join("b.st"), dir.join("other")).unwrap();
+            options.wav = Some(dir.join("other"));
+            assert!(Paths::new(&options).is_err());
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn overlapping_presses_reach_both_pads_for_the_requested_frames() {

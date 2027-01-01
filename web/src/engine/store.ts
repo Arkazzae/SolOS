@@ -1,5 +1,5 @@
 // The players' games and saves, in the browser's IndexedDB: nothing leaves the browser. A game is known
-// by its file's SHA-1, so the same file added twice is one game, and its saves follow it.
+// by the file's SHA-1 plus the adapter mode and second cartridge when applicable.
 //
 // The games are everyone's and the rest is a profile's: its saves, Quick Resume, favourites and what it
 // played last. A profile's records are keyed "<profile>/<game>".
@@ -17,7 +17,7 @@
 
 import { catalogEntry, cartridgeCrc, dsEntry, hasCatalog, type CatalogEntry } from './gamedb.ts';
 import type { Saved } from './protocol.ts';
-import { detect, extension, isSystem, nameOf, titleParts, type SystemId } from './systems.ts';
+import { detect, extension, isAccessory, isSystem, nameOf, titleParts, type SystemId } from './systems.ts';
 
 /** A game as everyone sees it. */
 export interface Title {
@@ -209,14 +209,41 @@ export async function saveGame(record: Game): Promise<void> {
 
 /** Adds a game from a file, and whether it is new (the same file added before is the game already
  * there); throws when the file is no game the page plays. The file and its record go in together. */
-export async function add(file: File): Promise<{ game: Game; added: boolean }> {
+export async function add(file: File, selection: readonly File[] = []): Promise<{ game: Game; added: boolean }> {
   const rom = new Uint8Array(await file.arrayBuffer());
   const system = detect(file.name, rom);
   if (!system) throw new Error('unknown');
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-1', rom));
-  const id = [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const files: Record<string, Uint8Array<ArrayBuffer>> = {};
+  if (system === 'sgb' || system === 'snes') {
+    const ext = extension(file.name);
+    const slot = file.name.slice(0, -ext.length).toLowerCase() + 'slot-b';
+    for (const extra of selection) {
+      const key = extra.name.toLowerCase();
+      if (!isAccessory(key)) continue;
+      const matches = system === 'sgb' ? key === 'sgb.rom'
+        : ext === 'st' ? key === 'sufami.rom' || key === slot
+        : ext === 'bs' ? key === 'bsx.rom'
+        : /^(st010|st011|st018|dsp[34])\.rom$/.test(key);
+      if (matches) files[key === slot ? 'slot-b' : key] = new Uint8Array(await extra.arrayBuffer());
+    }
+  }
+  const hash = async (data: Uint8Array<ArrayBuffer>) => [...new Uint8Array(await crypto.subtle.digest('SHA-1', data))]
+    .map((b) => b.toString(16).padStart(2, '0')).join('');
+  // A handheld and its adapter use different snapshots. A second Sufami
+  // cartridge changes the layout and contents of the shared battery save.
+  let id = await hash(rom);
+  if (system === 'sgb') id = (files['sgb.rom'] ? 'sgb-bios-' : 'sgb-') + id;
+  if (files['slot-b']) id += '-' + await hash(files['slot-b']);
   const known = await game(id);
-  if (known) return { game: known, added: false };
+  const hasFiles = Object.keys(files).length > 0;
+  if (known) {
+    if (hasFiles) {
+      // Re-importing a pair without its base firmware must keep the existing firmware.
+      const current = await media(id);
+      await put('roms', { ...current, ...files }, 'media/' + id);
+    }
+    return { game: known, added: false };
+  }
   const cover = extension(file.name) === 'p8.png' ? new Blob([rom], { type: 'image/png' }) : null;
   const title: Title = { id, ...nameOf(file.name), system, size: rom.length, added: Date.now(), cover };
   if (system === 'nds') title.ds = await dsEntry(rom);
@@ -224,6 +251,7 @@ export async function add(file: File): Promise<{ game: Game; added: boolean }> {
   await write(['roms', 'games'], (tx) => {
     // DS cards can exceed the serialized value limit. IndexedDB stores Blob data separately.
     tx.objectStore('roms').put(system === 'nds' ? file.slice() : rom, id);
+    if (hasFiles) tx.objectStore('roms').put(files, 'media/' + id);
     tx.objectStore('games').put(title);
   });
   return { game: merge(title, undefined), added: true };
@@ -235,6 +263,7 @@ export async function remove(id: string): Promise<void> {
   await write(['games', 'roms', ...OWN], (tx) => {
     tx.objectStore('games').delete(id);
     tx.objectStore('roms').delete(id);
+    tx.objectStore('roms').delete('media/' + id);
     for (const store of OWN) for (const of of ids) tx.objectStore(store).delete(own(id, of));
   });
 }
@@ -258,6 +287,7 @@ export async function rom(id: string): Promise<Uint8Array | undefined> {
   const value = await get<Uint8Array | Blob>('roms', id);
   return value instanceof Blob ? new Uint8Array(await value.arrayBuffer()) : value;
 }
+export const media = (id: string) => get<Record<string, Uint8Array>>('roms', 'media/' + id);
 export const sram = (id: string) => get<Uint8Array>('saves', own(id));
 export const putSram = (id: string, data: Uint8Array) => put('saves', data, own(id));
 export const resumeState = (id: string) => get<Uint8Array>('resume', own(id));

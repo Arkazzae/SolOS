@@ -3,7 +3,7 @@
 // read again from it, so what is shown is what is kept.
 
 import * as store from '../../engine/store.ts';
-import { ACCEPT, SYSTEM_IDS } from '../../engine/systems.ts';
+import { ACCEPT, isAccessory, SYSTEM_IDS } from '../../engine/systems.ts';
 import { t } from '../../lib/text.svelte.ts';
 import { ask, askName, toast } from './notify.svelte.ts';
 import { clearPrefs, prefs, setPrefs } from './prefs.svelte.ts';
@@ -56,13 +56,16 @@ export async function makeFirstProfile(name: string): Promise<void> {
 export async function addFiles(files: File[]): Promise<number> {
   let added = 0;
   let last = '';
-  for (const file of files) {
+  const games = files.filter((file) => !isAccessory(file.name));
+  const media = files.filter((file) => isAccessory(file.name));
+  if (!games.length && media.length) toast(t.notGame(media[0]!.name), 'warn', t.supported, 'accent');
+  for (const file of games) {
     try {
-      const result = await store.add(file);
+      const result = await store.add(file, media);
       if (result.added) {
         added++;
         last = result.game.name;
-      } else if (files.length === 1) {
+      } else if (games.length === 1) {
         toast(t.known(result.game.name), 'cards');
       }
     } catch {

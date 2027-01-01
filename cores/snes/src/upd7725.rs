@@ -6,6 +6,10 @@
 //! not hold: the host supplies them. One instruction a cycle at 7.6 MHz (the
 //! boards' oscillator, as bsnes has it); the S-CPU waits on SR's RQM, so the
 //! exact speed matters little.
+//!
+//! The µPD96050 in Seta cartridges shares this instruction set. It has a
+//! larger 14-bit program address and 11-bit data addresses, eight levels
+//! of stack, and a shared 2K-word RAM in place of the DSP-n's private RAM.
 
 use savestate::state;
 
@@ -26,16 +30,20 @@ const C: u8 = 8;
 const S0: u8 = 16;
 const S1: u8 = 32;
 
+pub(crate) type Upd7725 = NecDsp<4, 256>;
+pub(crate) type Upd96050 = NecDsp<8, 0>;
+
 #[derive(Clone)]
-pub(crate) struct Upd7725 {
+pub(crate) struct NecDsp<const LEVELS: usize, const PRIVATE: usize> {
     /// The firmware, not saved: the host gives it again with the cartridge.
-    program: Box<[u32; 2048]>,
-    data: Box<[u16; 1024]>,
+    program: Box<[u32]>,
+    data: Box<[u16]>,
     pc: u16,
-    stack: [u16; 4],
+    stack: [u16; LEVELS],
     sp: u8,
     rp: u16,
     dp: u8,
+    page: u8, // DP bits 10-8 on the µPD96050
     a: u16,
     b: u16,
     flags: [u8; 2],
@@ -49,13 +57,14 @@ pub(crate) struct Upd7725 {
     dr: u16,
     si: u16,
     so: u16,
-    ram: [u16; 256],
+    ram: [u16; PRIVATE],
     /// Master clocks reached; the cycles they are worth come from `cycles`
     /// and the remainder, as the Cx4 keeps them.
     clocks: u64,
     cycles: u64,
     remainder: u64,
     master_hz: u64,
+    clock_hz: u64,
 }
 
 state!(Upd7725 {
@@ -83,6 +92,12 @@ state!(Upd7725 {
     remainder
 });
 
+// On the Seta boards the shared RAM is already saved by the cartridge.
+state!(Upd96050 {
+    pc, stack, sp, rp, dp, page, a, b, flags, k, l, m, n, tr, trb,
+    sr, dr, si, so, clocks, cycles, remainder
+});
+
 /// Firmware dumps: 8 KiB of program then data ROM, little- or big-endian (the
 /// older dumps), or 10 KiB with each opcode padded to 32 bits (the oldest).
 /// Every original ROM has "JRQM $" in its first four opcodes, which tells the
@@ -90,16 +105,23 @@ state!(Upd7725 {
 pub(crate) type Firmware = (Box<[u32; 2048]>, Box<[u16; 1024]>);
 
 pub(crate) fn parse_firmware(image: &[u8]) -> Option<Firmware> {
-    let (step, data_at) = match image.len() {
-        8192 => (3, 6144),
-        10240 => (4, 8192),
+    let step = match image.len() {
+        8192 => 3,
+        10240 => 4,
         _ => return None,
     };
+    let mut program = Box::new([0u32; 2048]);
+    let mut data = Box::new([0u16; 1024]);
+    unpack(image, step, &mut program[..], &mut data[..]);
+    Some((program, data))
+}
+
+fn unpack(image: &[u8], step: usize, program: &mut [u32], data: &mut [u16]) {
+    let data_at = step * program.len();
     let be = (0..4).any(|n| {
         let at = n * step;
         image[at] == 0x97 && image[at + 1] == 0xc0 && image[at + 2] == (n * 4) as u8
     });
-    let mut program = Box::new([0u32; 2048]);
     for (i, word) in program.iter_mut().enumerate() {
         let b = &image[i * step..i * step + 3];
         *word = if be {
@@ -108,24 +130,59 @@ pub(crate) fn parse_firmware(image: &[u8]) -> Option<Firmware> {
             u32::from(b[2]) << 16 | u32::from(b[1]) << 8 | u32::from(b[0])
         };
     }
-    let mut data = Box::new([0u16; 1024]);
     for (i, word) in data.iter_mut().enumerate() {
         let b = &image[data_at + i * 2..data_at + i * 2 + 2];
         *word = if be { u16::from_be_bytes([b[0], b[1]]) } else { u16::from_le_bytes([b[0], b[1]]) };
     }
-    Some((program, data))
 }
 
 impl Upd7725 {
     pub fn new(program: Box<[u32; 2048]>, data: Box<[u16; 1024]>, pal: bool) -> Self {
+        Self::init(program, data, pal, CLOCK_HZ)
+    }
+
+    pub fn run_until(&mut self, target: u64) {
+        self.run(target, &mut []);
+    }
+
+    #[cfg(test)]
+    fn alu(&mut self, op: u32) {
+        self.exec_alu(op, &mut []);
+    }
+}
+
+impl Upd96050 {
+    pub fn from_image(image: &[u8], pal: bool, clock_hz: u64) -> Option<Self> {
+        if image.len() != 52 * 1024 {
+            return None;
+        }
+        let mut program = vec![0; 16384].into_boxed_slice();
+        let mut data = vec![0; 2048].into_boxed_slice();
+        unpack(image, 3, &mut program, &mut data);
+        Some(Self::init(program, data, pal, clock_hz))
+    }
+
+    pub fn run_until(&mut self, target: u64, ram: &mut [u8]) {
+        self.run(target, ram);
+    }
+}
+
+impl<const LEVELS: usize, const PRIVATE: usize> NecDsp<LEVELS, PRIVATE> {
+    const SETA: bool = PRIVATE == 0;
+    const PC_MASK: u16 = if Self::SETA { 0x3fff } else { 0x7ff };
+    const RP_MASK: u16 = if Self::SETA { 0x7ff } else { 0x3ff };
+
+    fn init(program: Box<[u32]>, data: Box<[u16]>, pal: bool, clock_hz: u64) -> Self {
         Self {
+            clock_hz,
             program,
             data,
             pc: 0,
-            stack: [0; 4],
+            stack: [0; LEVELS],
             sp: 0,
-            rp: 0x3ff,
+            rp: Self::RP_MASK,
             dp: 0,
+            page: 0,
             a: 0,
             b: 0,
             flags: [0; 2],
@@ -139,7 +196,7 @@ impl Upd7725 {
             dr: 0,
             si: 0,
             so: 0,
-            ram: [0; 256],
+            ram: [0; PRIVATE],
             clocks: 0,
             cycles: 0,
             remainder: 0,
@@ -148,10 +205,11 @@ impl Upd7725 {
     }
 
     pub fn valid_state(&self) -> bool {
-        self.pc < 2048
-            && self.rp < 1024
-            && self.sp < 4
-            && self.stack.iter().all(|&s| s < 2048)
+        self.pc <= Self::PC_MASK
+            && self.rp <= Self::RP_MASK
+            && self.page < 8
+            && usize::from(self.sp) < LEVELS
+            && self.stack.iter().all(|&s| s <= Self::PC_MASK)
             && self.flags.iter().all(|&f| f < 64)
             && self.remainder < self.master_hz
     }
@@ -159,23 +217,23 @@ impl Upd7725 {
     /// The cycles worth of the master clocks from `clocks` to `target`.
     fn cycles_to(&mut self, target: u64) -> u64 {
         let d = target - self.clocks;
-        let x = d % self.master_hz * CLOCK_HZ + self.remainder;
+        let x = d % self.master_hz * self.clock_hz + self.remainder;
         self.remainder = x % self.master_hz;
         self.clocks = target;
-        d / self.master_hz * CLOCK_HZ + x / self.master_hz
+        d / self.master_hz * self.clock_hz + x / self.master_hz
     }
 
     /// Runs to master clock `target`. A conditional jump to itself that is
     /// taken waits on something only the S-CPU can change (RQM, the usual
     /// wait), so the rest of the time passes at once.
-    pub fn run_until(&mut self, target: u64) {
+    fn run(&mut self, target: u64, shared: &mut [u8]) {
         if target <= self.clocks {
             return;
         }
-        let end = self.cycles + self.cycles_to(target);
+        let end = self.cycles.saturating_add(self.cycles_to(target));
         while self.cycles < end {
             let pc = self.pc;
-            self.execute();
+            self.execute(shared);
             self.cycles += 1;
             if self.pc == pc && self.program[usize::from(pc)] >> 22 == 2 {
                 self.cycles = end;
@@ -185,25 +243,25 @@ impl Upd7725 {
 
     fn push(&mut self) {
         self.stack[usize::from(self.sp)] = self.pc;
-        self.sp = (self.sp + 1) & 3;
+        self.sp = (self.sp + 1) & (LEVELS as u8 - 1);
     }
 
     fn pull(&mut self) {
-        self.sp = (self.sp + 3) & 3;
+        self.sp = self.sp.wrapping_sub(1) & (LEVELS as u8 - 1);
         self.pc = self.stack[usize::from(self.sp)];
     }
 
-    fn execute(&mut self) {
+    fn execute(&mut self, shared: &mut [u8]) {
         let op = self.program[usize::from(self.pc)];
-        self.pc = (self.pc + 1) & 0x7ff;
+        self.pc = (self.pc + 1) & Self::PC_MASK;
         match op >> 22 {
-            0 => self.alu(op),
+            0 => self.exec_alu(op, shared),
             1 => {
-                self.alu(op);
+                self.exec_alu(op, shared);
                 self.pull();
             }
             2 => self.jump(op),
-            _ => self.store((op >> 6) as u16, op & 15),
+            _ => self.store((op >> 6) as u16, op & 15, shared),
         }
         // The multiplier works on K and L after every instruction.
         let product = i32::from(self.k as i16) * i32::from(self.l as i16);
@@ -211,13 +269,22 @@ impl Upd7725 {
         self.n = (product << 1) as u16;
     }
 
-    fn source(&mut self, src: u32) -> u16 {
+    fn read_ram(&self, shared: &[u8], low: u8) -> u16 {
+        if Self::SETA {
+            let at = usize::from(u16::from_le_bytes([low, self.page])) * 2;
+            u16::from_le_bytes([shared[at], shared[at + 1]])
+        } else {
+            self.ram[usize::from(low)]
+        }
+    }
+
+    fn source(&mut self, src: u32, shared: &[u8]) -> u16 {
         match src {
             0 => self.trb,
             1 => self.a,
             2 => self.b,
             3 => self.tr,
-            4 => u16::from(self.dp),
+            4 => u16::from_le_bytes([self.dp, self.page]),
             5 => self.rp,
             6 => self.data[usize::from(self.rp)],
             // 8000h less SA1: saturation after an overflow.
@@ -231,17 +298,22 @@ impl Upd7725 {
             11 | 12 => self.si,
             13 => self.k,
             14 => self.l,
-            _ => self.ram[usize::from(self.dp)],
+            _ => self.read_ram(shared, self.dp),
         }
     }
 
-    fn store(&mut self, value: u16, dst: u32) {
+    fn store(&mut self, value: u16, dst: u32, shared: &mut [u8]) {
         match dst {
             1 => self.a = value,
             2 => self.b = value,
             3 => self.tr = value,
-            4 => self.dp = value as u8,
-            5 => self.rp = value & 0x3ff,
+            4 => {
+                self.dp = value as u8;
+                if Self::SETA {
+                    self.page = (value >> 8 & 7) as u8;
+                }
+            }
+            5 => self.rp = value & Self::RP_MASK,
             6 => {
                 self.dr = value;
                 self.sr |= RQM;
@@ -255,23 +327,30 @@ impl Upd7725 {
             }
             12 => {
                 self.l = value;
-                self.k = self.ram[usize::from(self.dp | 0x40)];
+                self.k = self.read_ram(shared, self.dp | 0x40);
             }
             13 => self.l = value,
             14 => self.trb = value,
-            15 => self.ram[usize::from(self.dp)] = value,
+            15 => {
+                if Self::SETA {
+                    let at = usize::from(u16::from_le_bytes([self.dp, self.page])) * 2;
+                    shared[at..at + 2].copy_from_slice(&value.to_le_bytes());
+                } else {
+                    self.ram[usize::from(self.dp)] = value;
+                }
+            }
             _ => {}
         }
     }
 
-    fn alu(&mut self, op: u32) {
+    fn exec_alu(&mut self, op: u32, shared: &mut [u8]) {
         let src = op >> 4 & 15;
         let dst = op & 15;
-        let idb = self.source(src);
+        let idb = self.source(src, shared);
         let kind = op >> 16 & 15;
         if kind != 0 {
             let p = match op >> 20 & 3 {
-                0 => self.ram[usize::from(self.dp)],
+                0 => self.read_ram(shared, self.dp),
                 1 => idb,
                 2 => self.m,
                 _ => self.n,
@@ -320,7 +399,7 @@ impl Upd7725 {
                 self.b = r;
             }
         }
-        self.store(idb, dst);
+        self.store(idb, dst, shared);
         if dst != 4 {
             let low = self.dp & 15;
             let low = match op >> 13 & 3 {
@@ -332,13 +411,30 @@ impl Upd7725 {
             self.dp = (self.dp & 0xf0 | low) ^ ((op >> 9 & 15) as u8) << 4;
         }
         if op & 0x100 != 0 && dst != 5 {
-            self.rp = self.rp.wrapping_sub(1) & 0x3ff;
+            self.rp = self.rp.wrapping_sub(1) & Self::RP_MASK;
         }
     }
 
     fn jump(&mut self, op: u32) {
-        let target = (op >> 2 & 0x7ff) as u16;
-        let brch = op >> 13 & 0x1ff;
+        let mut target = (op >> 2 & 0x7ff) as u16;
+        let mut brch = op >> 13 & 0x1ff;
+        if Self::SETA {
+            // Bits 1-0 select a bank of 2048 words. Only long JMP/CALL
+            // can switch the uppermost PC bit, or jump through SO.
+            target |= (op as u16 & 3) << 11;
+            match brch {
+                0 => {
+                    self.pc = self.so & Self::PC_MASK;
+                    return;
+                }
+                0x101 | 0x141 => {
+                    target |= 0x2000;
+                    brch &= !1;
+                }
+                0x100 | 0x140 => {}
+                _ => target |= self.pc & 0x2000,
+            }
+        }
         let flag = |f: u8, which: usize| self.flags[which] & f != 0;
         let take = match brch {
             0x100 => true,

@@ -56,7 +56,7 @@ pub fn card_folders() -> (Vec<String>, bool) {
 /// (is_archive).
 const EXTENSIONS: [(&str, &[&str]); 13] = [
     ("nes", &["nes"]),
-    ("snes", &["sfc", "smc", "swc", "fig"]),
+    ("snes", &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "gen", "smd", "bin"]),
     ("sms", &["sms"]),
     ("gb", &["gb", "sgb", "gbc"]),

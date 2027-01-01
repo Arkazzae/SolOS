@@ -11,8 +11,11 @@ use std::path::Path;
 
 use solui::input::Action;
 
+#[path = "../../cores/snes/msu_files.rs"]
+mod msu_files;
 mod p8;
 mod psp;
+mod snes_gun;
 
 pub trait Core {
     /// The picture's width and height, now: the Super Nintendo's changes
@@ -188,13 +191,13 @@ pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
     let rom = rom.as_slice();
     Ok(match sys {
         "nes" => Box::new(Nes::new(rom)?),
-        "gb" | "gbc" => Box::new(Gb(gb::Gb::new(rom, gb::Model::detect(rom)).map_err(|e| format!("{e:?}"))?)),
+        "gb" | "gbc" => open_gb(rom, path, &game, std::env::var("SOLHOST_SGB").ok().as_deref())?,
         "gba" => {
             let mut gba = gba::Gba::new(rom).map_err(|e| format!("{e:?}"))?;
             gba.set_clock(local_unix_time());
             Box::new(Gba(gba))
         }
-        "snes" => Box::new(Snes(open_snes(rom, path)?)),
+        "snes" => Box::new(Snes::new(open_snes(rom, path)?)),
         "n64" => Box::new(N64::new(rom)?),
         "md" => Box::new(Md(md::Md::new(rom).map_err(|e| e.to_string())?)),
         "sms" | "gg" => {
@@ -222,17 +225,33 @@ fn cartridge(sys: &str, path: &Path) -> Result<(Vec<u8>, String), String> {
     Ok((std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?, name))
 }
 
-/// A SNES cartridge; one with a DSP-3 or -4 gets the chip's firmware from the
-/// file the core names, beside the game (Top Gear 3000: dsp4.rom). DSP-1 and
-/// DSP-2 games run on the core's own versions of those chips and need no file.
+/// Keep using DSP-3/4 dumps beside the game for existing save states.
+/// The two shogi boards require their own images. ST010 has a fallback.
 fn open_snes(rom: &[u8], path: &Path) -> Result<snes::Snes, String> {
-    match snes::Snes::new(rom) {
-        Err(snes::Error::MissingFirmware(name)) => {
-            let file = path.with_file_name(format!("{name}.rom"));
-            let firmware = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
-            snes::Snes::with_firmware(rom, Some(&firmware)).map_err(|e| format!("{e:?}"))
+    let mut machine = match snes::Snes::new(rom) {
+        Ok(machine) => match machine.cartridge().firmware {
+            Some(name @ ("dsp3" | "dsp4" | "st010")) => snes_firmware(rom, path, name, Some(machine))?,
+            _ => machine,
+        },
+        Err(snes::Error::MissingFirmware(name)) => snes_firmware(rom, path, name, None)?,
+        Err(e) => return Err(e.to_string()),
+    };
+    machine.set_msu1(msu_files::open(path).map_err(|e| e.to_string())?);
+    machine.set_clock(local_unix_time());
+    Ok(machine)
+}
+
+fn snes_firmware(rom: &[u8], path: &Path, name: &str, fallback: Option<snes::Snes>) -> Result<snes::Snes, String> {
+    let file = path.with_file_name(format!("{name}.rom"));
+    match std::fs::read(&file) {
+        Ok(image) if name == "sufami" => {
+            let other = path.with_extension("slot-b");
+            let slot = optional_file(&other)?;
+            snes::Snes::sufami_turbo(&image, rom, slot.as_deref()).map_err(|e| format!("{}: {e}", path.display()))
         }
-        other => other.map_err(|e| format!("{e:?}")),
+        Ok(image) => snes::Snes::with_firmware(rom, Some(&image)).map_err(|e| format!("{}: {e}", file.display())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => fallback.ok_or_else(|| format!("{}: {e}", file.display())),
+        Err(e) => Err(format!("{}: {e}", file.display())),
     }
 }
 
@@ -359,7 +378,54 @@ impl Core for Nes {
     }
 }
 
-struct Gb(gb::Gb);
+fn optional_file(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    match std::fs::read(path) {
+        Ok(data) => Ok(Some(data)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
+}
+
+// Use the archive member's extension so existing GB and CGB saves keep
+// their original machine. A .sgb is a Game Boy game, even with an SGB BIOS.
+fn open_gb(rom: &[u8], path: &Path, name: &str, mode: Option<&str>) -> Result<Box<dyn Core>, String> {
+    let adapter = match mode {
+        Some("1") => true,
+        Some("0") => false,
+        _ => Path::new(name).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("sgb")),
+    };
+    if adapter {
+        let file = path.with_file_name("sgb.rom");
+        if let Some(bios) = optional_file(&file)? {
+            let machine = snes::Snes::super_game_boy(&bios, rom).map_err(|e| format!("{}: {e}", file.display()))?;
+            return Ok(Box::new(Snes::new(machine)));
+        }
+        let machine = snes::SuperGameBoy::new(rom).map_err(|e| e.to_string())?;
+        return Ok(Box::new(Gb::Adapter(Box::new(machine))));
+    }
+    Ok(Box::new(Gb::Handheld(Box::new(gb::Gb::new(rom, gb::Model::detect(rom)).map_err(|e| e.to_string())?))))
+}
+
+enum Gb {
+    Handheld(Box<gb::Gb>),
+    Adapter(Box<snes::SuperGameBoy>),
+}
+
+impl Gb {
+    fn game(&self) -> &gb::Gb {
+        match self {
+            Self::Handheld(gb) => gb,
+            Self::Adapter(sgb) => sgb.game(),
+        }
+    }
+}
+
+fn gb_peek(gb: &gb::Gb, real: u32) -> Option<u8> {
+    match real {
+        0x0000..=0x7fff | 0xff80..=0xfffe => Some(gb.peek(real as u16)),
+        _ => gb_memory(gb.work_ram(), gb.cart_ram(), real),
+    }
+}
 
 /// A byte of the Game Boys' work RAM and cartridge RAM at a real address of RetroAchievements' map:
 /// cartridge RAM bank 0 at $A000 and the rest of its banks from $16000, work RAM bank 0 at $C000, bank 1
@@ -383,59 +449,84 @@ const SHADES: [u16; 4] = [0xe7da, 0x8e0e, 0x334a, 0x08c4];
 impl Core for Gb {
     /// A rumble cartridge's motor, the one player's.
     fn motors(&self) -> [bool; solui::input::PLAYERS] {
-        [self.0.rumbling(), false, false, false]
+        [self.game().rumbling(), false, false, false]
     }
 
     fn size(&self) -> (usize, usize) {
-        (gb::WIDTH, gb::HEIGHT)
+        match self {
+            Self::Handheld(_) => (gb::WIDTH, gb::HEIGHT),
+            Self::Adapter(_) => (snes::WIDTH, snes::HEIGHT),
+        }
     }
 
     fn run_frame(&mut self, pad: u32) {
+        self.run_frame_players([pad, 0, 0, 0]);
+    }
+
+    fn run_frame_players(&mut self, pads: [u32; solui::input::PLAYERS]) {
         use Action::*;
         // Right, left, up, down, then A, B, Select, Start (P1's lines).
         let map = [(Right, 1u8), (Left, 2), (Up, 4), (Down, 8), (Back, 16), (Accept, 32), (View, 64), (Menu, 128)];
-        self.0.run_frame(buttons(pad, &map));
+        match self {
+            Self::Handheld(gb) => gb.run_frame(buttons(pads[0], &map)),
+            Self::Adapter(sgb) => sgb.run_frame(pads.map(|p| buttons(p, &map))),
+        }
     }
 
     /// The console's memory as RetroAchievements maps it (cheevos::consoles): ROM as banked now, high
     /// RAM, and work RAM and the cartridge's RAM whole, whatever bank the game has switched to and
     /// whether it has the RAM on, which the CPU's view of $A000-$DFFF is not.
     fn peek(&self, real: u32) -> Option<u8> {
-        match real {
-            0x0000..=0x7fff | 0xff80..=0xfffe => Some(self.0.peek(real as u16)),
-            _ => gb_memory(self.0.work_ram(), self.0.cart_ram(), real),
-        }
+        gb_peek(self.game(), real)
     }
 
     fn picture(&self, out: &mut [u16]) {
-        let color = self.0.color();
-        for (o, &p) in out.iter_mut().zip(self.0.frame().iter()) {
+        if let Self::Adapter(sgb) = self {
+            for (dst, &src) in out.iter_mut().zip(sgb.frame()) {
+                *dst = rgb555(src);
+            }
+            return;
+        }
+        let color = self.game().color();
+        for (o, &p) in out.iter_mut().zip(self.game().frame().iter()) {
             *o = if color { rgb555(p) } else { SHADES[usize::from(p & 3)] };
         }
     }
 
     fn audio(&self) -> (&[i16], bool) {
-        (self.0.audio(), true)
+        (self.game().audio(), true)
     }
 
     fn save_state(&self) -> Vec<u8> {
-        self.0.save_state()
+        match self {
+            Self::Handheld(gb) => gb.save_state(),
+            Self::Adapter(sgb) => sgb.save_state(),
+        }
     }
 
     fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
-        self.0.load_state(data).map_err(|e| format!("{e:?}"))
+        match self {
+            Self::Handheld(gb) => gb.load_state(data),
+            Self::Adapter(sgb) => sgb.load_state(data),
+        }.map_err(|e| format!("{e:?}"))
     }
 
     fn sram(&self) -> Option<Vec<u8>> {
-        self.0.save_data(unix_time())
+        self.game().save_data(unix_time())
     }
 
     fn load_sram(&mut self, data: &[u8]) {
-        self.0.load_save_data(data, unix_time());
+        match self {
+            Self::Handheld(gb) => gb.load_save_data(data, unix_time()),
+            Self::Adapter(sgb) => sgb.load_save_data(data, unix_time()),
+        };
     }
 
     fn pass_time(&mut self, seconds: u64) {
-        self.0.pass_time(seconds);
+        match self {
+            Self::Handheld(gb) => gb.pass_time(seconds),
+            Self::Adapter(sgb) => sgb.pass_time(seconds),
+        };
     }
 }
 
@@ -506,9 +597,21 @@ impl Core for Gba {
 
 /// The Super Nintendo. Its picture changes size with the game's mode: 512
 /// across in hires, up to 478 down interlaced, the same shape on the TV.
-struct Snes(snes::Snes);
+struct Snes(snes::Snes, Option<snes_gun::Guns>);
+
+impl Snes {
+    fn new(machine: snes::Snes) -> Self {
+        let mode = std::env::var("SOLHOST_SNES_GUN").ok();
+        let guns = snes_gun::Guns::new(mode.as_deref(), machine.cartridge().mapper);
+        Self(machine, guns)
+    }
+}
 
 impl Core for Snes {
+    fn frame_hz(&self) -> u32 {
+        if self.0.cartridge().region == snes::Region::Pal { 50 } else { 60 }
+    }
+
     fn size(&self) -> (usize, usize) {
         (self.0.width(), self.0.height())
     }
@@ -551,6 +654,11 @@ impl Core for Snes {
             (Left, snes::LEFT),
             (Right, snes::RIGHT),
         ];
+        if let Some(guns) = &mut self.1 {
+            let pad = guns.update(&mut self.0, pads);
+            self.0.run_frame([buttons(pad, &map), 0]);
+            return;
+        }
         let [p1, p2, p3, p4] = pads.map(|pad| buttons(pad, &map));
         self.0.run_frame_players([p1, p2, p3, p4, 0]);
     }
@@ -559,12 +667,29 @@ impl Core for Snes {
     /// a game that takes one finds it there (Super Bomberman, Secret of
     /// Mana); with two, port 2 is the second pad alone, as most games expect.
     fn set_players(&mut self, players: usize) {
-        self.0.set_multitap(players > 2);
+        self.0.set_multitap(self.1.is_none() && players > 2);
+    }
+
+    fn lettered(&self) -> bool {
+        self.1.is_none()
+    }
+
+    fn takes_stick(&self) -> bool {
+        self.1.is_some()
+    }
+
+    fn sticks(&mut self, left: [(f32, f32); solui::input::PLAYERS], right: [(f32, f32); solui::input::PLAYERS]) {
+        if let Some(guns) = &mut self.1 {
+            guns.sticks(left, right);
+        }
     }
 
     fn picture(&self, out: &mut [u16]) {
         for (o, &p) in out.iter_mut().zip(self.0.frame()) {
             *o = rgb555(p);
+        }
+        if let Some(guns) = &self.1 {
+            guns.draw(out, self.size());
         }
     }
 
@@ -577,16 +702,26 @@ impl Core for Snes {
     }
 
     fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
-        self.0.load_state(data).map_err(|e| format!("{e:?}"))
+        self.0.load_state(data).map_err(|e| format!("{e:?}"))?;
+        if let Some(guns) = &mut self.1 {
+            guns.restore(self.0.gun_aims());
+        } else {
+            self.0.set_super_scope(None);
+            self.0.set_justifiers(None);
+        }
+        Ok(())
     }
 
     fn sram(&self) -> Option<Vec<u8>> {
-        self.0.save_data().map(<[u8]>::to_vec)
+        self.0.save_data_at(unix_time())
     }
 
     /// Work RAM at its bus address (0x7E0000-0x7FFFFF), and the cartridge's battery RAM where
     /// RetroAchievements places it, past the bus at 0x1000000.
     fn peek(&self, real: u32) -> Option<u8> {
+        if let Some(gb) = self.0.handheld() {
+            return gb_peek(gb, real);
+        }
         match real {
             0x7e0000..=0x7fffff => Some(self.0.peek(real)),
             0x1000000.. => self.0.save_data()?.get((real - 0x1000000) as usize).copied(),
@@ -601,7 +736,11 @@ impl Core for Snes {
     }
 
     fn try_load_sram(&mut self, data: &[u8]) -> Result<(), String> {
-        self.0.load_save_data(data).map_err(|e| format!("{e:?}"))
+        self.0.load_save_data_at(data, unix_time()).map_err(|e| format!("{e:?}"))
+    }
+
+    fn pass_time(&mut self, seconds: u64) {
+        self.0.pass_time(seconds);
     }
 }
 
@@ -1563,6 +1702,64 @@ impl Core for Ps1 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snes_adapter_uses_the_archive_member_and_preserves_handheld_saves() {
+        let dir = std::env::temp_dir().join(format!("solhost-adapter-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("demo.zip");
+        let mut rom = vec![0; 0x8000];
+        rom[0x100] = 0x76;
+        rom[0x147] = 9;
+        rom[0x149] = 2;
+        let mut original = open_gb(&rom, &path, "demo.gb", None).unwrap();
+        assert_eq!(original.size(), (160, 144));
+        original.load_sram(&[0x37; 8192]);
+        let mut adapter = open_gb(&rom, &path, "demo.SGB", None).unwrap();
+        assert_eq!(adapter.size(), (256, 224));
+        adapter.load_sram(&original.sram().unwrap());
+        adapter.run_frame(0);
+        assert_eq!(adapter.peek(0xa000), Some(0x37));
+        let state = adapter.save_state();
+        let mut resumed = open_gb(&rom, &path, "demo.gb", Some("1")).unwrap();
+        resumed.load_state(&state).unwrap();
+        assert!(resumed.save_state() == state);
+        assert_eq!(resumed.sram(), original.sram());
+        assert_eq!(open_gb(&rom, &path, "demo.sgb", Some("0")).unwrap().size(), (160,144));
+        let mut bios = vec![0; 0x8000];
+        bios[0x7fd5..0x7fd7].copy_from_slice(&[0x20,0xe3]);
+        bios[0x7ffd] = 0x80;
+        bios[0] = 0xdb;
+        std::fs::write(dir.join("sgb.rom"), bios).unwrap();
+        let mut pair = open_gb(&rom, &path, "demo.sgb", None).unwrap();
+        pair.try_load_sram(&original.sram().unwrap()).unwrap();
+        assert_eq!(pair.peek(0xa000), Some(0x37));
+        assert!(pair.save_state().starts_with(b"SOLSNES"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn snes_firmware_beside_an_archive_is_optional_only_for_builtin_commands() {
+        let dir = std::env::temp_dir().join(format!("solhost-snes-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("game.zip");
+        let mut rom = vec![0; 0x8000];
+        rom[0x7fbf] = 1;
+        rom[0x7fd5..0x7fd7].copy_from_slice(&[0x30, 0xf6]);
+        rom[0x7ffd] = 0x80;
+        assert_eq!(open_snes(&rom, &path).unwrap().cartridge().mapper, snes::Mapper::St010);
+        rom[0x7fc0..0x7fd2].copy_from_slice(b"2DAN MORITA SHOUGI");
+        assert!(open_snes(&rom, &path).err().unwrap().contains("st011.rom"));
+        std::fs::write(dir.join("st011.rom"), vec![0; 52 * 1024]).unwrap();
+        assert_eq!(open_snes(&rom, &path).unwrap().cartridge().mapper, snes::Mapper::St011);
+        rom[0x7fbf] = 2;
+        rom[0x7fd6] = 0xf5;
+        std::fs::write(dir.join("st018.rom"), [0; 10]).unwrap();
+        assert!(open_snes(&rom, &path).err().unwrap().contains("st018.rom"));
+        std::fs::write(dir.join("st018.rom"), vec![0; 160 * 1024]).unwrap();
+        assert_eq!(open_snes(&rom, &path).unwrap().cartridge().mapper, snes::Mapper::St018);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     /// A Sega game's region comes from its tags before its header, which only says "export": a European
     /// Master System game runs at 50 frames a second, a Game Gear never does.

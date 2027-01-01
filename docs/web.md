@@ -6,11 +6,11 @@ browser in Svelte. The player adds their own game files. The library and persona
 Two-player NES rooms exchange controller input and temporary machine states through a Rust relay. The app is self-hostable
 ([web/README.md](../web/README.md)).
 
-The browser plays NES, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance,
-[Nintendo DS](nds.md) and PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
+The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md) and
+PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
 Both Sega diagnostics were also imported through the file picker and played after an offline reload
 in Chromium. Holding Z turned each picture green, and Quick Resume kept that frame at the console’s
-native resolution. Native and WebAssembly comparison results for all nine systems are listed below.
+native resolution. See the [SNES guide](snes.md#adapters-and-media) for importing cartridges with firmware.
 
 The browser tests pass in headless Chromium. Screens were checked at 1440×900 and 390×844.
 The built page, served by `vite preview`, was driven by the keyboard through a first run, a dropped
@@ -77,6 +77,8 @@ Each core is a thin adapter (`src/cores/`) that gives the page the picture a TV 
 | Console | Picture | Pixels | Frames a second | Sound | Pads |
 |---|---|---|---|---|---|
 | NES | 240×224, the 8 overscan pixels at each edge cropped | 8:7 | 60.10 | mono, 48 kHz | 2 |
+| SNES, Sufami Turbo, Satellaview | 256×224 up to 512×478 | 8:7 adjusted for hires and interlace | 60.10 NTSC, 50.01 PAL | stereo, 32 kHz | 4 |
+| Super Game Boy | 256×224 with border | 8:7 | 59.73 built-in, SNES rate with firmware | stereo, 48 kHz or 32 kHz with firmware | 4 |
 | Mega Drive | 256 or 320 × 224 (240 on a European console), as the game switches | 8:7 at 256, 32:35 at 320 | 59.92, 49.70 in Europe | stereo, 48 kHz | 2 |
 | Master System | 256×192 or 256×224, up to 256×240 on PAL | 8:7 | 59.92 NTSC, 49.70 PAL | stereo output, 48 kHz | 2 |
 | Game Gear | 160×144 LCD window, full TV picture in Master System mode | square, 8:7 in Master System mode | 59.92 | stereo, 48 kHz | 1 |
@@ -100,6 +102,8 @@ has the Xbox layout, and the keyboard is the first player's pad:
 | LB, RB | Q, W | | L, R | X, Z | | |
 | Start | Enter | Start | Start | Start | Pause / Start | pause menu |
 | Back | Shift | Select | Select | Mode | | pause menu |
+
+SNES uses the GBA controls plus A and S for Y and X. Super Game Boy uses the Game Boy controls.
 
 The module never asks for the time, because std's clock panics on wasm32-unknown-unknown. The page passes it in
 as UTC and the player's offset, at power-on, after a state goes in and before each save. The GBA's cartridge
@@ -140,6 +144,10 @@ Measured 2026-11-23, 600 frames each:
 | GBA | armwrestler-gba-fixed | same | 3166 / 4584 |
 | Mega Drive | make-test-rom | same | 2179 / 3012 |
 | PICO-8 | orbit | same | 57763 / 89882 |
+
+SNES (Object dropout test and Mega Man X2) and Super Game Boy (SameSuite's `command_mlt_req`)
+matched over 600 frames each. The browser tests also check Sufami Turbo's second slot,
+Satellaview flash saves and the separate Game Boy and Super Game Boy library entries.
 
 On 2026-11-27 both Sega diagnostics matched the native build over 600 frames, including stereo sound
 and final state size. Master System produced a 256×192 picture and Game Gear produced 160×144.
@@ -186,15 +194,16 @@ times what a game needs.
 
 ## Saves and profiles
 
-IndexedDB database `sol`, version 2. A game's key is its file's SHA-1, so adding the same file twice gives one
-game, and its saves stay with it. The games are everyone's and the rest is a profile's: a profile's records are
+IndexedDB database `sol`, version 2. A game's key starts from its SHA-1. Super Game Boy adds a prefix
+for the adapter mode to keep its states separate from the handheld. Sufami Turbo appends
+the second cartridge's hash when present. The games are everyone's and the rest is a profile's: a profile's records are
 keyed `<profile>/<game>`.
 
 | Store | Content | When it is written |
 |---|---|---|
 | `profiles` | id (from 1, the highest plus one) and name (up to 24 characters), at most 8 | the first run, Settings › Profiles |
 | `games` | filename-based name and tags, console, size, date added, Sega cartridge CRC and a PICO-8 PNG cartridge's own picture | on add, or the first read of an older Sega record |
-| `roms` | the game's file, kept apart so the library loads without it | on add |
+| `roms` | the game and optional companion files under a separate `media/<game>` key | on add |
 | `progress` | a profile's game: when played, last frame as PNG, whether a Quick Resume state or a slot exists, favourite | on play, with each snapshot, a star |
 | `saves` | the cartridge's own save (battery RAM, flash, EEPROM, PICO-8's cartdata) | every 5 s if it changed, and when the menu opens |
 | `resume` | the whole machine, for Quick Resume | every minute, when the tab is hidden, when leaving the game |

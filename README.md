@@ -22,7 +22,7 @@ Each emulator core is a pure, I/O-free library crate. Give it a game and control
 
 ## Why Sol OS
 
-- **Original Rust cores, no external BIOS files.** Game Boy Advance and PlayStation ship with their own built-in BIOS implementations, and Game Boy starts directly in post-boot state.
+- **Original Rust cores.** Game Boy Advance and PlayStation ship with their own built-in BIOS implementations, and Game Boy starts directly in post-boot state. Some [SNES boards and adapters](docs/snes.md#cartridge-firmware) need firmware.
 - **One codebase for console and browser.** The cores in `cores/` compile natively for Linux/ARM and to `wasm32-unknown-unknown` in `web/core/`.
 - **Built for modest hardware.** Designed around the Raspberry Pi Zero 2 W with custom 32-bit/64-bit ARM dynarecs, NEON acceleration, and multithreaded software rendering where needed.
 - **Verified against hardware test suites.** Checked against Blargg, Mooneye, `acid2`, `nestest`, jsmolka, FuzzARM, ARMWrestler, Tonc, GSUTest, and all 821,967 non-address-error 68000, 1,604,000 Z80, 508,400 65C816, 256,000 SPC700 and 640,000 HuC6280 SingleStepTests cases.
@@ -35,7 +35,7 @@ Each emulator core is a pure, I/O-free library crate. Give it a game and control
   <img src="docs/assets/consoles.png" alt="Eight consoles running in Sol OS for the browser" width="100%" />
 </p>
 
-`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, and PICO-8 cores compiled to WebAssembly.
+`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, and PICO-8 cores compiled to WebAssembly.
 
 - **Your library stays yours.** Games, cartridge saves, Quick Resume states, and player profiles live locally in your browser's IndexedDB storage. No accounts, no cloud lock-in.
 - **Works offline as an app.** Installs as a PWA and keeps playing without a network connection.
@@ -67,7 +67,7 @@ Every system lives in `cores/` as an independent library crate:
 | **Mega Drive / Genesis** | `cores/md` | 68000 and Z80 verified against SingleStepTests (821,967 68000 and 1,604,000 Z80 cases), VDP Mode 5, PSG, YM2612 (approximate FM), SRAM, 6-button pads; plays Sonic 1/2/3&K and Streets of Rage 3 | [docs/md.md](docs/md.md) |
 | **Master System / Game Gear** | `cores/sms` | Shared Z80, Mode 4 video, PSG sound with Game Gear stereo, Sega and Codemasters mappers, cartridge RAM, save states, and offline cartridge recognition in `web/` | [docs/sms.md](docs/sms.md) |
 | **NES** | `cores/nes` | Cycle-exact CPU, PPU, and APU; NROM, MMC1, UxROM, CNROM, MMC3, AxROM; passes `nestest` and 70+ Blargg ROMs; supports 2-player online rooms in the browser | [docs/nes.md](docs/nes.md) |
-| **Super Nintendo** | `cores/snes` | 65C816 with bus access times and DMA/HDMA, every PPU mode up to 512×478 (interlace, pseudo-hires), SPC700 and S-DSP verified sample for sample against `snes_spc`; S-DD1, SA-1, Super FX, Cx4 and the DSP family, with DSP-1 and DSP-2 games needing no firmware; passes `cputest`, `spctest` and GSUTest and runs Super Mario RPG, Star Ocean and Yoshi's Island | [docs/snes.md](docs/snes.md) |
+| **Super Nintendo** | `cores/snes` | 65C816 with bus access times and DMA/HDMA, every PPU mode up to 512×478 (interlace, pseudo-hires), SPC700 and S-DSP verified sample for sample against `snes_spc`; S-DD1, SA-1, Super FX, Cx4, DSP-1 to DSP-4, OBC1, Seta chips, SPC7110, cartridge clocks, Super Game Boy, Sufami Turbo, offline Satellaview, MSU-1 and light guns; passes `cputest`, `spctest` and GSUTest and runs Super Mario RPG, Star Ocean and Yoshi's Island | [docs/snes.md](docs/snes.md) |
 | **Nintendo 64** | `cores/n64` | Interpreter and ARM dynarecs (CPU & RSP), NEON vector unit, multithreaded software RDP, graphics/audio HLE; boots and plays Super Mario 64, Mario Kart 64, GoldenEye 007, Paper Mario, Ocarina of Time, and Donkey Kong 64 with sound and saves | [docs/n64.md](docs/n64.md) |
 | **PlayStation** | `cores/psx` | R3000A with 32-bit/64-bit ARM dynarec, GTE, threaded software GPU, SPU (XA and CD-DA), MDEC, DualShock, Multitap, memory cards, CHD discs, and a built-in BIOS | [docs/psx.md](docs/psx.md) |
 | **PlayStation Portable** (experimental) | `cores/psp`, `cores/psp-gl` | Native ISO playback, Allegrex CPU, 480×272 display, stereo audio, analog input and per-profile Memory Stick. Save in-game. Quick Resume is unavailable. | [docs/psp.md](docs/psp.md) |

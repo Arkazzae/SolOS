@@ -117,6 +117,9 @@ The cost is mostly work done every machine cycle (APU, timer, PPU).
 
 ## On the console
 
+For Super Game Boy, use a `.sgb` cartridge. See [SNES adapters](snes.md#adapters-and-media)
+for startup modes, borders, multiplayer and optional system firmware.
+
 The game host (`host/`) runs Game Boy and Game Boy Color games; the model is chosen with
 `Model::detect`. By default the pad's buttons sit where the console's buttons are (the Xbox pad's bottom button is Nintendo's B);
 the Buttons in games setting can map them by letter instead.

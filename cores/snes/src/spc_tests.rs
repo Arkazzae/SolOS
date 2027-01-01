@@ -10,7 +10,7 @@ impl Bus for Ram {
         self.cycles += 1;
         self.data[usize::from(a)]
     }
-    fn write(&mut self, a: u16, v: u8) {
+    fn write(&mut self, a: u16, v: u8, _page_one: bool) {
         self.cycles += 1;
         self.data[usize::from(a)] = v;
         self.writes.push((a, v));

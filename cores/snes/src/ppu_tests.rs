@@ -100,6 +100,120 @@ fn affine() -> Ppu {
 }
 
 #[test]
+fn mosaic_enable_starts_a_shared_block_and_repeated_hdma_writes_do_not_restart_it() {
+    let mut ppu = affine();
+    ppu.begin_frame();
+    for (row, value) in [0, 0, 0x31, 0x31, 0x33, 0x31, 0x31, 0, 0x31].into_iter().enumerate() {
+        ppu.write(6, value);
+        ppu.render_line(row);
+    }
+    ppu.finish_frame();
+    // At x=1 the BG sample also moves back to x=0 while enabled.
+    for (y, expected) in [10, 18, 25, 25, 25, 25, 57, 2, 9].into_iter().enumerate() {
+        assert_eq!(ppu.picture[y * WIDTH + 1], expected, "row {y}");
+    }
+    ppu.begin_frame();
+    ppu.render_line(0);
+    assert_eq!(ppu.canvas[2], 9);
+}
+
+#[test]
+fn mosaic_size_change_uses_new_size_but_finishes_the_current_countdown() {
+    let mut ppu = tiled(1, 4);
+    for y in 0..8 {
+        ppu.vram[y * 2] = if y == 4 { 255 } else { 0 };
+        ppu.vram[y * 2 + 1] = if y == 4 { 0 } else { 255 };
+    }
+    ppu.write(6, 0x31);
+    ppu.render_line(0);
+    ppu.write(6, 1);
+    for row in 1..5 {
+        ppu.render_line(row);
+    }
+    ppu.finish_frame();
+    for (y, expected) in [2, 1, 1, 1, 2].into_iter().enumerate() {
+        assert_eq!(ppu.picture[y * WIDTH], expected, "row {y}");
+    }
+
+    // A longer block can address a row above the start of the field.
+    let mut ppu = affine();
+    ppu.write(6, 0x11);
+    ppu.render_line(0);
+    ppu.write(6, 0xf1);
+    ppu.render_line(1);
+    assert_eq!(ppu.canvas[MAX_WIDTH], 25); // Y = 2 - (16 - 1) = -13
+}
+
+#[test]
+fn brightness_and_forced_blank_change_both_half_pixels_only_after_the_write() {
+    for mut ppu in [hires(), affine()] {
+        let mut reference = ppu.clone();
+        reference.render_line(0);
+        for (x, level) in [(25, 6), (90, 0x8f), (177, 15), (256, 0)] {
+            ppu.display_change(58 + x * 4);
+            ppu.write(0, level);
+        }
+        ppu.render_line(0);
+        for x in 0..MAX_WIDTH {
+            let level = match x / 2 {
+                0..25 | 177.. => 15,
+                25..90 => 6,
+                _ => 0,
+            };
+            assert_eq!(ppu.canvas[x], Ppu::shade(reference.canvas[x], level), "x={x}");
+        }
+        ppu.render_line(1);
+        assert!(ppu.canvas[MAX_WIDTH..2 * MAX_WIDTH].iter().all(|&p| p == 0));
+    }
+}
+
+#[test]
+fn mid_line_snapshot_restores_raster_and_keeps_interleaved_drawing_in_step() {
+    use crate::cpu::Bus as _;
+    let mut rom = vec![0; 0x8000];
+    rom[0x7fd5] = 0x20;
+    rom[0x7fd7] = 5;
+    rom[0x7ffd] = 0x80;
+    let mut machine = crate::Snes::new(&rom).unwrap();
+    machine.set_ppu_threads(0);
+    machine.bus.ppu = affine();
+    let blank = machine.save_state();
+    machine.set_ppu_threads(2);
+    machine.bus.write(0x2106, 0x31);
+    // Two full lines with WRAM refresh, then a write at x=60 on row 1.
+    machine.bus.advance(2 * (1364 - 40) + 58 + 60 * 4 - 12);
+    machine.bus.write(0x2100, 7);
+    let saved = machine.save_state();
+    let mut single = crate::Snes::new(&rom).unwrap();
+    single.set_ppu_threads(0);
+    single.load_state(&saved).unwrap();
+    assert_eq!(single.bus.ppu.raster.display.len(), 60);
+    assert_eq!(single.bus.ppu.raster.mosaic_left, 4);
+    for m in [&mut machine, &mut single] {
+        m.bus.advance(8 * (1364 - 40));
+        m.set_ppu_threads(0);
+        let canvas = &m.bus.ppu.canvas;
+        assert_eq!(canvas[MAX_WIDTH + 118], 9);
+        assert_eq!(canvas[MAX_WIDTH + 120], Ppu::shade(13, 7));
+        assert_eq!(canvas[3 * MAX_WIDTH], Ppu::shade(9, 7));
+        assert_eq!(canvas[4 * MAX_WIDTH], Ppu::shade(41, 7));
+    }
+    assert_eq!(machine.save_state(), single.save_state());
+    // Duplicate and impossible records must leave the current run intact.
+    let before = machine.save_state();
+    let mut duplicate = saved;
+    savestate::put_record(&mut duplicate, "raster", &1u8);
+    let mut bad_count = blank.clone();
+    savestate::put_record(&mut bad_count, "raster", &18u8);
+    let mut too_wide = blank;
+    savestate::put_record(&mut too_wide, "raster", &[0u8; WIDTH + 2]);
+    for bad in [duplicate, bad_count, too_wide] {
+        assert!(machine.load_state(&bad).is_err());
+        assert_eq!(machine.save_state(), before);
+    }
+}
+
+#[test]
 fn mode7_identity_translation_rotation_and_flip_address_the_expected_pixel() {
     let mut ppu = affine();
     for (x, y) in [(0, 1), (3, 5), (255, 223), (17, 9)] {
@@ -505,6 +619,29 @@ fn interlaced_objects_use_alternating_source_rows_and_half_height() {
     assert_eq!(ppu.objects(4)[0].rank, 0);
 }
 
+#[test]
+fn setini_changes_hires_fetch_rows_without_changing_the_field_stride() {
+    for mode in [5, 6] {
+        let mut ppu = hires();
+        ppu.write(5, mode);
+        for y in 0..8 {
+            ppu.vram[y * 2] = if y == 5 { 255 } else { 0 };
+            ppu.vram[y * 2 + 1] = if y == 5 { 0 } else { 255 };
+        }
+        ppu.begin_frame();
+        ppu.render_line(0);
+        ppu.write(0x33, 1);
+        ppu.render_line(1);
+        ppu.write(0x33, 0);
+        ppu.render_line(2);
+        ppu.finish_frame();
+        assert_eq!(ppu.output_height, 224);
+        assert_eq!(ppu.picture[1], 0x3e0);
+        assert_eq!(ppu.picture[MAX_WIDTH + 1], 31);
+        assert_eq!(ppu.picture[2 * MAX_WIDTH + 1], 0x3e0);
+    }
+}
+
 fn sprite_scene() -> Ppu {
     let mut ppu = Ppu::new();
     ppu.regs[0] = 15;
@@ -566,6 +703,24 @@ fn range_limit_keeps_first_32_objects_and_overflow_is_sticky_until_frame_reset()
     assert_eq!(ppu.read(0x3e, 0, 0, false) & 0xc0, 0x40);
     ppu.begin_frame();
     assert_eq!(ppu.read(0x3e, 0, 0, false) & 0xc0, 0);
+}
+
+#[test]
+fn stat77_observes_next_line_evaluation_and_fetch_before_drawing() {
+    let mut ppu = sprite_scene();
+    for i in 0..33 {
+        sprite(&mut ppu, i, 0, 4, 0, true);
+    }
+    assert_eq!(ppu.read(0x3e, 340, 3, false) & 0xc0, 0);
+    assert_eq!(ppu.read(0x3e, 65, 4, false) & 0xc0, 0);
+    assert_eq!(ppu.read(0x3e, 66, 4, false) & 0xc0, 0x40);
+    assert_eq!(ppu.read(0x3e, 337, 4, false) & 0xc0, 0x40);
+    assert_eq!(ppu.read(0x3e, 338, 4, false) & 0xc0, 0xc0);
+    ppu.begin_frame();
+    assert_eq!(ppu.read(0x3e, 0, 5, false) & 0xc0, 0xc0);
+    ppu.begin_frame();
+    ppu.write(0, 0x80);
+    assert_eq!(ppu.read(0x3e, 340, 4, false) & 0xc0, 0);
 }
 
 #[test]
@@ -917,8 +1072,8 @@ fn window_masks_match_window_at_everywhere() {
             *r = random() as u8;
         }
         if case % 2 == 0 {
-            for at in 0x26..0x2a {
-                regs[at] = edges[random() as usize % edges.len()];
+            for edge in &mut regs[0x26..0x2a] {
+                *edge = edges[random() as usize % edges.len()];
             }
         }
         for layer in 0..6 {

@@ -53,6 +53,7 @@ struct Machine {
 }
 
 thread_local! {
+    static MEDIA: RefCell<cores::Media> = const { RefCell::new(cores::Media::new()) };
     static MACHINE: RefCell<Option<Machine>> = const { RefCell::new(None) };
     /// What the last call that returns bytes left for the page.
     static OUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -127,6 +128,16 @@ pub extern "C" fn out_len() -> usize {
     OUT.with_borrow(|out| out.len())
 }
 
+/// Attach a file to the next open only, including when that open fails.
+///
+/// # Safety
+/// Both pointers must cover their supplied lengths, as returned by alloc.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub unsafe extern "C" fn attach(key: *const u8, key_len: usize, data: *const u8, len: usize) {
+    let key = String::from_utf8_lossy(unsafe { bytes(key, key_len) }).into_owned();
+    MEDIA.with_borrow_mut(|files| files.insert(key, unsafe { bytes(data, len) }.to_vec()));
+}
+
 /// Opens a game on a console, by the console's id (cores::open) and the
 /// game's file, read whole, and powers on. 0 if it runs; -1 if not, and why
 /// at out (UTF-8).
@@ -135,9 +146,9 @@ pub extern "C" fn out_len() -> usize {
 /// The pointers must point at the lengths given, from alloc.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn open(sys: *const u8, sys_len: usize, rom: *const u8, rom_len: usize) -> i32 {
-    power_on(|| {
+    power_on(|files| {
         let sys = String::from_utf8_lossy(unsafe { bytes(sys, sys_len) });
-        cores::open(&sys, unsafe { bytes(rom, rom_len) })
+        cores::open(&sys, unsafe { bytes(rom, rom_len) }, &files)
     })
 }
 
@@ -150,13 +161,13 @@ pub unsafe extern "C" fn open(sys: *const u8, sys_len: usize, rom: *const u8, ro
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn open_nds(ptr: *mut u8, len: usize) -> i32 {
     let rom = unsafe { Vec::from_raw_parts(ptr, len, len) };
-    power_on(|| Ok(Box::new(cores::nds::Nds::new(rom)?)))
+    power_on(|_| Ok(Box::new(cores::nds::Nds::new(rom)?)))
 }
 
-fn power_on(open: impl FnOnce() -> Result<Box<dyn Core>, String>) -> i32 {
+fn power_on(open: impl FnOnce(cores::Media) -> Result<Box<dyn Core>, String>) -> i32 {
     static HOOK: std::sync::Once = std::sync::Once::new();
     HOOK.call_once(|| std::panic::set_hook(Box::new(|info| log(&format!("solweb: {info}")))));
-    let opened = open();
+    let opened = open(MEDIA.take());
     MACHINE.with_borrow_mut(|machine| match opened {
         Ok(core) => {
             let (width, height) = core.size();
@@ -174,6 +185,7 @@ fn power_on(open: impl FnOnce() -> Result<Box<dyn Core>, String>) -> i32 {
 /// Turns the machine off.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn close() {
+    MEDIA.take();
     MACHINE.with_borrow_mut(|machine| *machine = None);
 }
 

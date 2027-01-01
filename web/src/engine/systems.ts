@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -28,6 +28,15 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     id: 'nes', short: 'NES', name: 'NES', full: 'Nintendo Entertainment System', extensions: ['nes'], players: 2,
     buttons: NINTENDO,
   },
+  snes: {
+    id: 'snes', short: 'SNES', name: 'Super Nintendo', full: 'Super Nintendo Entertainment System',
+    extensions: ['sfc', 'smc', 'swc', 'fig', 'st', 'bs'], players: 4,
+    buttons: [...NINTENDO, [Pad.north, 'X'], [Pad.west, 'Y'], [Pad.l1, 'L'], [Pad.r1, 'R']],
+  },
+  sgb: {
+    id: 'sgb', short: 'SGB', name: 'Super Game Boy', full: 'Super Game Boy', extensions: ['sgb'], players: 4,
+    buttons: NINTENDO,
+  },
   md: {
     id: 'md', short: 'MD', name: 'Mega Drive', full: 'Mega Drive', extensions: ['md', 'gen', 'smd', 'bin'], players: 2,
     buttons: [
@@ -44,7 +53,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     buttons: [[Pad.south, '1'], [Pad.east, '2'], [Pad.start, 'Start']],
   },
   gb: {
-    id: 'gb', short: 'GB', name: 'Game Boy', full: 'Game Boy', extensions: ['gb', 'sgb'], players: 1,
+    id: 'gb', short: 'GB', name: 'Game Boy', full: 'Game Boy', extensions: ['gb'], players: 1,
     buttons: NINTENDO,
   },
   gbc: {
@@ -66,13 +75,18 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'md', 'sms', 'gb', 'gbc', 'gba', 'gg', 'nds', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
 /** Every extension the page takes, for the file picker: a picker knows a file's last extension only, so
  * PICO-8's .p8.png is .png there. */
-export const ACCEPT = [...new Set(SYSTEM_IDS.flatMap((id) => SYSTEMS[id].extensions.map((ext) => `.${ext.replace(/^.*\./, '')}`)))].join(',');
+export const ACCEPT = ['.rom', '.slot-b', ...new Set(SYSTEM_IDS.flatMap((id) => SYSTEMS[id].extensions.map((ext) => `.${ext.replace(/^.*\./, '')}`)))].join(',');
+
+/** Extra files selected alongside the cartridge, never standalone games. */
+export function isAccessory(name: string): boolean {
+  return /^(?:sgb|bsx|sufami|st010|st011|st018|dsp[34])\.rom$|\.slot-b$/i.test(name);
+}
 
 /** A file's extension, lower case: PICO-8's .p8.png whole, else the last. */
 export function extension(name: string): string {
@@ -89,13 +103,15 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
   const ext = extension(name);
   if (ext === 'p8' || ext === 'p8.png') return 'pico8';
   if (ext === 'nds' || ext === 'srl') return 'nds';
+  if (ext === 'sgb') return 'sgb';
+  if (SYSTEMS.snes.extensions.includes(ext)) return 'snes';
   if (ines(rom)) return 'nes';
   const sega = sega8(ext, rom);
   if (sega) return sega;
   if (megaDrive(rom)) return 'md';
   if (gbaHeader(rom)) return 'gba';
   const color = (rom[0x143] ?? 0) & 0x80 ? 'gbc' : 'gb';
-  if (gbHeader(rom) || ['gb', 'sgb', 'gbc', 'cgb'].includes(ext)) return color;
+  if (gbHeader(rom) || ['gb', 'gbc', 'cgb'].includes(ext)) return color;
   if (ext === 'gba') return 'gba';
   return null;
 }

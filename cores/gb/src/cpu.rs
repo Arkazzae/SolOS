@@ -63,6 +63,10 @@ impl Cpu {
         }
     }
 
+    pub(super) fn after_sgb_boot(second: bool) -> Self {
+        Self { a: if second { 0xff } else { 1 }, f: 0, c: 0x14, e: 0, h: 0xc0, l: 0x60, ..Self::after_boot(false) }
+    }
+
     pub fn registers(&self) -> Registers {
         Registers {
             a: self.a,

@@ -25,6 +25,8 @@ const smsRom = join(scratch, 'sol-sms.sms');
 const ggRom = join(scratch, 'sol-gg.gg');
 
 const DEFAULT_GAMES = [
+  'snes=cores/snes/tests/roms/object-dropout-test.sfc',
+  'sgb=cores/gb/tests/roms/game-boy-test-roms/same-suite/sgb/command_mlt_req.gb',
   'nes=cores/nes/tests/roms/nes-test-roms/ny2011/ny2011.nes',
   'nes=cores/nes/tests/roms/nes-test-roms/stomper/smwstomp.nes',
   'nes=cores/nes/tests/roms/nes-test-roms/nes15-1.0.0/nes15-NTSC.nes',

@@ -113,6 +113,14 @@ struct Memory<'a> {
     ram: &'a mut [u8],
 }
 
+/// Super FX boards decode 15, 16 or 17 RAM address lines. Cart::parse
+/// checks the expansion-RAM size, so mirroring needs only a mask.
+#[inline]
+fn ram_index(address: usize, len: usize) -> usize {
+    debug_assert!(len.is_power_of_two());
+    address & (len - 1)
+}
+
 /// The instruction an opcode is a form of. A match on it is one indexed
 /// jump; a match on the opcode's ranges is a chain of comparisons.
 #[derive(Clone, Copy)]
@@ -325,7 +333,7 @@ impl Gsu {
         let index = match address {
             0..=0x3fffff => ((address & 0x3f0000) >> 1) | (address & 0x7fff),
             0x400000..=0x5fffff => address & 0x1fffff,
-            0x700000..=0x71ffff => return memory.ram[address as usize % memory.ram.len()],
+            0x700000..=0x71ffff => return memory.ram[ram_index(address as usize, memory.ram.len())],
             _ => return 0,
         };
         memory.rom[mirror(index as usize, memory.rom.len())]
@@ -360,7 +368,7 @@ impl Gsu {
             if self.ram_ticks == 0 {
                 let address = usize::from(self.rambr) * 65536 + usize::from(self.ram_target);
                 let len = memory.ram.len();
-                memory.ram[address % len] = self.ram_data;
+                memory.ram[ram_index(address, len)] = self.ram_data;
             }
         }
     }
@@ -368,11 +376,14 @@ impl Gsu {
         self.tick(self.rom_ticks, memory);
     }
     fn sync_ram(&mut self, memory: &mut Memory<'_>) {
-        self.tick(self.ram_ticks, memory);
+        if self.ram_ticks != 0 {
+            self.tick(self.ram_ticks, memory);
+        }
     }
     fn read_ram(&mut self, address: u16, memory: &mut Memory<'_>) -> u8 {
         self.sync_ram(memory);
-        memory.ram[(usize::from(self.rambr) * 65536 + usize::from(address)) % memory.ram.len()]
+        let address = usize::from(self.rambr) * 65536 + usize::from(address);
+        memory.ram[ram_index(address, memory.ram.len())]
     }
     fn write_ram(&mut self, address: u16, data: u8, memory: &mut Memory<'_>) {
         self.sync_ram(memory);
@@ -381,8 +392,12 @@ impl Gsu {
         self.ram_ticks = self.memory_ticks();
     }
     fn read_word(&mut self, address: u16, memory: &mut Memory<'_>) -> u16 {
-        let lo = self.read_ram(address, memory);
-        u16::from(lo) | u16::from(self.read_ram(address ^ 1, memory)) << 8
+        // A word reads one even/odd pair, in reverse order for odd
+        // addresses. No write can start between the two bytes.
+        self.sync_ram(memory);
+        let address = usize::from(self.rambr) * 65536 + usize::from(address);
+        let i = ram_index(address, memory.ram.len());
+        u16::from_le_bytes([memory.ram[i], memory.ram[i ^ 1]])
     }
     fn write_word(&mut self, address: u16, value: u16, memory: &mut Memory<'_>) {
         self.write_ram(address, value as u8, memory);
@@ -861,7 +876,7 @@ impl Gsu {
         let row = self.pixels[n].row;
         let base = self.pixel_address((row << 3) as u8, (row >> 5) as u8);
         for plane in 0..self.bpp() {
-            let address = (base + (plane / 2) * 16 + (plane & 1)) % memory.ram.len();
+            let address = ram_index(base + (plane / 2) * 16 + (plane & 1), memory.ram.len());
             let mut data = 0;
             for bit in 0..8 {
                 data |= ((self.pixels[n].data[bit] >> plane) & 1) << bit;
@@ -916,7 +931,7 @@ impl Gsu {
         let mut result = 0;
         for plane in 0..self.bpp() {
             self.tick(self.memory_ticks(), memory);
-            let address = (base + (plane / 2) * 16 + (plane & 1)) % memory.ram.len();
+            let address = ram_index(base + (plane / 2) * 16 + (plane & 1), memory.ram.len());
             result |= ((memory.ram[address] >> (7 - (x & 7))) & 1) << plane;
         }
         result
@@ -979,7 +994,7 @@ impl Gsu {
             return Some(self.io_read(io));
         }
         if let Some(index) = self.host_ram(addr) {
-            return Some(ram[index % ram.len()]);
+            return Some(ram[ram_index(index, ram.len())]);
         }
         self.host_rom(addr)
             .map(|index| rom[mirror(index, rom.len())])
@@ -998,7 +1013,7 @@ impl Gsu {
             if running && self.scmr & 8 != 0 {
                 None
             } else {
-                Some(ram[((page & !PAGE_RAM) + offset) as usize % ram.len()])
+                Some(ram[ram_index(((page & !PAGE_RAM) + offset) as usize, ram.len())])
             }
         } else if running && self.scmr & 0x10 != 0 {
             Some(VECTORS[addr as usize & 15])
@@ -1075,7 +1090,7 @@ impl Gsu {
             }
         } else if let Some(index) = self.host_ram(addr) {
             let len = ram.len();
-            ram[index % len] = data;
+            ram[ram_index(index, len)] = data;
         }
     }
 }

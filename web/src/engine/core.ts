@@ -8,6 +8,7 @@ interface Exports {
   free(ptr: number, len: number): void;
   out(): number;
   out_len(): number;
+  attach(key: number, keyLen: number, data: number, len: number): void;
   open(sys: number, sysLen: number, rom: number, romLen: number): number;
   open_nds(rom: number, romLen: number): number;
   close(): void;
@@ -83,7 +84,10 @@ export class Machine {
   }
 
   /** Powers on a game on a console (systems.ts's ids); throws why not. */
-  open(system: string, rom: Uint8Array): void {
+  open(system: string, rom: Uint8Array, media: Record<string, Uint8Array> = {}): void {
+    for (const [name, data] of Object.entries(media)) {
+      this.pass(encode.encode(name), (k, n) => this.pass(data, (p, len) => this.x.attach(k, n, p, len)));
+    }
     let result: number;
     if (system === 'nds') {
       // DS cards can be 512 MiB. open_nds takes ownership of this allocation even on failure.

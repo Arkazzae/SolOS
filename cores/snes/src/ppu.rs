@@ -1,6 +1,6 @@
 //! Scanline renderer for tiled backgrounds, offset-per-tile and Mode 7.
-//! Raster changes within a scanline are not yet modelled.
-use savestate::state;
+//! Brightness and forced blank can change within a scanline.
+use savestate::{BadState, State, state, take};
 
 pub const WIDTH: usize = 256;
 pub const HEIGHT: usize = 224;
@@ -9,7 +9,7 @@ pub const MAX_HEIGHT: usize = 478;
 
 // Expand a planar byte into eight byte-wide pixel lanes. Decode each row
 // once per sliver, rather than loading every bitplane again for each dot.
-const SPREAD: [u64; 256] = {
+pub(crate) const SPREAD: [u64; 256] = {
     let mut table = [0; 256];
     let mut byte = 0;
     while byte < 256 {
@@ -66,9 +66,42 @@ struct MathLatch {
     half: bool,
 }
 
+/// Additional scanline latches. Kept in a separate record to preserve the
+/// positional layout of earlier snapshots.
+#[derive(Clone, Default)]
+pub(crate) struct Raster {
+    mosaic_left: u8,
+    // INIDISP at each dot already displayed before a write to $2100.
+    // Most lines have no such writes. Reuse the allocation between lines.
+    display: Vec<u8>,
+}
+
+impl Raster {
+    pub fn active(&self) -> bool {
+        self.mosaic_left != 0 || !self.display.is_empty()
+    }
+}
+
+impl State for Raster {
+    fn save(&self, out: &mut Vec<u8>) {
+        self.mosaic_left.save(out);
+        out.extend_from_slice(&self.display);
+    }
+
+    fn load(&mut self, input: &mut &[u8]) -> Result<(), BadState> {
+        self.mosaic_left.load(input)?;
+        if self.mosaic_left > 17 || input.len() > WIDTH {
+            return Err(BadState);
+        }
+        self.display = take(input, input.len())?.to_vec();
+        Ok(())
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct Ppu {
     pub regs: [u8; 64],
+    pub raster: Raster,
     pub vram: Vec<u8>,
     cgram: [u8; 512],
     oam: [u8; 544],
@@ -137,6 +170,7 @@ impl Ppu {
         regs[0] = 0x80;
         Self {
             regs,
+            raster: Raster::default(),
             vram: vec![0; 65536],
             cgram: [0; 512],
             oam: [0; 544],
@@ -208,8 +242,27 @@ impl Ppu {
         if a < 512 { a } else { 512 + (a & 31) }
     }
 
+    /// The DAC produces the first pixel at master clock 58, then a pair
+    /// of half-pixels every four clocks. Delay shading those pixels until
+    /// composition so a late change cannot recolour the whole line.
+    pub fn display_change(&mut self, h: u16) {
+        let dots = usize::from(h.saturating_sub(58).div_ceil(4)).min(WIDTH);
+        if dots > self.raster.display.len() {
+            self.raster.display.resize(dots, self.regs[0]);
+        }
+    }
+
     pub fn write(&mut self, reg: u8, value: u8) {
         let index = usize::from(reg & 0x3f);
+        if index == 6 {
+            // All four BGs share one vertical counter. Only enabling the
+            // first BG restarts the block. The next line consumes one tick.
+            if value & 15 == 0 {
+                self.raster.mosaic_left = 0;
+            } else if self.regs[6] & 15 == 0 {
+                self.raster.mosaic_left = (value >> 4) + 2;
+            }
+        }
         self.regs[index] = value;
         match index {
             2 | 3 => {
@@ -333,7 +386,10 @@ impl Ppu {
                 self.counter_high[i] = !self.counter_high[i];
                 v
             }
-            0x3e => self.regs[0x3e] & 0xc0 | 1 | (self.open[0] & 0x10),
+            0x3e => {
+                self.catch_up_objects(h, v);
+                self.regs[0x3e] & 0xc0 | 1 | (self.open[0] & 0x10)
+            }
             0x3f => {
                 let v =
                     self.regs[0x3f] & 0xc0 | 3 | if pal { 0x10 } else { 0 } | self.open[1] & 0x20;
@@ -348,6 +404,8 @@ impl Ppu {
     }
 
     pub fn begin_frame(&mut self) {
+        self.raster.mosaic_left = 0;
+        self.raster.display.clear();
         self.regs[0x3e] &= 0x3f;
         self.regs[0x3f] ^= 0x80;
         self.frame_interlace = self.regs[0x33] & 1 != 0;
@@ -382,6 +440,8 @@ impl Ppu {
     }
     pub fn begin_vblank(&mut self) {
         self.vblank = true;
+        self.raster.mosaic_left = 0;
+        self.raster.display.clear();
         if self.regs[0] & 0x80 == 0 {
             self.oaddr = ((u16::from(self.regs[3] & 1) << 8) | u16::from(self.regs[2])) * 2;
         }
@@ -404,6 +464,29 @@ impl Ppu {
         color
     }
 
+    fn tick_mosaic(&mut self, row: usize) {
+        if self.regs[6] & 15 == 0 {
+            return;
+        }
+        let size = (self.regs[6] >> 4) + 1;
+        let left = self.raster.mosaic_left;
+        self.raster.mosaic_left = if row == 0 || left == 1 {
+            size
+        } else if left == 0 {
+            // An older mid-frame snapshot with no raster record.
+            size - row as u8 % size
+        } else {
+            left - 1
+        };
+    }
+
+    /// A size change affects the offset immediately, even when the old
+    /// counter still has more rows left than the new block is tall.
+    fn mosaic_y(&self, y: usize) -> i32 {
+        let size = i32::from(self.regs[6] >> 4) + 1;
+        y as i32 + i32::from(self.raster.mosaic_left) - size
+    }
+
     fn background(&self, bg: usize, x: usize, y: usize, depth: usize) -> Option<(u16, u8)> {
         let mode = self.regs[5] & 7;
         if mode == 7 {
@@ -421,12 +504,14 @@ impl Ppu {
         let (x, y) = if enabled {
             (
                 x - x % (mosaic << usize::from(hires)),
-                y - (y.saturating_sub(1)) % mosaic,
+                (self.mosaic_y(y) & 1023) as usize,
             )
         } else {
             (x, y)
         };
-        let y = if hires && self.frame_interlace {
+        // SETINI selects the BG fetch row immediately. The output canvas
+        // and field length still use the interlace bit latched at V=0.
+        let y = if hires && self.regs[0x33] & 1 != 0 {
             y * 2 + usize::from(self.field() && !enabled)
         } else {
             y
@@ -542,7 +627,7 @@ impl Ppu {
         };
         let width = if hires { 16 } else { size };
         let base = usize::from(self.regs[0x0b + bg / 2] >> ((bg & 1) * 4) & 15) * 8192;
-        let y = if hires && self.frame_interlace {
+        let y = if hires && self.regs[0x33] & 1 != 0 {
             row * 2 + usize::from(self.field())
         } else {
             row
@@ -609,16 +694,18 @@ impl Ppu {
         let mut planes =
             Planes { colors: [[0; WIDTH]; 5], masks: [[0; 4]; 16], layers: [0; 16], ranks: 0, object_math: [0; 4] };
         let mode = self.regs[5] & 7;
-        for bg in 0..4 {
-            if depths[bg] == 0 || layers & (1 << bg) == 0 {
+        // A one-pixel mosaic can still address another row while the
+        // previous size's vertical countdown runs out.
+        let single = self.regs[6] >> 4 == 0 && self.raster.mosaic_left == 1;
+        for (bg, &depth) in depths.iter().enumerate() {
+            if depth == 0 || layers & (1 << bg) == 0 {
                 continue;
             }
-            // A mosaic of one pixel leaves a low-resolution line as it is.
-            if mode != 7 && (self.regs[6] & (1 << bg) == 0 || self.regs[6] >> 4 == 0) {
-                self.draw_background_plane(bg, row + 1, depths[bg], &mut planes);
+            if mode != 7 && (self.regs[6] & (1 << bg) == 0 || single) {
+                self.draw_background_plane(bg, row + 1, depth, &mut planes);
             } else {
                 for x in 0..WIDTH {
-                    if let Some((color, rank)) = self.background(bg, x, row + 1, depths[bg]) {
+                    if let Some((color, rank)) = self.background(bg, x, row + 1, depth) {
                         planes.colors[bg][x] = color;
                         let mut mask = [0; 4];
                         mask[x / 64] = 1 << (x % 64);
@@ -807,12 +894,12 @@ impl Ppu {
         };
         // In EXTBG, BG2 uses BG1's vertical mosaic enable.
         let y = if self.regs[6] & 1 != 0 {
-            y - (y.saturating_sub(1)) % mosaic
+            self.mosaic_y(y)
         } else {
-            y
+            y as i32
         };
         let x = if self.regs[0x1a] & 1 != 0 { 255 - x } else { x } as i32;
-        let y = if self.regs[0x1a] & 2 != 0 { 255 - y } else { y } as i32;
+        let y = if self.regs[0x1a] & 2 != 0 { 255 - y } else { y };
         let px = (((a * hx) & !63) + ((b * vy) & !63) + ((b * y) & !63) + (cx << 8) + a * x) >> 8;
         let py = (((c * hx) & !63) + ((d * vy) & !63) + ((d * y) & !63) + (cy << 8) + c * x) >> 8;
         let outside = (px | py) & !1023 != 0;
@@ -866,10 +953,11 @@ impl Ppu {
         (row < 239).then(|| if self.frame_interlace { row * 2 + usize::from(self.field()) } else { row })
     }
 
-    /// What `render_line` leaves besides the drawing: the size of the
-    /// picture so far. For the machine's copy while another draws.
+    /// Advance the per-line latches on copies that skip this line.
     pub(crate) fn note_line(&mut self, row: usize) {
         if row < 239 {
+            self.tick_mosaic(row);
+            self.raster.display.clear();
             self.hires_seen |= matches!(self.regs[5] & 7, 5 | 6) || self.regs[0x33] & 8 != 0;
             self.height_seen = self.height_seen.max(row + 1);
         }
@@ -909,6 +997,28 @@ impl Ppu {
 
     /// Line `row` into `output`, its canvas row.
     fn render_line_inner<const TILED: bool>(&mut self, row: usize, output: &mut [u16]) {
+        self.tick_mosaic(row);
+        if self.raster.display.is_empty() {
+            self.draw_line::<TILED>(row, output, self.regs[0]);
+        } else {
+            self.shade_raster::<TILED>(row, output);
+        }
+    }
+
+    #[inline(never)]
+    fn shade_raster<const TILED: bool>(&mut self, row: usize, output: &mut [u16]) {
+        self.raster.display.resize(WIDTH, self.regs[0]);
+        let blank = self.raster.display.iter().all(|d| d & 0x80 != 0);
+        self.draw_line::<TILED>(row, output, if blank { 0x80 } else { 15 });
+        for (&d, pair) in self.raster.display.iter().zip(output.chunks_exact_mut(2)) {
+            let level = if d & 0x80 == 0 { u16::from(d & 15) } else { 0 };
+            pair[0] = Self::shade(pair[0], level);
+            pair[1] = Self::shade(pair[1], level);
+        }
+        self.raster.display.clear();
+    }
+
+    fn draw_line<const TILED: bool>(&mut self, row: usize, output: &mut [u16], display: u8) {
         let mode = self.regs[5] & 7;
         let true_hires = matches!(mode, 5 | 6);
         let hires = true_hires || self.regs[0x33] & 8 != 0;
@@ -937,9 +1047,9 @@ impl Ppu {
             7 => [8, 8, 0, 0],
             _ => [0; 4],
         };
-        if TILED && !true_hires && self.regs[0] & 0x80 == 0 {
+        if TILED && !true_hires && display & 0x80 == 0 {
             self.draw_planes(row, &depths, layers, &mut screens[..screen_count]);
-        } else if self.regs[0] & 0x80 == 0 {
+        } else if display & 0x80 == 0 {
             for bg in (0..4).rev() {
                 if depths[bg] == 0 || layers & (1 << bg) == 0 {
                     continue;
@@ -1003,8 +1113,8 @@ impl Ppu {
                 }
             }
         }
-        let brightness = if self.regs[0] & 0x80 == 0 {
-            u16::from(self.regs[0] & 15)
+        let brightness = if display & 0x80 == 0 {
+            u16::from(display & 15)
         } else {
             0
         };
@@ -1271,7 +1381,37 @@ impl Ppu {
         }
     }
 
+    /// OAM is evaluated one line ahead. A STAT77 read can observe the
+    /// result before the usual drawing pass has accumulated these flags.
+    /// Only check pending rows on a read, without an extra scan every line.
+    fn catch_up_objects(&mut self, h: u16, v: u16) {
+        if self.vblank || self.regs[0] & 0x80 != 0 || self.sprite_flags() == 0xc0 {
+            return;
+        }
+        let visible = if self.regs[0x33] & 4 == 0 { 224 } else { 239 };
+        if v > 0 && v <= visible && h < 274 {
+            // The previous scanline completed this row's fetches. From
+            // HBlank (dot 274) onward, render_line already accounted for it.
+            self.scan_objects::<false>(usize::from(v - 1), 340, &mut []);
+        }
+        if v < visible && h >= 66 {
+            self.scan_objects::<false>(usize::from(v), h, &mut []);
+        }
+    }
+
     fn objects(&mut self, row: usize) -> [Pixel; WIDTH] {
+        let mut pixels = [Pixel {
+            color: 0,
+            rank: 0,
+            layer: 4,
+            math: false,
+        }; WIDTH];
+        self.scan_objects::<true>(row, 340, &mut pixels);
+        pixels
+    }
+
+    #[inline]
+    fn scan_objects<const DRAW: bool>(&mut self, row: usize, h: u16, pixels: &mut [Pixel]) {
         const SIZES: [[(usize, usize); 2]; 8] = [
             [(8, 8), (16, 16)],
             [(8, 8), (32, 32)],
@@ -1282,12 +1422,6 @@ impl Ppu {
             [(16, 32), (32, 64)],
             [(16, 32), (32, 32)],
         ];
-        let mut pixels = [Pixel {
-            color: 0,
-            rank: 0,
-            layer: 4,
-            math: false,
-        }; WIDTH];
         let mut selected = [0; 32];
         let mut count = 0;
         let size = usize::from(self.regs[1] >> 5);
@@ -1307,7 +1441,8 @@ impl Ppu {
         };
         // Evaluation is in OAM order. X=-256 is invisible but participates
         // in both limits; other fully offscreen objects are excluded.
-        for n in 0..128 {
+        // Two dots to evaluate each OAM entry.
+        for n in 0..usize::from(h / 2).min(128) {
             let i = (n + first) & 127;
             let high = self.oam[512 + i / 4] >> ((i % 4) * 2) & 3;
             let (width, height) = dimensions(high);
@@ -1327,6 +1462,10 @@ impl Ppu {
             }
             selected[count] = i;
             count += 1;
+        }
+        // 34 slivers at two dots each starting at master clock 1080.
+        if !DRAW && h < 338 {
+            return;
         }
         let mut tiles = 0;
         // Fetch slivers in reverse OAM order, left to right on screen.
@@ -1373,6 +1512,9 @@ impl Ppu {
                     break 'fetch;
                 }
                 tiles += 1;
+                if !DRAW {
+                    continue;
+                }
                 for dot in 0..8 {
                     let screen = (sx + dot) & 511;
                     if screen >= WIDTH {
@@ -1398,7 +1540,6 @@ impl Ppu {
                 }
             }
         }
-        pixels
     }
 }
 

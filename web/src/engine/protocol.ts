@@ -15,7 +15,7 @@ export interface NetStep {
 
 export type ToWorker =
   | { kind: 'init'; canvas: OffscreenCanvas; sound: MessagePort; shader: ShaderMode }
-  | { kind: 'open'; id: number; system: string; rom: Uint8Array; sram: Uint8Array | null; state: Uint8Array | null }
+  | { kind: 'open'; id: number; system: string; rom: Uint8Array; media?: Record<string, Uint8Array>; sram: Uint8Array | null; state: Uint8Array | null }
   /** Frames to run. With a budget (ms, fast forward), a frame after the first runs only while one as
    * long as the last still ends within it, and only the last frame's sound is sent. */
   | { kind: 'run'; frames: number; pads: number[]; speed: number; budget: number; touch?: [number, number] }

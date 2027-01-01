@@ -15,6 +15,9 @@ mod cart;
 mod cpu;
 mod ppu;
 mod rtc;
+mod sgb;
+
+pub use sgb::Sgb;
 
 use savestate::state;
 
@@ -109,6 +112,8 @@ pub struct Gb {
     /// Buttons held, and P1's selection of which to read.
     buttons: u8,
     p1: u8,
+    // Only the Super Game Boy has a packet receiver on the joypad lines.
+    link: Option<Box<sgb::Link>>,
 
     /// OAM DMA: the transfer under way (its source page and next byte),
     /// and one about to start (its page, and the cycles until it does).
@@ -177,6 +182,7 @@ impl Gb {
             serial_out: Vec::new(),
             buttons: 0,
             p1: 0xcf,
+            link: None,
             dma: None,
             dma_start: None,
             double_speed: false,
@@ -197,17 +203,26 @@ impl Gb {
     /// Runs until the PPU finishes a frame (1/59.73 s) with the buttons
     /// held; while the LCD is off, for that long.
     pub fn run_frame(&mut self, buttons: u8) {
+        self.update_buttons(buttons);
+        self.run_field(|_| {});
+    }
+
+    fn update_buttons(&mut self, buttons: u8) {
         let before = self.p1_lines();
         self.buttons = buttons;
         // A selected line going low requests the joypad interrupt.
         if self.p1_lines() & !before != 0 {
             self.requested |= JOYPAD;
         }
+    }
+
+    fn run_field(&mut self, mut after_step: impl FnMut(&mut Gb)) {
         self.apu.samples.clear();
         let frame = self.ppu.frames;
         let (end, latest) = (self.clocks + 4 * FRAME_CYCLES, self.clocks + 8 * FRAME_CYCLES);
         while self.ppu.frames == frame {
             self.step();
+            after_step(self);
             if self.clocks >= end && (!self.ppu.on() || self.clocks >= latest) {
                 break;
             }
@@ -336,6 +351,9 @@ impl Gb {
     /// The four lines P1 reads, set where a selected button is held: the
     /// directions with bit 4 clear, A, B, Select and Start with bit 5.
     fn p1_lines(&self) -> u8 {
+        if self.p1 & 0x30 == 0x30 && let Some(link) = &self.link {
+            return link.player;
+        }
         let mut lines = 0;
         if self.p1 & 0x10 == 0 {
             lines |= self.buttons & 0x0f;
@@ -550,7 +568,14 @@ impl Gb {
             }
             0xfe00..=0xfe9f if self.dma.is_some() => {}
             0xfe00..=0xfe9f => self.ppu.write_oam(addr, value),
-            0xff00 => self.p1 = value & 0x30,
+            0xff00 => {
+                let next = value & 0x30;
+                if let Some(link) = &mut self.link {
+                    link.write(self.p1, next);
+                    self.buttons = link.pads[usize::from(link.player)];
+                }
+                self.p1 = next;
+            }
             0xff01 => self.sb = value,
             0xff02 => {
                 self.sc = value;

@@ -36,7 +36,45 @@ fn data_rom() -> &'static [u32; 1024] {
     })
 }
 
+#[cfg(all(target_arch = "arm", target_os = "linux", target_abi = "eabihf", target_endian = "little"))]
+#[path = "cx4_arm.rs"]
+mod arm;
+
 #[derive(Clone)]
+struct Page {
+    words: [u16; 256],
+    #[cfg(all(target_arch = "arm", target_os = "linux", target_abi = "eabihf", target_endian = "little"))]
+    native: arm::Slot,
+}
+
+impl Page {
+    fn new() -> Self {
+        Self {
+            words: [0; 256],
+            #[cfg(all(target_arch = "arm", target_os = "linux", target_abi = "eabihf", target_endian = "little"))]
+            native: arm::Slot::default(),
+        }
+    }
+
+    fn changed(&mut self) {
+        #[cfg(all(target_arch = "arm", target_os = "linux", target_abi = "eabihf", target_endian = "little"))]
+        self.native.invalidate();
+    }
+}
+
+impl savestate::State for Page {
+    fn save(&self, out: &mut Vec<u8>) {
+        self.words.save(out);
+    }
+
+    fn load(&mut self, input: &mut &[u8]) -> Result<(), savestate::BadState> {
+        self.changed();
+        self.words.load(input)
+    }
+}
+
+#[derive(Clone)]
+#[cfg_attr(all(target_arch = "arm", target_os = "linux", target_abi = "eabihf", target_endian = "little"), repr(C))]
 pub(crate) struct Cx4 {
     // HG51B registers. pb/p are 15 bits, the rest 24 unless noted.
     pb: u16,
@@ -57,8 +95,8 @@ pub(crate) struct Cx4 {
     dpr: u32,
     gpr: [u32; 16],
     stack: [u32; 8],
-    program: [[u16; 256]; 2],
     data_ram: [u8; 3072],
+    program: [Page; 2],
     // I/O.
     lock: bool,
     halt: bool,
@@ -356,7 +394,7 @@ impl Cx4 {
             dpr: 0,
             gpr: [0; 16],
             stack: [0; 8],
-            program: [[0; 256]; 2],
+            program: [Page::new(), Page::new()],
             data_ram: [0; 3072],
             lock: false,
             halt: true,
@@ -616,6 +654,7 @@ impl Cx4 {
         self.cache_preload = false;
         let page = usize::from(self.cache_page);
         self.cache_address[page] = address;
+        self.program[page].changed();
         let mut addr = address;
         for word in 0..256 {
             let mut value = 0;
@@ -624,7 +663,7 @@ impl Cx4 {
                 value |= u16::from(self.read(addr, rom)) << (8 * byte);
                 addr = (addr + 1) & MASK;
             }
-            self.program[page][word] = value;
+            self.program[page].words[word] = value;
         }
         self.cache_load = false;
         true
@@ -697,7 +736,15 @@ impl Cx4 {
                 }
             }
             // The page is 0 or 1 (valid_state).
-            let op = self.program[usize::from(self.cache_page & 1)][usize::from(self.pc)];
+            #[cfg(all(target_arch = "arm", target_os = "linux", target_abi = "eabihf", target_endian = "little"))]
+            if !self.bus && self.left > stop {
+                arm::run(self, stop);
+                if self.left <= stop {
+                    return;
+                }
+                // Native code stopped before an interpreted instruction.
+            }
+            let op = self.program[usize::from(self.cache_page & 1)].words[usize::from(self.pc)];
             // Read before `advance`, whose page load can complete the access.
             let bus = self.bus;
             self.advance(rom);

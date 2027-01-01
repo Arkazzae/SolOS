@@ -3,6 +3,9 @@
 use crate::{dsp::Dsp, spc};
 use savestate::state;
 
+#[path = "apu_sync.rs"]
+mod sync;
+
 pub(crate) const CLOCK_HZ: u64 = 1_024_000;
 
 /// The DSP step an SPC file's playback starts at: snes_spc's DSP, started with
@@ -23,6 +26,8 @@ const IPL: [u8; 64] = [
 pub(crate) struct Apu {
     pub cpu: spc::Cpu,
     pub bus: Bus,
+    // Kept as a named record after the positional machine state.
+    prefix: sync::Prefix,
 }
 state!(Apu { cpu, bus });
 
@@ -31,9 +36,12 @@ impl Apu {
         Self {
             cpu: spc::Cpu::new(),
             bus: Bus::new(),
+            prefix: sync::Prefix::default(),
         }
     }
     pub fn run_until(&mut self, clock: u64) {
+        // Standalone SPC playback has no host processor to synchronise to.
+        debug_assert!(!self.prefix.active());
         // A state may have been loaded since.
         self.bus.set_dsp_due();
         while self.bus.clocks < clock {
@@ -45,6 +53,13 @@ impl Apu {
     /// its I/O bytes as the registers stand, the SPC700's registers and the
     /// DSP's. For comparing the DSP with other players.
     pub fn spc_file(&self) -> Vec<u8> {
+        // The SPC format has no place for an instruction in progress. Finish
+        // it in a snapshot so exporting never changes the running machine.
+        if self.prefix.active() {
+            let mut snapshot = self.clone();
+            snapshot.finish_instruction();
+            return snapshot.spc_file();
+        }
         let bus = &self.bus;
         let mut out = vec![0u8; 0x10200];
         out[..33].copy_from_slice(b"SNES-SPC700 Sound File Data v0.30");
@@ -233,6 +248,34 @@ impl Bus {
         [1, 2, 5, 10][usize::from(setting)]
     }
 
+    // TEST's slow settings take 5 or 10 DSP clocks per bus access but
+    // the timer dividers see 4 or 8. Count from the start of this access
+    // so a CPU sync in a wait state cannot change its length.
+    #[inline]
+    fn wait(&mut self, from: u32, to: u32) {
+        if from == 0 && to == 1 {
+            self.tick(1);
+        } else {
+            let extra = to / 5 - from / 5;
+            self.tick(to - from - extra);
+            self.clocks += u64::from(extra);
+            self.dsp_lag += extra;
+        }
+    }
+
+    fn set_test(&mut self, value: u8) {
+        // The dividers count falling edges. Gating off a high prescaler
+        // line generates one last edge, even between timer ticks.
+        if self.test & 9 == 8 && value & 9 != 8 {
+            self.clock_timers(u32::from(self.phase & 64 != 0), u32::from(self.phase & 8 != 0));
+        }
+        self.test = value;
+    }
+
+    fn ram_writable(&self) -> bool {
+        self.test & 6 == 2
+    }
+
     fn read_raw(&mut self, addr: u16) -> u8 {
         match addr {
             0xf0 | 0xf1 | 0xfa..=0xfc => 0,
@@ -247,19 +290,20 @@ impl Bus {
                 v
             }
             0xffc0..=0xffff if self.control & 0x80 != 0 => IPL[usize::from(addr - 0xffc0)],
+            _ if self.test & 4 != 0 => 0x5a,
             _ => self.ram[usize::from(addr)],
         }
     }
 
-    fn write_raw(&mut self, addr: u16, value: u8) {
+    fn write_raw(&mut self, addr: u16, value: u8, page_one: bool) {
         if self.writes.is_some() {
             self.log_write(addr, value);
         }
-        if self.test & 2 != 0 {
+        if self.ram_writable() {
             self.ram[usize::from(addr)] = value;
         }
         match addr {
-            0xf0 => self.test = value,
+            0xf0 if !page_one => self.set_test(value),
             0xf1 => {
                 for i in 0..3 {
                     if self.control & (1 << i) == 0 && value & (1 << i) != 0 {
@@ -299,7 +343,7 @@ impl Bus {
             let [lo, hi] = addr.to_le_bytes();
             [clock[0], clock[1], clock[2], clock[3], kind, lo, hi, value]
         };
-        let ram = (self.test & 2 != 0).then(|| record(1, addr));
+        let ram = self.ram_writable().then(|| record(1, addr));
         let dsp = (addr == 0xf3 && self.dsp_addr < 0x80).then(|| record(0, u16::from(self.dsp_addr)));
         if let Some(log) = self.writes.as_mut() {
             log.extend(ram.into_iter().chain(dsp));
@@ -325,9 +369,8 @@ impl Bus {
     }
 }
 
-impl spc::Bus for Bus {
-    fn read(&mut self, addr: u16) -> u8 {
-        self.tick(self.access_cycles(addr));
+impl Bus {
+    fn finish_read(&mut self, addr: u16) -> u8 {
         // The DSP's registers, or anything once the steps owed include the
         // echo buffer's writes.
         if self.dsp_lag >= self.dsp_due || addr == 0xf3 && self.dsp_lag != 0 {
@@ -335,16 +378,26 @@ impl spc::Bus for Bus {
         }
         self.read_raw(addr)
     }
-    fn write(&mut self, addr: u16, value: u8) {
-        self.tick(self.access_cycles(addr));
+    fn finish_write(&mut self, addr: u16, value: u8, page_one: bool) {
         // Every write may be sound RAM the DSP reads, or its registers.
         if self.dsp_lag != 0 {
             self.catch_up();
         }
-        self.write_raw(addr, value);
+        self.write_raw(addr, value, page_one);
+    }
+}
+
+impl spc::Bus for Bus {
+    fn read(&mut self, addr: u16) -> u8 {
+        self.wait(0, self.access_cycles(addr));
+        self.finish_read(addr)
+    }
+    fn write(&mut self, addr: u16, value: u8, page_one: bool) {
+        self.wait(0, self.access_cycles(addr));
+        self.finish_write(addr, value, page_one);
     }
     fn idle(&mut self) {
-        self.tick(1);
+        self.wait(0, self.access_cycles(0xf0));
     }
 }
 
@@ -365,13 +418,13 @@ mod tests {
         }
         apu.cpu.r.pc = 0x1234;
         (apu.cpu.r.a, apu.cpu.r.x, apu.cpu.r.y, apu.cpu.r.psw, apu.cpu.r.sp) = (1, 2, 3, 0x02, 0xef);
-        apu.bus.write_raw(0xf1, 0x83);
-        apu.bus.write_raw(0xfa, 0x40);
+        apu.bus.write_raw(0xf1, 0x83, false);
+        apu.bus.write_raw(0xfa, 0x40, false);
         apu.bus.input = [9, 8, 7, 6];
         apu.bus.output[0] = 5;
         for (reg, value) in [(0x4c, 0x81), (0x6c, 0x00), (0x6d, 0x60), (0x7d, 0x02), (0x0c, 0x7f)] {
-            apu.bus.write_raw(0xf2, reg);
-            apu.bus.write_raw(0xf3, value);
+            apu.bus.write_raw(0xf2, reg, false);
+            apu.bus.write_raw(0xf3, value, false);
         }
         let file = apu.spc_file();
         assert_eq!(file.len(), 0x10200);
@@ -388,11 +441,14 @@ mod tests {
         assert!(Apu::from_spc(&file[..0x1000]).is_none());
     }
 
-    fn tick_per_cycle(bus: &mut Bus, cycles: u32) {
-        for _ in 0..cycles {
+    fn tick_per_cycle(bus: &mut Bus, cycles: u32, access: bool) {
+        for cycle in 1..=cycles {
             bus.clocks += 1;
-            bus.phase = (bus.phase + 1) & 127;
             bus.dsp.run(&mut bus.ram, bus.test & 2 != 0);
+            if access && cycle % 5 == 0 {
+                continue;
+            }
+            bus.phase = (bus.phase + 1) & 127;
             if bus.test & 9 != 8 {
                 continue;
             }
@@ -461,17 +517,17 @@ mod tests {
             .enumerate()
             {
                 fast.tick(cycles);
-                tick_per_cycle(&mut reference, cycles);
+                tick_per_cycle(&mut reference, cycles, false);
                 let reg = [0xf0, 0xf1, 0xfa, 0xfb, 0xfc, 0xf3][step % 6];
                 let value = phase.wrapping_mul(13) ^ (step as u8).wrapping_mul(29);
-                fast.write(reg, value);
+                fast.write(reg, value, false);
                 let wait = access_cycles_reference(&reference, reg);
-                tick_per_cycle(&mut reference, wait);
-                reference.write_raw(reg, value);
+                tick_per_cycle(&mut reference, wait, true);
+                reference.write_raw(reg, value, false);
                 for reg in [0xfd + step as u16 % 3, 0xf3, 0x200, 0xffc0] {
                     let got = fast.read(reg);
                     let wait = access_cycles_reference(&reference, reg);
-                    tick_per_cycle(&mut reference, wait);
+                    tick_per_cycle(&mut reference, wait, true);
                     assert_eq!(got, reference.read_raw(reg), "phase {phase}, step {step}");
                 }
                 actual.clear();
@@ -493,10 +549,10 @@ mod tests {
     #[test]
     fn timers_divide_prescale_clear_on_read_and_treat_zero_as_256() {
         let mut bus = Bus::new();
-        bus.write_raw(0xfa, 2);
-        bus.write_raw(0xfb, 1);
-        bus.write_raw(0xfc, 3);
-        bus.write_raw(0xf1, 7);
+        bus.write_raw(0xfa, 2, false);
+        bus.write_raw(0xfb, 1, false);
+        bus.write_raw(0xfc, 3, false);
+        bus.write_raw(0xf1, 7, false);
         bus.tick(127);
         assert_eq!(bus.output, [0, 0, 2]);
         bus.tick(1);
@@ -507,9 +563,9 @@ mod tests {
         assert_eq!(bus.read_raw(0xfd), 0);
         assert_eq!(bus.read_raw(0xfe), 2);
         assert_eq!(bus.read_raw(0xff), 5);
-        bus.write_raw(0xf1, 0);
-        bus.write_raw(0xfc, 0);
-        bus.write_raw(0xf1, 4);
+        bus.write_raw(0xf1, 0, false);
+        bus.write_raw(0xfc, 0, false);
+        bus.write_raw(0xf1, 4, false);
         bus.tick(16 * 255);
         assert_eq!(bus.output[2], 0);
         bus.tick(16);
@@ -522,18 +578,18 @@ mod tests {
     fn timer_prescaler_is_free_running_and_enabling_resets_the_divider() {
         let mut bus = Bus::new();
         bus.tick(8);
-        bus.write_raw(0xfc, 1);
-        bus.write_raw(0xf1, 4);
+        bus.write_raw(0xfc, 1, false);
+        bus.write_raw(0xf1, 4, false);
         bus.tick(7);
         assert_eq!(bus.output[2], 0);
         bus.tick(1);
         assert_eq!(bus.output[2], 1);
-        bus.write_raw(0xf1, 4);
+        bus.write_raw(0xf1, 4, false);
         assert_eq!(bus.output[2], 1, "already enabled does not reset");
-        bus.write_raw(0xf1, 0);
-        bus.write_raw(0xf1, 4);
+        bus.write_raw(0xf1, 0, false);
+        bus.write_raw(0xf1, 4, false);
         assert_eq!(bus.output[2], 0);
-        bus.write_raw(0xf0, 2);
+        bus.write_raw(0xf0, 2, false);
         bus.tick(128);
         assert_eq!(bus.output[2], 0, "TEST can disable timers");
     }
@@ -558,13 +614,13 @@ mod tests {
     fn ports_are_independent_and_control_clears_only_inputs() {
         let mut bus = Bus::new();
         bus.input = [1, 2, 3, 4];
-        bus.write_raw(0xf4, 0xa5);
+        bus.write_raw(0xf4, 0xa5, false);
         assert_eq!(bus.read_raw(0xf4), 1);
         assert_eq!(bus.ports[0], 0xa5);
-        bus.write_raw(0xf1, 0x90);
+        bus.write_raw(0xf1, 0x90, false);
         assert_eq!(bus.input, [0, 0, 3, 4]);
         assert_eq!(bus.ports[0], 0xa5);
-        bus.write_raw(0xf1, 0xa0);
+        bus.write_raw(0xf1, 0xa0, false);
         assert_eq!(bus.input, [0; 4]);
     }
 
@@ -573,19 +629,19 @@ mod tests {
         let mut apu = Apu::new();
         apu.run_until(4000);
         assert_eq!(&apu.bus.ports[..2], &[0xaa, 0xbb]);
-        apu.bus.write_raw(0xffc0, 0x5a);
+        apu.bus.write_raw(0xffc0, 0x5a, false);
         assert_eq!(apu.bus.read_raw(0xffc0), 0xcd);
-        apu.bus.write_raw(0xf1, 0);
+        apu.bus.write_raw(0xf1, 0, false);
         assert_eq!(apu.bus.read_raw(0xffc0), 0x5a);
-        apu.bus.write_raw(0xf2, 0x8c);
-        apu.bus.write_raw(0xf3, 0x7f);
+        apu.bus.write_raw(0xf2, 0x8c, false);
+        apu.bus.write_raw(0xf3, 0x7f, false);
         assert_eq!(
             apu.bus.read_raw(0xf3),
             0,
             "DSP writes through bit-7 mirror are ignored"
         );
         let clocks = apu.bus.clocks;
-        apu.bus.write(0x200, 0x12);
+        apu.bus.write(0x200, 0x12, false);
         assert_eq!(apu.bus.clocks, clocks + 1);
     }
 }

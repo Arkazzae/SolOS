@@ -297,6 +297,36 @@ impl Stage {
         Ok(alpha << 24 | rgb[0] << 16 | rgb[1] << 8 | rgb[2])
     }
 
+    /// Four neighbouring texels in sampling order, when their storage permits
+    /// direct reads. The borrow lasts one sample so rendering back to a
+    /// texture or its palette takes effect immediately.
+    #[inline]
+    fn interior_quad(&self, memory: &Memory, x: usize, y: usize) -> Option<[Argb; 4]> {
+        match (self.layout, self.kind) {
+            (Layout::Swizzled, Kind::Palette | Kind::A8) => {
+                let (left, right) = (self.swizzle_x[x], self.swizzle_x[x + 1]);
+                let (top, bottom) = (self.swizzle_y[y], self.swizzle_y[y + 1]);
+                let byte = |offset| Some(memory.physical_bytes::<1>(self.base + offset)?[0]);
+                let indices = [byte(left | top)?, byte(right | top)?, byte(left | bottom)?, byte(right | bottom)?];
+                if self.kind == Kind::A8 {
+                    return Some(indices.map(|i| u32::from(i) << 24));
+                }
+                // Validate the palette page once for all four lookups. A
+                // short palette near a page boundary uses the scalar path.
+                let palette = memory.physical_bytes::<1024>(self.palette)?.as_chunks::<4>().0;
+                Some(indices.map(|i| u32::from_le_bytes(palette[usize::from(i)])))
+            }
+            (Layout::Linear, Kind::A8r8g8b8 | Kind::X8r8g8b8) => {
+                let first = self.base + y as u32 * self.pitch + x as u32 * 4;
+                let top = memory.physical_bytes::<8>(first & !3)?.as_chunks::<4>().0;
+                let bottom = memory.physical_bytes::<8>((first + self.pitch) & !3)?.as_chunks::<4>().0;
+                let alpha = if self.kind == Kind::X8r8g8b8 { 0xff00_0000 } else { 0 };
+                Some([top[0], top[1], bottom[0], bottom[1]].map(|bytes| u32::from_le_bytes(bytes) | alpha))
+            }
+            _ => None,
+        }
+    }
+
     /// The color at coordinates (s, t) (0..1 for swizzled and compressed textures, in texels for
     /// linear ones), as red, green, blue, alpha.
     pub(super) fn sample(&self, memory: &Memory, s: f32, t: f32) -> Result<[f32; 4], Error> {
@@ -324,8 +354,14 @@ impl Stage {
         // need no address wrapping, and truncation is floor on both axes.
         let (corners, fx, fy) = if u >= 0.0 && v >= 0.0 && u < (w - 1) as f32 && v < (h - 1) as f32 {
             let (x, y) = (u as i32, v as i32);
-            let texel = |x, y| self.texel(memory, x, y).map(unpack);
-            let colors = [texel(x, y)?, texel(x + 1, y)?, texel(x, y + 1)?, texel(x + 1, y + 1)?];
+            let colors = match self.interior_quad(memory, x as usize, y as usize) {
+                Some([0, 0, 0, 0]) => return Ok([0.0; 4]),
+                Some(words) => words.map(unpack),
+                None => {
+                    let texel = |x, y| self.texel(memory, x, y).map(unpack);
+                    [texel(x, y)?, texel(x + 1, y)?, texel(x, y + 1)?, texel(x + 1, y + 1)?]
+                }
+            };
             (colors, u - x as f32, v - y as f32)
         } else {
             let (x0, y0) = (u.floor(), v.floor());
@@ -506,6 +542,62 @@ mod tests {
         assert_eq!((wrap(2, -1, 4), wrap(2, 4, 4), wrap(2, 8, 4)), (Some(0), Some(3), Some(0)));
         assert_eq!((wrap(3, -3, 4), wrap(3, 9, 4)), (Some(0), Some(3)));
         assert_eq!((wrap(4, -1, 4), wrap(4, 2, 4), wrap(4, 4, 4)), (None, Some(2), None));
+    }
+
+    #[test]
+    fn interior_quads_match_scalar_reads_including_morton_carries_and_padded_rows() {
+        let data: Vec<_> = (0..4096u32).map(|i| (i * 197 + i / 7) as u8).collect();
+        let memory = memory_with(&data);
+        for (kind, layout) in [
+            (Kind::Palette, Layout::Swizzled),
+            (Kind::A8, Layout::Swizzled),
+            (Kind::A8r8g8b8, Layout::Linear),
+            (Kind::X8r8g8b8, Layout::Linear),
+        ] {
+            let mut s = stage(kind, layout, 16, 8);
+            s.palette = AT + 1024;
+            s.pitch += 12;
+            for y in 0..7 {
+                for x in 0..15 {
+                    let expected = [(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)]
+                        .map(|(x, y)| s.texel(&memory, x, y).unwrap());
+                    assert_eq!(s.interior_quad(&memory, x as usize, y as usize), Some(expected), "{kind:?} {x} {y}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bilinear_palette_reads_observe_writes_and_only_fault_on_referenced_entries() {
+        let mut memory = memory_with(&[0, 0, 0, 0]);
+        let mut s = stage(Kind::Palette, Layout::Swizzled, 2, 2);
+        s.linear_filter = true;
+        s.palette = AT + 128;
+        assert_eq!(s.sample(&memory, 0.5, 0.5), Ok([0.0; 4]));
+        memory.write_physical(s.palette, &u32::MAX.to_le_bytes()).unwrap();
+        assert_eq!(s.sample(&memory, 0.5, 0.5), Ok([1.0; 4]));
+
+        // Only entry zero is mapped. Later entries must not fault until used.
+        s.palette = AT + 4092;
+        memory.write_physical(s.palette, &u32::MAX.to_le_bytes()).unwrap();
+        assert_eq!(s.sample(&memory, 0.5, 0.5), Ok([1.0; 4]));
+        memory.write_physical(AT, &[0, 7, 1, 0]).unwrap();
+        let first = s.texel(&memory, 1, 0).unwrap_err();
+        assert_eq!(s.sample(&memory, 0.5, 0.5), Err(first));
+    }
+
+    #[test]
+    fn linear_quad_straddling_pages_retries_both_texels_in_order() {
+        let mut memory = memory_with(&[]);
+        let mut s = stage(Kind::A8r8g8b8, Layout::Linear, 2, 2);
+        s.base = AT + 4092;
+        s.linear_filter = true;
+        assert_eq!(s.interior_quad(&memory, 0, 0), None);
+        let first = s.texel(&memory, 1, 0).unwrap_err();
+        assert_eq!(s.sample(&memory, 1.0, 1.0), Err(first));
+        memory.map_zeroed(0x8000_0000 + AT + 4096, 4096).unwrap();
+        memory.write_physical(AT + 4096, &u32::MAX.to_le_bytes()).unwrap();
+        assert_eq!(s.sample(&memory, 1.0, 1.0), Ok([0.25; 4]));
     }
 
     #[test]

@@ -319,8 +319,19 @@ fn stalled_fifo_resumes_on_the_guest_flip_write_and_executes_once() {
     assert_eq!(machine.gpu_capture().unwrap().0.len(), 4);
     assert!(!machine.gpu_methods.contains_key(&0x130));
     assert_ne!(machine.memory.read32(0xfd40_186c), Ok(MARKER));
+
+    // Quick Resume in a fresh machine must carry the queued clear and the
+    // pending flip stall across the save, without replaying the first flip.
+    let mut resumed = load(&code);
+    resumed.load_state(&machine.save_state()).unwrap();
+    assert_ne!(resumed.memory.read32(0xfd40_186c), Ok(MARKER));
+    resumed.step().unwrap();
     machine.step().unwrap();
     assert_eq!(machine.gpu_capture().unwrap().0.len(), 6);
+    assert_eq!(resumed.gpu_flips, 1);
+    assert_eq!(resumed.memory.read32(0xfd40_186c), Ok(MARKER));
+    let expected = machine.save_state();
+    assert!(!expected.is_empty() && resumed.save_state() == expected);
     assert_eq!(machine.gpu_methods.get(&0x130), Some(&1));
     assert_eq!(machine.memory.read32(0xfd40_186c), Ok(MARKER));
     assert!(matches!(machine.run(1), StopReason::Halted));

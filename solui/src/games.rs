@@ -17,7 +17,7 @@ use crate::model::{self, Catalog, SYSTEMS};
 
 /// Each console's folder (the setup's tree, first) and the other names
 /// people give it: the emulators' Pi has psx.
-const FOLDERS: [(&str, &[&str]); 16] = [
+const FOLDERS: [(&str, &[&str]); 17] = [
     ("nes", &["nes", "famicom"]),
     ("snes", &["snes", "sfc", "superfamicom"]),
     ("md", &["md", "megadrive", "genesis"]),
@@ -33,6 +33,7 @@ const FOLDERS: [(&str, &[&str]); 16] = [
     ("pce", &["pce", "pcengine", "tg16"]),
     ("saturn", &["saturn", "segasaturn"]),
     ("gamecube", &["gamecube", "gc", "ngc"]),
+    ("dc", &["dc", "dreamcast"]),
     ("pico8", &["pico8", "pico-8", "p8"]),
 ];
 
@@ -57,7 +58,7 @@ pub fn card_folders() -> (Vec<String>, bool) {
 /// The files a console's games come in, its own first; a disc's .bin tracks
 /// are not games, its .cue is. A cartridge's game may also be in an archive
 /// (is_archive).
-const EXTENSIONS: [(&str, &[&str]); 16] = [
+const EXTENSIONS: [(&str, &[&str]); 17] = [
     ("nes", &["nes"]),
     ("snes", &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "gen", "smd", "bin"]),
@@ -73,6 +74,7 @@ const EXTENSIONS: [(&str, &[&str]); 16] = [
     ("pce", &["pce"]),
     ("saturn", &["iso", "bin", "chd"]),
     ("gamecube", &["gcm", "rvz", "iso"]),
+    ("dc", &["chd"]),
     // A cartridge has two extensions: Celeste.p8.png (a plain .png is none).
     ("pico8", &["p8.png", "p8"]),
 ];
@@ -103,7 +105,7 @@ pub fn reserved_gamecube_stem(stem: &str) -> bool {
 
 /// Discs are read directly from the image. Systems with metadata tables use the disc serial.
 pub(crate) fn disc_system(sys: &str) -> bool {
-    matches!(sys, "ps1" | "psp" | "saturn" | "gamecube")
+    matches!(sys, "ps1" | "psp" | "saturn" | "gamecube" | "dc")
 }
 
 /// Whether a file is an archive a cartridge may be in, by its name: as
@@ -248,7 +250,7 @@ fn same_game(a: &Game, b: &Game) -> bool {
 /// A string for the rest of the run, the same one for the same text: the screens hold the games' texts as
 /// &'static str, and a scan follows every upload and every game, so each scan taking its own copies would
 /// grow without end.
-fn intern(text: &str) -> &'static str {
+pub(crate) fn intern(text: &str) -> &'static str {
     static STRINGS: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
     if text.is_empty() {
         return "";
@@ -780,6 +782,7 @@ mod tests {
         put("psp/Demo.iso");
         put("saturn/Demo.iso");
         put("saturn/Archive.zip");
+        put("dc/Demo.chd");
         put("gamecube/Demo.iso");
         put("gamecube/Card-A.RAW.iso");
         put("psp/Memory-Stick.iso");
@@ -795,6 +798,7 @@ mod tests {
         assert_eq!(ps1, ["Alone", "Crash Bandicoot", "Demo", "Doom", "Final Fantasy VII"]);
         assert_eq!(of("pce")[0].title, "Diagnostic");
         assert_eq!(of("saturn")[0].title, "Demo");
+        assert_eq!(of("dc")[0].title, "Demo");
         // Several platforms read ISO images. The console folder selects the core.
         assert!(c.files.iter().any(|(sys, _, file)| *sys == "ps1" && file.ends_with("psx/Demo.iso")));
         for platform in ["psp", "saturn", "gamecube"] {

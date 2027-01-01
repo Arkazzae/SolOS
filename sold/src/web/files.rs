@@ -406,7 +406,7 @@ pub(super) fn rename(web: &Web, form: &BTreeMap<String, String>) -> Answer {
             return Err((400, format!("Po rozszerzeniu konsola poznaje grę, więc zostaje: .{}", keep(old))));
         }
         if let Some((sys, _)) = exts {
-            if matches!(sys, "psp" | "gamecube") {
+            if matches!(sys, "psp" | "gamecube" | "dc") {
                 super::check_destination(sys, new)?;
             }
             if saves_clash(&data::saves(), (sys, stem(old)), (sys, stem(new))) {
@@ -443,7 +443,7 @@ pub(super) fn shift(web: &Web, form: &BTreeMap<String, String>) -> Answer {
         moved.insert("sys".to_owned(), sys.to_owned());
         return super::moved(web, &moved);
     }
-    if matches!(sys, "psp" | "gamecube") {
+    if matches!(sys, "psp" | "gamecube" | "dc") {
         super::check_destination(sys, name)?;
     }
     if !(is_game_of(sys, exts, name) || (sys == "ps1" && extension(name) == "bin")) {

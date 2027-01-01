@@ -144,6 +144,7 @@ impl Table {
     /// empty one without it.
     pub fn load(dir: &Path, sys: &str) -> Table {
         let read = |file: String| fs::read_to_string(dir.join(file)).unwrap_or_default();
+        let sys = if sys == "dc" { "dreamcast" } else { sys };
         let mut table = Table::parse(&read(format!("{sys}.tsv")));
         table.describe(&read(format!("{sys}.about.tsv")));
         table
@@ -911,6 +912,13 @@ fn identify<'t>(table: &'t Table, sys: &str, file: &Path, crc: Option<u32>) -> (
         // Avoid hashing an entire ISO. Redump identifies PSP games by serial.
         let entry = crate::serial::psp(file).and_then(|s| table.serial(&s));
         return (entry.or_else(|| table.game(stem)), crc);
+    }
+    if sys == "dc" {
+        // US discs can include an MK- prefix omitted in the Redump table.
+        let entry = crate::serial::dreamcast(file).and_then(|id| {
+            table.serial(&id).or_else(|| table.serial(id.strip_prefix("MK-")?))
+        });
+        return (entry.or_else(|| table.game(stem)), None);
     }
     if sys == "gamecube" {
         let entry = crate::serial::gamecube(file).and_then(|id| table.gamecube_disc(id));
@@ -1721,6 +1729,18 @@ mod tests {
         fs::write(&path, b"no UMD data").unwrap();
         let (entry, crc) = identify(&t, "psp", &path, None);
         assert_eq!((entry.map(|e| e.name.as_str()), crc), (Some("Game (USA)"), None));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn dreamcast_matches_a_renamed_disc_without_a_crc() {
+        let table = Table::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("gamedb"), "dc");
+        let dir = data::scratch("gamedb-dc");
+        let file = dir.join("renamed.chd");
+        fs::write(&file, crate::serial::tests::dreamcast_image()).unwrap();
+        let (entry, crc) = identify(&table, "dc", &file, None);
+        assert!(entry.unwrap().name.starts_with("Crazy Taxi (USA)"));
+        assert_eq!(crc, None);
         fs::remove_dir_all(dir).unwrap();
     }
 

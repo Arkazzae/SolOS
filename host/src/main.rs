@@ -496,8 +496,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             } else {
                 input.players()
             };
-            pads = if sys == "gamecube" {
+            if matches!(sys.as_str(), "gamecube" | "dc") {
                 core.triggers(input.triggers());
+            }
+            pads = if sys == "gamecube" {
                 gamecube_buttons(pads, input.builtin_player(), letters)
             } else {
                 game_buttons(pads, input.builtin_player(), letters && core.lettered())

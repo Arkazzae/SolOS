@@ -29,7 +29,7 @@ pub fn mounted_root() -> Result<PathBuf, String> {
 /// A PICO-8 cartridge has two extensions, .p8.png (a plain .png is none). A
 /// console's own extension is first: the Game Boys read each other's files,
 /// and an upload goes to the console it is the first of (web.rs).
-pub const CONSOLES: [(&str, &[&str], &[&str]); 16] = [
+pub const CONSOLES: [(&str, &[&str], &[&str]); 17] = [
     ("nes", &["nes", "famicom"], &["nes"]),
     ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "megadrive", "genesis"], &["md", "gen", "smd", "bin"]),
@@ -45,6 +45,7 @@ pub const CONSOLES: [(&str, &[&str], &[&str]); 16] = [
     ("pce", &["pce", "pcengine", "tg16"], &["pce"]),
     ("saturn", &["saturn", "segasaturn"], &["iso", "bin", "chd"]),
     ("gamecube", &["gamecube", "gc", "ngc"], &["gcm", "rvz", "iso"]),
+    ("dc", &["dc", "dreamcast"], &["chd"]),
     ("pico8", &["pico8", "pico-8", "p8"], &["p8.png", "p8"]),
 ];
 
@@ -94,6 +95,7 @@ const NAMES: [(&str, &str); CONSOLES.len()] = [
     ("pce", "PC Engine"),
     ("saturn", "Sega Saturn"),
     ("gamecube", "Nintendo GameCube"),
+    ("dc", "Dreamcast"),
     ("pico8", "PICO-8"),
 ];
 
@@ -155,7 +157,7 @@ fn guide_pl(games: &Path) -> String {
          Obok gry lub archiwum umieść odpowiednio sufami.rom lub bsx.rom.\n\
          Drugi kartridż do Gra.st nazwij Gra.slot-b.\n\n\
          Gry z kartridży mogą leżeć też w archiwach .zip, .rar i .7z, po jednej\n\
-         grze w archiwum. Gry Nintendo DS i obrazy płyt PS1, PSP, Saturna i GameCube muszą być rozpakowane.\n\n\
+         grze w archiwum. Gry Nintendo DS i obrazy płyt PS1, PSP, Saturna, GameCube i Dreamcasta muszą być rozpakowane.\n\n\
          Płyty PlayStation .cue leżą razem ze swoimi plikami .bin. Gra na kilku\n\
          płytach dostaje własny folder w {ps1}, z płytami i plikiem .m3u, który je\n\
          wymienia, np. {ps1}/Final Fantasy VII/Final Fantasy VII (Europe).m3u.\n\n\
@@ -184,7 +186,7 @@ fn guide_en(games: &Path) -> String {
          Put sufami.rom or bsx.rom respectively beside the game or its archive.\n\
          For a second cartridge with Game.st, use Game.slot-b.\n\n\
          Cartridge games may also be in .zip, .rar and .7z archives, one game to\n\
-         an archive. Unpack Nintendo DS games and discs for PS1, PSP, Saturn and GameCube.\n\n\
+         an archive. Unpack Nintendo DS games and discs for PS1, PSP, Saturn, GameCube and Dreamcast.\n\n\
          PlayStation .cue discs sit next to their .bin files. A game on several\n\
          discs gets a folder of its own in {ps1}, with the discs and an .m3u file\n\
          listing them, e.g. {ps1}/Final Fantasy VII/Final Fantasy VII (Europe).m3u.\n\n\
@@ -354,12 +356,13 @@ mod tests {
         let dirs = fs::read_dir(&games).unwrap().flatten().filter(|e| e.path().is_dir());
         let mut dirs: Vec<String> = dirs.map(|e| e.file_name().into_string().unwrap()).collect();
         dirs.sort();
-        assert_eq!(dirs, ["gamecube", "gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pce", "pico8", "psp", "psx", "saturn", "sms", "snes"]);
+        assert_eq!(dirs, ["dc", "gamecube", "gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pce", "pico8", "psp", "psx", "saturn", "sms", "snes"]);
         let guide = fs::read_to_string(games.join(GUIDE)).unwrap();
         assert!(guide.contains("\n  nds       Nintendo DS           .nds .srl\n"), "{guide}");
         assert!(guide.contains("\n  psp       PlayStation Portable  .iso\n"), "{guide}");
         assert!(guide.contains("\n  pce       PC Engine             .pce\n"), "{guide}");
         assert!(guide.contains("\n  gamecube  Nintendo GameCube     .gcm .rvz .iso\n"), "{guide}");
+        assert!(guide.contains("\n  dc        Dreamcast             .chd\n"), "{guide}");
         // The Mega Drive's folder is the one the card has, megadrive, and the column grows to hold it.
         assert!(guide.contains("\n  psx       PlayStation") && guide.contains("\n  megadrive Mega Drive i Genesis"), "{guide}");
         // In English: the English guide, and the Polish one gone, unchanged as it was.
@@ -508,6 +511,21 @@ mod tests {
         fs::remove_dir_all(games).unwrap();
     }
 
+    #[test]
+    fn dreamcast_scans_only_unpacked_chds() {
+        let games = crate::data::scratch("dreamcast-scan");
+        fs::create_dir_all(games.join("Dreamcast")).unwrap();
+        prepare(&games, true).unwrap();
+        assert!(!games.join("dc").exists());
+        for file in ["Game.CHD", "Game.gdi", "Game.zip", "Game.iso"] {
+            fs::write(games.join("Dreamcast").join(file), b"").unwrap();
+        }
+        let found = scan(&games).0;
+        assert_eq!(found.len(), 1);
+        assert_eq!((found[0].sys, found[0].file.as_str()), ("dc", "Game.CHD"));
+        fs::remove_dir_all(games).unwrap();
+    }
+
     /// The archive crate picks a game by the same files the card's scan takes.
     #[test]
     fn the_archive_crate_knows_the_same_files() {
@@ -520,7 +538,7 @@ mod tests {
             }
             match archive::extensions(sys) {
                 Some(known) => assert_eq!(known, exts, "{sys}"),
-                None => assert!(matches!(sys, "ps1" | "nds" | "psp" | "saturn" | "gamecube")),
+                None => assert!(matches!(sys, "ps1" | "nds" | "psp" | "saturn" | "gamecube" | "dc")),
             }
         }
     }

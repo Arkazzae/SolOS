@@ -640,7 +640,7 @@ pub fn logo_wall(t: &mut Tree, style: Css, (w, h): (f32, f32), (gx, gy): (f32, f
 /// A console's warning, as a small pill (sysTag).
 pub fn sys_tag(t: &mut Tree, sys: Option<&System>) {
     let Some(sys) = sys else { return };
-    if sys.partial && (!t.handheld || sys.id == "gamecube") {
+    if sys.partial && (!t.handheld || matches!(sys.id, "gamecube" | "dc")) {
         pill(t, tr("część gier"), Tone::None, None, true, "");
     }
 }

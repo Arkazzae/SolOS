@@ -47,6 +47,7 @@ const SYSTEMS: &[(&str, &str)] = &[
     ("psp", "Sony - PlayStation Portable"),
     ("n64", "Nintendo - Nintendo 64"),
     ("gamecube", "Nintendo - GameCube"),
+    ("dc", "Sega - Dreamcast"),
 ];
 
 /// The kinds of pictures, as the card's folders and libretro-thumbnails'

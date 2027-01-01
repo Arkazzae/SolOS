@@ -1,0 +1,15 @@
+[package]
+name = "dreamcast"
+version = "0.1.0"
+edition = "2024"
+description = "Sega Dreamcast emulation core for Sol OS"
+publish = false
+license = "MIT"
+
+[dependencies]
+crc32fast = "1"
+savestate = { path = "../../shared/savestate" }
+
+# Host-side, read-only disc access (GD-ROM images as CHD); the core keeps all file I/O outside its API.
+[dev-dependencies]
+disc = { path = "../../shared/disc" }

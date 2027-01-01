@@ -15,6 +15,18 @@ use cheevos::disc::listed;
 
 const SECTOR: usize = 2352;
 
+/// IP.BIN is the first sector of the last data track. A GD-ROM can share
+/// the CHD extension with a PlayStation disc, but has its own hardware ID.
+pub fn dreamcast(path: &Path) -> Option<String> {
+    let mut disc = disc::ChdDisc::open(path).ok()?;
+    let lba = disc.tracks().iter().rev().find(|t| !t.audio)?.start;
+    let mut raw = [0; SECTOR];
+    if !disc.read(lba, &mut raw) || raw[15] != 1 || &raw[16..32] != b"SEGA SEGAKATANA " {
+        return None;
+    }
+    Some(String::from_utf8_lossy(&raw[0x50..0x5a]).trim_matches([' ', '\0']).to_owned())
+}
+
 /// A disc's raw sectors, by LBA.
 trait Sectors {
     fn read(&mut self, lba: u32, sector: &mut [u8; SECTOR]) -> bool;
@@ -157,6 +169,37 @@ fn disc_serial(serial: String) -> Option<String> {
 pub(crate) mod tests {
     use super::*;
     use std::fs;
+
+    /// One uncompressed CHD v5 hunk with two four-sector GD-ROM tracks.
+    /// Only the second starts with IP.BIN.
+    pub(crate) fn dreamcast_image() -> Vec<u8> {
+        const FRAME: usize = 2448;
+        const HUNK: usize = 8 * FRAME;
+        let mut bytes = vec![0; 128];
+        bytes[..8].copy_from_slice(b"MComprHD");
+        bytes[8..12].copy_from_slice(&124u32.to_be_bytes());
+        bytes[12..16].copy_from_slice(&5u32.to_be_bytes());
+        bytes[32..40].copy_from_slice(&(HUNK as u64).to_be_bytes());
+        bytes[40..48].copy_from_slice(&124u64.to_be_bytes());
+        bytes[48..56].copy_from_slice(&128u64.to_be_bytes());
+        bytes[56..60].copy_from_slice(&(HUNK as u32).to_be_bytes());
+        bytes[60..64].copy_from_slice(&(FRAME as u32).to_be_bytes());
+        bytes[124..128].copy_from_slice(&1u32.to_be_bytes());
+        for track in 1..=2 {
+            let text = format!("TRACK:{track} TYPE:MODE1_RAW SUBTYPE:NONE FRAMES:4 PREGAP:0 PGTYPE:MODE1_RAW\0");
+            let next = if track == 1 { (bytes.len() + 16 + text.len()) as u64 } else { 0 };
+            bytes.extend_from_slice(b"CHGD");
+            bytes.extend_from_slice(&(text.len() as u32).to_be_bytes());
+            bytes.extend_from_slice(&next.to_be_bytes());
+            bytes.extend_from_slice(text.as_bytes());
+        }
+        bytes.resize(2 * HUNK, 0);
+        let sector = &mut bytes[HUNK + 4 * FRAME..];
+        sector[15] = 1;
+        sector[16..32].copy_from_slice(b"SEGA SEGAKATANA ");
+        sector[0x50..0x5a].copy_from_slice(b"MK-51035  ");
+        bytes
+    }
 
     pub(crate) fn gamecube_image(code: &[u8; 4], disc: u8, revision: u8) -> Vec<u8> {
         let mut image = vec![0; 0x440];

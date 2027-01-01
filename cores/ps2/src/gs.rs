@@ -284,6 +284,52 @@ impl Surface {
         }
     }
 
+    /// Read a display circuit in groups of eight. In every display format
+    /// the low three X bits map to byte bits 2, 4 and 5, so an aligned
+    /// group stays within one 256-byte block even at the VRAM boundary.
+    /// Only the cropped ends need a separate address for each pixel.
+    fn scanline(self, vram: &[u8], mut x: u32, y: u32, out: &mut [u32], opaque: bool) {
+        let alpha = if opaque { 0xff00_0000 } else { 0 };
+        let single = |x| {
+            let at = self.address(x, y);
+            unpack_colour(self.read(vram, at), self.psm) | alpha
+        };
+        let prefix = (x.wrapping_neg() & 7) as usize;
+        let (head, rest) = out.split_at_mut(prefix.min(out.len()));
+        for dst in head {
+            *dst = single(x);
+            x += 1;
+        }
+        let (groups, tail) = rest.as_chunks_mut::<8>();
+        if self.psm <= 1 {
+            // CT24 leaves the high byte in VRAM untouched. It reads as
+            // zero when PMODE uses the first circuit's per-pixel alpha.
+            let mask = if self.psm == 1 { 0x00ff_ffff } else { u32::MAX };
+            let surface = Surface { psm: 0, ..self };
+            for dst in groups {
+                let at = surface.address(x, y);
+                let words = vram[at..at + 56].as_chunks::<4>().0;
+                *dst = [0, 1, 4, 5, 8, 9, 12, 13]
+                    .map(|i| (u32::from_le_bytes(words[i]) & mask) | alpha);
+                x += 8;
+            }
+        } else {
+            for dst in groups {
+                let at = self.address(x, y);
+                let words = vram[at..at + 54].as_chunks::<2>().0;
+                *dst = [0, 2, 8, 10, 16, 18, 24, 26].map(|i| {
+                    let raw = u32::from(u16::from_le_bytes(words[i]));
+                    unpack_colour(raw, 2) | alpha
+                });
+                x += 8;
+            }
+        }
+        for dst in tail {
+            *dst = single(x);
+            x += 1;
+        }
+    }
+
     /// CT32, Z32 and Z24 use 8x8 blocks with the same pixel order. Even
     /// overlapping FRAME and ZBUF see writes in the original order at each
     /// location, as aliasing pixels have the same low three X and Y bits.
@@ -1948,39 +1994,45 @@ impl Gs {
                 (0, None, 0, 0, 0)
             };
 
-        let mut pixels = Vec::with_capacity((width * height) as usize);
-        for y in 0..height {
-            for x in 0..width {
-                let at = surface1.address(x0_1 + x, first_line1 + y * stride);
-                let c1 = unpack_colour(surface1.read(&self.vram, at), surface1.psm);
-                let colour = if merge {
-                    let c2 = if let Some(surf2) = surface2 {
-                        if x < width2 && y < height2 {
-                            let at = surf2.address(x0_2 + x, first_line2 + y * stride);
-                            unpack_colour(surf2.read(&self.vram, at), surf2.psm)
-                        } else {
-                            bgcolor
-                        }
-                    } else {
-                        bgcolor
-                    };
-                    let alpha = if mmod == 0 { (c1 >> 24) & 255 } else { alp };
-                    let r =
-                        ((u32::from(c1 as u8) * alpha + u32::from(c2 as u8) * (255 - alpha) + 127)
-                            / 255) as u8;
-                    let g = ((u32::from((c1 >> 8) as u8) * alpha
-                        + u32::from((c2 >> 8) as u8) * (255 - alpha)
-                        + 127)
-                        / 255) as u8;
-                    let b = ((u32::from((c1 >> 16) as u8) * alpha
-                        + u32::from((c2 >> 16) as u8) * (255 - alpha)
-                        + 127)
-                        / 255) as u8;
-                    u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16)
-                } else {
-                    c1
+        // A fixed opaque layer still requires valid circuit registers,
+        // but the second layer cannot affect its output.
+        let merge = merge && !(mmod == 1 && alp == 255);
+        let mut pixels = vec![0; (width * height) as usize];
+        let mut behind = if merge {
+            vec![bgcolor; width as usize]
+        } else {
+            Vec::new()
+        };
+        for (y, row) in pixels.chunks_exact_mut(width as usize).enumerate() {
+            let y = y as u32;
+            surface1.scanline(&self.vram, x0_1, first_line1 + y * stride, row, !merge);
+            if !merge {
+                continue;
+            }
+            if let Some(surface) = surface2 {
+                if y < height2 {
+                    let visible = width.min(width2) as usize;
+                    surface.scanline(
+                        &self.vram,
+                        x0_2,
+                        first_line2 + y * stride,
+                        &mut behind[..visible],
+                        true,
+                    );
+                } else if y == height2 {
+                    // Below the second circuit's last line only the background remains.
+                    behind.fill(bgcolor);
+                }
+            }
+            for (dst, &c2) in row.iter_mut().zip(&behind) {
+                let c1 = *dst;
+                let alpha = if mmod == 0 { c1 >> 24 } else { alp };
+                let blend = |shift: u32| {
+                    let a = (c1 >> shift) & 255;
+                    let b = (c2 >> shift) & 255;
+                    (a * alpha + b * (255 - alpha) + 127) / 255
                 };
-                pixels.push(colour | 0xff00_0000);
+                *dst = blend(0) | (blend(8) << 8) | (blend(16) << 16) | 0xff00_0000;
             }
         }
         Ok(Frame {

@@ -307,8 +307,8 @@ async function gameCube(): Promise<void> {
   ]);
   put(0x24a0, [0x4e800020, 0x38600000, 0x4e800020, 0x3c608120, 0x60630080, 0x4e800020]);
   put(0x24e0, [
-    // Display one line of 16 pixels beginning with a black and white pair.
-    0x3c60cc00, 0x38800010, 0xb0832000, 0x38804000, 0x9083201c, 0x38800101, 0xb0832048,
+    // Point both interlaced VI fields (0x201c and 0x2024) at the same line of 16 pixels.
+    0x3c60cc00, 0x38800010, 0xb0832000, 0x38804000, 0x9083201c, 0x90832024, 0x38800101, 0xb0832048,
     0x3c801080, 0x6084eb80, 0x90804000,
     // Write 0x5a to card A at 0xa000 through EXI, then wait forever.
     0x38800080, 0x90836800, 0x3c80f200, 0x60845000, 0x90836810, 0x38800035, 0x9083680c,
@@ -346,11 +346,11 @@ async function gameCube(): Promise<void> {
       try {
         check(session.resumed === (step === 'resume'), 'unexpected GameCube resume status');
         if (step === 'slot') check(await session.loadSlot(), 'GameCube slot restore failed');
-        // Request two NTSC frames. The worker runs them before the queued save.
+        // Run one field per step. A batch of two can stop after one on a slow worker.
         const poll = { pads: [0, 0, 0, 0], fast: false, pressed: 0, held: 0, connected: 0 };
         const now = performance.now();
         session.frame(now, poll);
-        session.frame(now + 35, poll);
+        session.frame(now + 17, poll);
         if (step === 'boot') check(await session.saveSlot(), 'GameCube slot save failed');
         check(await session.leave() && !said.failed.length, 'GameCube exit failed');
       } finally {
@@ -363,8 +363,10 @@ async function gameCube(): Promise<void> {
       const context = new OffscreenCanvas(2, 1).getContext('2d')!;
       context.drawImage(shot, 0, 0);
       const pair = context.getImageData(0, 0, 2, 1).data;
-      check(shot.width === 16 && shot.height === 1 && pair[0] === 0 && pair[4] === 255, 'wrong GameCube frame');
+      const { width, height } = shot;
       shot.close();
+      check(width === 16 && height === 1 && pair.every((channel, i) => channel === (i < 3 ? 0 : 255)),
+        `wrong GameCube frame after ${step}: ${width}x${height}, first two RGBA pixels [${pair}]`);
       const card = await store.sram(game.id);
       check(card?.length === 2 * 1024 * 1024 && card[0x6007] === 251, 'missing 251-block GameCube card');
       check(card[0xa000] === (step === 'boot' ? 0x5a : 0x42), 'wrong GameCube card contents after ' + step);

@@ -4,7 +4,7 @@
 // run's sound straight to the audio worklet.
 
 import wasmUrl from '../../../target/wasm32-unknown-unknown/release/solweb.wasm?url';
-import { Machine } from './core.ts';
+import { Machine, streamed } from './core.ts';
 import type { FromWorker, NetStep, Opened, Request, Saved, SoundChunk, ToWorker } from './protocol.ts';
 import { Screen } from './render.ts';
 
@@ -60,7 +60,7 @@ function discReader(blob: Blob) {
 async function power(source: NonNullable<typeof game>, sram: Uint8Array | null): Promise<Machine> {
   const next = await Machine.load(await compiled);
   if (source.rom instanceof Blob) {
-    if (source.system !== 'gamecube' && source.system !== 'dc') throw new Error('Unexpected disc type');
+    if (!streamed(source.system)) throw new Error('Unexpected disc type');
     if (typeof FileReaderSync === 'function') next.openDisc(source.system, discReader(source.rom));
     else next.openDisc(source.system, new Uint8Array(await source.rom.arrayBuffer()));
   } else {
@@ -89,7 +89,7 @@ function run(frames: number, pads: number[], speed: number, budget: number): num
     if (budget > 0 && ran > 0 && performance.now() - start + last > budget) break;
     const frameStart = performance.now();
     // A slow field should not queue several more before a menu or save request.
-    if (ran && (game?.system === 'gamecube' || game?.system === 'dc') && performance.now() - start > 16) break;
+    if (ran && streamed(game?.system) && performance.now() - start > 16) break;
     m.runFrame(pads);
     last = performance.now() - frameStart;
     ran++;

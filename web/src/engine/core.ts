@@ -11,6 +11,9 @@ interface Exports {
   attach(key: number, keyLen: number, data: number, len: number): void;
   open(sys: number, sysLen: number, rom: number, romLen: number): number;
   open_gamecube(len: number): number;
+  open_ps2(len: number): number;
+  open_psp(len: number): number;
+  open_xbox(len: number): number;
   open_dc(len: number): number;
   pad_axes(players: number, a: number, b: number, c: number, d: number): void;
   open_ps1(len: number): number;
@@ -62,6 +65,12 @@ export const Pad = {
 const utf8 = new TextDecoder();
 const encode = new TextEncoder();
 
+export type StreamedSystem = 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc';
+
+export function streamed(system?: string): system is StreamedSystem {
+  return system === 'ps2' || system === 'psp' || system === 'xbox' || system === 'gamecube' || system === 'dc';
+}
+
 interface DiscSource {
   length: number;
   subarray(start: number, end: number): Uint8Array;
@@ -83,8 +92,12 @@ export class Machine {
     let machine: Machine;
     const imports = {
       sol: {
+        fill_random(ptr: number, len: number) {
+          crypto.getRandomValues(new Uint8Array(memory!.buffer, ptr >>> 0, len));
+        },
         read_disc(offset: number, ptr: number, len: number) {
-          const from = offset >>> 0;
+          // A DVD offset may exceed 32 bits. Only the wasm pointer is 32-bit.
+          const from = offset;
           const bytes = machine.disc!.subarray(from, from + len);
           if (bytes.length !== len) throw new RangeError('read past end of disc');
           new Uint8Array(memory!.buffer, ptr >>> 0, len).set(bytes);
@@ -105,17 +118,17 @@ export class Machine {
   }
 
   /** Probe a compressed CD on a fresh instance, before choosing a system. */
-  static async cdSystem(module: WebAssembly.Module, bytes: Uint8Array): Promise<'saturn' | 'ps1' | 'dc'> {
+  static async cdSystem(module: WebAssembly.Module, bytes: Uint8Array): Promise<'saturn' | 'ps1' | 'dc' | 'ps2'> {
     const probe = await Machine.load(module);
     probe.disc = bytes;
     const system = probe.x.cd_system(bytes.length);
-    return system === 2 ? 'dc' : system === 1 ? 'saturn' : 'ps1';
+    return system === 3 ? 'ps2' : system === 2 ? 'dc' : system === 1 ? 'saturn' : 'ps1';
   }
 
-  openDisc(system: 'gamecube' | 'dc', disc: DiscSource): void {
+  openDisc(system: StreamedSystem, disc: DiscSource): void {
     this.disc = disc;
     this.ds = false;
-    const result = system === 'dc' ? this.x.open_dc(disc.length) : this.x.open_gamecube(disc.length);
+    const result = this.x[`open_${system}`](disc.length);
     if (result !== 0) throw new Error(this.outText());
   }
 
@@ -125,7 +138,7 @@ export class Machine {
       this.pass(encode.encode(name), (k, n) => this.pass(data, (p, len) => this.x.attach(k, n, p, len)));
     }
     let result: number;
-    if (system === 'gamecube' || system === 'dc') return this.openDisc(system, rom);
+    if (streamed(system)) return this.openDisc(system, rom);
     this.disc = system === 'ps1' || system === 'saturn' ? rom : undefined;
     if (this.disc) {
       if (system === 'saturn') result = this.x.open_saturn(this.disc.length);
@@ -203,7 +216,9 @@ export class Machine {
 
   /** The whole machine, for Quick Resume. */
   saveState(): Uint8Array<ArrayBuffer> {
-    return this.outBytes(this.x.save_state());
+    const size = this.x.save_state();
+    if (!size) throw new Error('Empty snapshot');
+    return this.outBytes(size);
   }
 
   /** Puts the machine back as a state has it; throws why not, leaving it as it was. */

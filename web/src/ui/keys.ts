@@ -13,7 +13,8 @@ type Row = readonly [key: string, what: string];
 export function buttonKeys(system: System): Row[] {
   const keys: Row[] = system.buttons.map(([bit, label]) => [keyFor(bit), label] as const);
   if (system.id === 'gamecube') keys.push(['I J K L', t.stick], ['T R G Y', 'C Stick']);
-  if (system.id === 'n64' || system.id === 'dc') keys.push(['I J K L', t.stick]);
+  if (system.id === 'n64' || system.id === 'dc' || system.id === 'psp') keys.push(['I J K L', t.stick]);
+  if (system.id === 'ps2' || system.id === 'xbox') keys.push(['I J K L', t.stick + ' L'], ['T R G Y', t.stick + ' R']);
   if (system.id === 'nds') keys.push(['1', t.moveStylus], ['3', t.tapStylus]);
   return keys;
 }

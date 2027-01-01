@@ -140,7 +140,7 @@ export async function downloadSave(id: string): Promise<void> {
   }
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([data as BlobPart], { type: 'application/octet-stream' }));
-  link.download = `${game.name}${game.tags ? ` ${game.tags}` : ''}.sav`;
+  link.download = `${game.name}${game.tags ? ` ${game.tags}` : ''}.${game.system === 'ps2' ? 'ps2' : 'sav'}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
@@ -149,10 +149,15 @@ export async function downloadSave(id: string): Promise<void> {
 export async function uploadSave(id: string): Promise<void> {
   const game = gameById(id);
   if (!game) return;
-  const [file] = await pickFiles('.sav,.srm,.sram,.eep,.fla', false);
+  const [file] = await pickFiles(game.system === 'ps2' ? '.ps2,.sav,.srm' : '.sav,.srm,.sram,.eep,.fla', false);
   if (!file) return;
   if (!(await ask(t.uploadSaveAsk(game.name), t.uploadSaveAskLine, t.uploadSave, false))) return;
-  await store.replaceSram(id, new Uint8Array(await file.arrayBuffer()));
+  try {
+    await store.replaceSram(id, new Uint8Array(await file.arrayBuffer()));
+  } catch {
+    toast(t.saveRejected, 'warn');
+    return;
+  }
   toast(t.saveUploaded, 'save');
   await refresh();
 }

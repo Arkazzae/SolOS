@@ -6,7 +6,7 @@ browser in Svelte. The player adds their own game files. The library and persona
 Two-player NES rooms exchange controller input and temporary machine states through a Rust relay. The app is self-hostable
 ([web/README.md](../web/README.md)).
 
-The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md), [Nintendo 64](n64.md), [GameCube](gamecube.md), [Dreamcast](dreamcast.md), [PlayStation](psx.md), [Sega Saturn](saturn.md), [PC Engine](pce.md) and
+The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md), [Nintendo 64](n64.md), [GameCube](gamecube.md), [Dreamcast](dreamcast.md), [PlayStation](psx.md), [PlayStation 2](ps2.md), [PSP](psp.md), [Xbox](xbox.md), [Sega Saturn](saturn.md), [PC Engine](pce.md) and
 PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
 Both Sega diagnostics were also imported through the file picker and played after an offline reload
 in Chromium. Holding Z turned each picture green, and Quick Resume kept that frame at the console’s
@@ -71,6 +71,12 @@ and everything else come with the page. The release WebAssembly module with all 
 message) wait at `out`/`out_len` until the next such call. A core's panic goes to the browser's console through
 an imported `sol.log`.
 
+PS2 and PSP ISO images, PS2 DVD CHDs and Xbox discs use range reads on import.
+Their ID is `disc-` followed by the SHA-256 of the ordered SHA-256 digests of
+8 MiB blocks, including the final partial block. The worker keeps the Blob mounted
+for `open_ps2`, `open_psp` or `open_xbox`. These calls and the offset in
+`sol.read_disc` use a JavaScript number so a seek beyond 4 GiB keeps its high bits.
+
 For GameCube and Dreamcast the initial library import reads the file to compute its ID. On launch,
 the worker reads the IndexedDB Blob through `FileReaderSync`, caching 512 KiB at a
 time or a larger contiguous request. Workers without this API load the image into
@@ -100,6 +106,9 @@ Each core is a thin adapter (`src/cores/`) that gives the page the picture a TV 
 | Game Boy, Game Boy Color | 160×144: four shades in the original's green, or the Color's RGB555 | square | 59.73 | stereo, 48 kHz | 1 |
 | Game Boy Advance | 240×160 | square | 59.73 | stereo, 48 kHz | 1 |
 | GameCube (experimental) | variable VI output, usually 640×480 | adjusted for 4:3 | 60 target | stereo, 32 kHz | 4 |
+| PlayStation 2 (experimental) | variable GS output | adjusted for 4:3 | 50 or 60 target | stereo, 48 kHz | 2 |
+| PSP (experimental) | 480×272 | square | 59.94 target | stereo, 48 kHz | 1 |
+| Xbox (experimental) | variable, usually 720×480 | adjusted for 4:3 | 60 target | stereo, 48 kHz | 1 |
 | Dreamcast (experimental) | variable, usually 640×480 | adjusted for 4:3 | 50 or 60 target | stereo, 44.1 kHz | 4 |
 | Sega Saturn | variable, usually 320 or 352 pixels wide | adjusted for 4:3 | 60 NTSC, 50 PAL | stereo, 44.1 kHz | 2 digital |
 | PlayStation | variable, typically 320×240 | adjusted for 4:3 | 60 | stereo, 44.1 kHz | 2 digital |
@@ -166,6 +175,10 @@ Measured 2026-11-23, 600 frames each:
 | Mega Drive | make-test-rom | same | 2179 / 3012 |
 | PICO-8 | orbit | same | 57763 / 89882 |
 
+PS2, PSP and Xbox tests generate a MIPS ELF, a UMD ISO and an XBE respectively.
+They verify Quick Resume and manual slots in new workers using the PS2 card,
+the PSP LCD and Xbox video output. A damaged PSP backup must leave Quick Resume intact.
+
 Dreamcast tests boot a generated ISO and verify that both the manual slot and Quick
 Resume restore the saved VMU. Crazy Taxi and Crazy Taxi 2 resumed from CHD after
 offline reloads in Chromium.
@@ -223,7 +236,7 @@ times what a game needs.
   (120 Hz, 144 Hz) frames run as the elapsed time holds, at the console's own rate. If the worker falls far
   behind, the page drops the time instead of rushing to catch up.
 - **Fast forward**, as the console's *Przyspieszenie*: the menu's choice (off, 2×, 4×, no limit) for the rest
-  of the session, or no limit while Tab or a pad's RT is held (except on DS, N64, GameCube, Dreamcast, Saturn and PlayStation). A refresh asks
+  of the session, or no limit while Tab or a pad's RT is held (except on DS, N64, GameCube, Dreamcast, Saturn, PlayStation, PS2, PSP and Xbox). A refresh asks
   for that many times the frames, no limit for 16, with a budget of 70 % of a refresh: the worker runs a frame
   after the first only while one as long as the last still ends within it, so a slow machine keeps every
   refresh. Only the last frame's sound goes to the worklet, so the ring keeps its level and the sound its
@@ -243,7 +256,7 @@ times what a game needs.
 
 ## Saves and profiles
 
-IndexedDB database `sol`, version 2. A game's key starts from its SHA-1. Super Game Boy adds a prefix
+IndexedDB database `sol`, version 2. Except for the block digests above, a game's key starts from its SHA-1. Super Game Boy adds a prefix
 for the adapter mode to keep its states separate from the handheld. Sufami Turbo appends
 the second cartridge's hash when present. The games are everyone's and the rest is a profile's: a profile's records are
 keyed `<profile>/<game>`.
@@ -254,7 +267,7 @@ keyed `<profile>/<game>`.
 | `games` | filename-based name and tags, console, size, date added, Sega cartridge CRC and a PICO-8 PNG cartridge's own picture | on add, or the first read of an older Sega record |
 | `roms` | the game and optional companion files under a separate `media/<game>` key | on add |
 | `progress` | a profile's game: when played, last frame as PNG, whether a Quick Resume state or a slot exists, favourite | on play, with each snapshot, a star |
-| `saves` | battery RAM, flash, EEPROM, PICO-8's cartdata, 32 KiB of Saturn backup RAM or a memory card (128 KiB on PlayStation and Dreamcast, 2 MiB on GameCube) | every 5 s if it changed, and when the menu opens |
+| `saves` | battery RAM, flash, EEPROM, PICO-8's cartdata, 32 KiB of Saturn backup RAM or a memory card (128 KiB on PlayStation and Dreamcast, 2 MiB on GameCube, 8,650,752 bytes on PS2), a PSP Memory Stick or an Xbox E: volume | every 5 s if it changed, and when the menu opens |
 | `resume` | the whole machine, for Quick Resume | every minute, when the tab is hidden, when leaving the game |
 | `slots` | the menu's save state, one per game | from the menu |
 

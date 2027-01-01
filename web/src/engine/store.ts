@@ -1,5 +1,5 @@
 // The players' games and saves, in the browser's IndexedDB: nothing leaves the browser. A game is known
-// by the file's SHA-1 plus the adapter mode and second cartridge when applicable.
+// by a digest of its contents plus the adapter mode and second cartridge when applicable.
 //
 // The games are everyone's and the rest is a profile's: its saves, Quick Resume, favourites and what it
 // played last. A profile's records are keyed "<profile>/<game>".
@@ -16,10 +16,11 @@
 // request's success comes before the commit, and only the commit means the data is kept.
 
 import wasmUrl from '../../../target/wasm32-unknown-unknown/release/solweb.wasm?url';
-import { Machine } from './core.ts';
+import { Machine, streamed } from './core.ts';
 import { catalogEntry, cartridgeCrc, dsEntry, hasCatalog, type CatalogEntry } from './gamedb.ts';
+import { Remote } from './remote.ts';
 import type { Saved } from './protocol.ts';
-import { detect, extension, isAccessory, isSystem, nameOf, titleParts, type SystemId } from './systems.ts';
+import { detect, extension, probeDisc, isAccessory, isSystem, nameOf, titleParts, type SystemId } from './systems.ts';
 
 /** A game as everyone sees it. */
 export interface Title {
@@ -29,7 +30,7 @@ export interface Title {
   system: SystemId;
   size: number;
   added: number;
-  /** Cartridge checksum for the offline catalogue. The SHA-1 id always covers the entire file. */
+  /** Cartridge checksum for the offline catalogue. The game id always covers the entire file. */
   crc?: string;
   ds?: CatalogEntry;
   /** Its own picture, where its file has one: a PICO-8 cartridge saved as a PNG is its label. */
@@ -209,11 +210,26 @@ export async function saveGame(record: Game): Promise<void> {
   await put('progress', progressOf(record), own(record.id));
 }
 
+/** Web Crypto takes one buffer per digest. For DVD and UMD imports, hash fixed-size
+ * blocks in order and hash the list of digests. Keep existing library IDs unchanged. */
+async function discId(file: File): Promise<string> {
+  const block = 8 * 1024 * 1024;
+  const hashes = new Uint8Array(Math.ceil(file.size / block) * 32);
+  for (let at = 0; at < file.size; at += block) {
+    const bytes = await file.slice(at, at + block).arrayBuffer();
+    hashes.set(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), at / block * 32);
+  }
+  const id = new Uint8Array(await crypto.subtle.digest('SHA-256', hashes));
+  return 'disc-' + [...id].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** Adds a game from a file, and whether it is new (the same file added before is the game already
  * there); throws when the file is no game the page plays. The file and its record go in together. */
 export async function add(file: File, selection: readonly File[] = []): Promise<{ game: Game; added: boolean }> {
-  const rom = new Uint8Array(await file.arrayBuffer());
-  let system = detect(file.name, rom);
+  const disc = await probeDisc(file);
+  if (!disc && (extension(file.name) === 'xiso' || file.size >= 2 ** 32)) throw new Error('unknown');
+  const rom = disc ? new Uint8Array() : new Uint8Array(await file.arrayBuffer());
+  let system: SystemId | null = disc ?? detect(file.name, rom);
   if (system === 'ps1' && extension(file.name) === 'chd') {
     const module = await WebAssembly.compile(await (await fetch(wasmUrl)).arrayBuffer());
     system = await Machine.cdSystem(module, rom);
@@ -237,7 +253,7 @@ export async function add(file: File, selection: readonly File[] = []): Promise<
     .map((b) => b.toString(16).padStart(2, '0')).join('');
   // A handheld and its adapter use different snapshots. A second Sufami
   // cartridge changes the layout and contents of the shared battery save.
-  let id = await hash(rom);
+  let id = disc ? await discId(file) : await hash(rom);
   if (system === 'sgb') id = (files['sgb.rom'] ? 'sgb-bios-' : 'sgb-') + id;
   if (files['slot-b']) id += '-' + await hash(files['slot-b']);
   const known = await game(id);
@@ -251,12 +267,12 @@ export async function add(file: File, selection: readonly File[] = []): Promise<
     return { game: known, added: false };
   }
   const cover = extension(file.name) === 'p8.png' ? new Blob([rom], { type: 'image/png' }) : null;
-  const title: Title = { id, ...nameOf(file.name), system, size: rom.length, added: Date.now(), cover };
+  const title: Title = { id, ...nameOf(file.name), system, size: file.size, added: Date.now(), cover };
   if (system === 'nds') title.ds = await dsEntry(rom);
   if (hasCatalog(system)) title.crc = cartridgeCrc(system, rom);
   await write(['roms', 'games'], (tx) => {
     // DS cards and disc images can exceed the serialized value limit. IndexedDB stores Blob data separately.
-    tx.objectStore('roms').put(system === 'nds' || system === 'ps1' || system === 'saturn' || system === 'gamecube' || system === 'dc' ? file.slice() : rom, id);
+    tx.objectStore('roms').put(system === 'nds' || system === 'ps1' || system === 'saturn' || streamed(system) ? file.slice() : rom, id);
     if (hasFiles) tx.objectStore('roms').put(files, 'media/' + id);
     tx.objectStore('games').put(title);
   });
@@ -314,7 +330,21 @@ export async function dropResumeState(id: string): Promise<void> {
 /** Replaces a game's cartridge save with one the player brought, and drops its Quick Resume, whose
  * machine state holds the old save and would put it back. */
 export async function replaceSram(id: string, data: Uint8Array): Promise<void> {
+  const owner = profile;
   const record = await game(id);
+  if (!record) throw new Error('Missing game');
+  // Validate imported media with the core before deleting a working Quick Resume.
+  if (record.system === 'ps2' || record.system === 'psp' || record.system === 'xbox') {
+    const rom = await storedImage(id);
+    if (!rom) throw new Error('Missing disc');
+    const remote = new Remote({ ran() {}, failed() {} });
+    try {
+      await remote.call({ kind: 'open', system: record.system, rom, sram: data, state: null });
+    } finally {
+      remote.terminate();
+    }
+  }
+  if (owner !== profile) throw new Error('Profile changed');
   await write(['saves', 'resume', 'progress'], (tx) => {
     tx.objectStore('saves').put(data, own(id));
     tx.objectStore('resume').delete(own(id));

@@ -9,7 +9,7 @@ import type { FromWorker, Saved, ToWorker } from '../src/engine/protocol.ts';
 import { Session, type SessionEvents } from '../src/engine/session.ts';
 import { Speaker } from '../src/engine/sound.ts';
 import * as store from '../src/engine/store.ts';
-import { detect } from '../src/engine/systems.ts';
+import { detect, probeDisc } from '../src/engine/systems.ts';
 
 function check(value: unknown, why: string): asserts value {
   if (!value) throw new Error(why);
@@ -381,6 +381,274 @@ async function gameCube(): Promise<void> {
     await store.remove(game.id);
   }
 }
+
+async function discImports(): Promise<void> {
+  const block = 2048;
+  const bytes = new Uint8Array(33 * block);
+  const put = (at: number, s: string) => bytes.set(new TextEncoder().encode(s), at);
+  const view = new DataView(bytes.buffer);
+  const iso = () => new File([bytes], 'Disc.iso');
+  const pvd = block * 16;
+  put(pvd, '\x01CD001\x01 PLAYSTATION');
+  view.setUint32(pvd + 158, 19, true);
+  view.setUint32(pvd + 166, 2 * block, true);
+  // A directory can have padding to the end of one sector before the next record.
+  const entry = 20 * block;
+  bytes[entry] = 46;
+  bytes[entry + 32] = 12;
+  put(entry + 33, 'SYSTEM.CNF;1');
+  view.setUint32(entry + 2, 21, true);
+  view.setUint32(entry + 10, 64, true);
+  put(21 * block, 'BOOT = cdrom:\\SLUS_000.00;1');
+  check(await probeDisc(iso()) === null && detect('Disc.iso', bytes) === 'ps1', 'PS1 ISO mistaken for DVD');
+  put(21 * block, 'BOOT2 = cdrom0:\\SLUS_000.00;1');
+  const { game } = await store.add(iso());
+  check(game.system === 'ps2' && game.size === bytes.length, 'PS2 disc not identified by BOOT2');
+  check(!(await store.add(iso())).added, 'reimported PS2 disc has a different id');
+  await store.remove(game.id);
+  bytes.fill(0);
+  put(32 * block, 'MICROSOFT*XBOX*MEDIA');
+  check(await probeDisc(iso()) === null, 'half an Xbox volume header was accepted');
+  put(bytes.length - 20, 'MICROSOFT*XBOX*MEDIA');
+  const disc = await store.add(iso());
+  check(disc.game.system === 'xbox' && await store.storedImage(disc.game.id) instanceof Blob, 'Xbox disc import');
+  await store.remove(disc.game.id);
+}
+
+// One ELF32 PT_LOAD segment with a two-instruction MIPS polling loop.
+async function ps2(): Promise<void> {
+  const elf = new Uint8Array(0x108);
+  const bytes = new DataView(elf.buffer);
+  elf.set([0x7f, 0x45, 0x4c, 0x46, 1, 1, 1]);
+  const half = (at: number, x: number) => bytes.setUint16(at, x, true);
+  const word = (at: number, x: number) => bytes.setUint32(at, x, true);
+  half(16, 2);
+  half(18, 8);
+  word(20, 1);
+  word(24, 0x1000);
+  word(28, 52);
+  half(40, 52);
+  half(42, 32);
+  half(44, 1);
+  [1, 0x100, 0x1000, 0x1000, 8, 8, 5, 4].forEach((value, i) => word(52 + 4 * i, value));
+  word(0x100, 0x1000ffff); // BEQ zero, zero, -1. The delay slot is a NOP.
+
+  const { game } = await store.add(new File([elf], 'ps2.elf'));
+  check(game.system === 'ps2', 'wrong console for PS2 ELF');
+  const speaker = await Speaker.start();
+  try {
+    for (const step of ['boot', 'resume', 'slot'] as const) {
+      if (step === 'slot') await store.dropResumeState(game.id);
+      const current = await store.game(game.id);
+      check(current, 'PS2 ELF missing');
+      const { session, said, done } = await openSession(current, speaker);
+      try {
+        check(session.resumed === (step === 'resume'), 'unexpected PS2 resume status');
+        if (step === 'slot') check(await session.loadSlot(), 'PS2 slot restore failed');
+        const poll = { pads: [0, 0, 0, 0], fast: false, pressed: 0, held: 0, connected: 0 };
+        const now = performance.now();
+        session.frame(now, poll);
+        session.frame(now + 17, poll);
+        if (step === 'boot') check(await session.saveSlot(), 'PS2 slot save failed');
+        check(await session.leave() && !said.failed.length, 'PS2 exit failed');
+      } finally {
+        session.stop();
+        done();
+      }
+      const saved = await store.game(game.id);
+      check(saved?.resume && saved.shot, 'PS2 resume picture missing');
+      const card = await store.sram(game.id);
+      check(card?.length === 16384 * 528, 'missing PS2 card with spare bytes');
+      check(new TextDecoder().decode(card.subarray(0, 28)) === 'Sony PS2 Memory Card Format ',
+        'wrong PS2 card contents after ' + step);
+      if (step !== 'slot') {
+        // Both saves must restore the card over an edit made after the snapshot.
+        card[0] = 0;
+        await store.putSram(game.id, card);
+      }
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
+}
+
+// An ISO with a tiny Allegrex program. It increases the first LCD pixel's red
+// channel once per vblank so a cold boot cannot pass either restore check.
+async function psp(): Promise<void> {
+  const block = 2048;
+  const iso = new Uint8Array(32 * block);
+  const bytes = new DataView(iso.buffer);
+  const text = (at: number, s: string) => iso.set(new TextEncoder().encode(s), at);
+  const both16 = (at: number, n: number) => {
+    bytes.setUint16(at, n, true);
+    bytes.setUint16(at + 2, n);
+  };
+  const both32 = (at: number, n: number) => {
+    bytes.setUint32(at, n, true);
+    bytes.setUint32(at + 4, n);
+  };
+  const record = (at: number, name: string, sector: number, dir = true) => {
+    iso[at] = (34 + name.length) & ~1;
+    both32(at + 2, sector);
+    both32(at + 10, dir ? block : 0x300);
+    iso[at + 25] = dir ? 2 : 0;
+    both16(at + 28, 1);
+    iso[at + 32] = name.length;
+    text(at + 33, name);
+  };
+  const pvd = 16 * block;
+  iso[pvd] = iso[pvd + 6] = iso[pvd + 881] = 1;
+  text(pvd + 1, 'CD001');
+  text(pvd + 8, 'PSP GAME');
+  both32(pvd + 80, 32);
+  both16(pvd + 120, 1);
+  both16(pvd + 124, 1);
+  both16(pvd + 128, block);
+  record(pvd + 156, '\0', 20);
+  iso[pvd + block] = 255;
+  text(pvd + block + 1, 'CD001\x01');
+  record(20 * block, 'PSP_GAME', 21);
+  record(21 * block, 'SYSDIR', 22);
+  record(22 * block, 'EBOOT.BIN;1', 23, false);
+
+  // The stripped ELF layout from cores/psp/tests/elf.rs, with the module
+  // header at file offset 0x140 and sceDisplay's two import stubs at 0x1e0.
+  const exe = 23 * block;
+  const entry = 0x08804000;
+  const put = (at: number, words: number[]) =>
+    words.forEach((v, i) => bytes.setUint32(exe + at + 4 * i, v, true));
+  text(exe, '\x7fELF\x01\x01\x01');
+  put(16, [0x00080002, 1, entry, 52]);
+  put(40, [0x00200034, 1]);
+  put(52, [1, 0x100, entry, 0x140, 0x200, 0x200, 5, 0x100]);
+  text(exe + 0x144, 'Sol');
+  put(0x160, [entry + 0x100, 0, 0, entry + 0x80, entry + 0x94]);
+  put(0x180, [entry + 0xa0, 0, 0x00020005, entry + 0xc0, entry + 0xe0]);
+  text(exe + 0x1a0, 'sceDisplay');
+  put(0x1c0, [0x289d82fe, 0x984c27e7]); // SetFrameBuf, WaitVblankStart
+  put(0x1e0, [0x03e00008, 0, 0x03e00008, 0]);
+  const call = (offset: number) => 0x0c000000 | ((entry + offset) >>> 2);
+  put(0x100, [
+    0x3c100400, 0x02002021, 0x24050200, 0x24060003, 0x24070000, // LCD at 0x04000000, stride 512, RGBA
+    call(0xe0), 0, 0x24110000,
+    0x26310020, 0xae110000, call(0xe8), 0, 0x1000fffb, 0,       // add 32, store, wait, repeat
+  ]);
+
+  const { game } = await store.add(new File([iso], 'test-psp.iso'));
+  check(game.system === 'psp', 'wrong console for PSP ISO');
+  const speaker = await Speaker.start();
+  let first = 0;
+  let second = 0;
+  try {
+    for (const step of ['boot', 'resume', 'slot'] as const) {
+      if (step === 'slot') await store.dropResumeState(game.id);
+      const current = await store.game(game.id);
+      check(current, 'PSP disc missing');
+      const { session, said, done } = await openSession(current, speaker);
+      try {
+        check(session.resumed === (step === 'resume'), 'unexpected PSP resume status');
+        if (step === 'slot') check(await session.loadSlot(), 'PSP slot restore failed');
+        const poll = { pads: [0, 0, 0, 0], fast: false, pressed: 0, held: 0, connected: 0 };
+        const now = performance.now();
+        session.frame(now, poll);
+        session.frame(now + 17, poll);
+        if (step === 'boot') check(await session.saveSlot(), 'PSP slot save failed');
+        check(await session.leave() && !said.failed.length, 'PSP exit failed');
+      } finally {
+        session.stop();
+        done();
+      }
+      const saved = await store.game(game.id);
+      if (step === 'boot') {
+        const stick = await store.sram(game.id);
+        check(stick && stick.length > 16, 'missing PSP Memory Stick backup');
+        await rejected(store.replaceSram(game.id, stick.slice(1)));
+        check((await store.game(game.id))?.resume, 'invalid PSP stick cleared Quick Resume');
+      }
+      check(saved?.resume && saved.shot, 'PSP resume picture missing');
+      const shot = await createImageBitmap(saved.shot);
+      const context = new OffscreenCanvas(1, 1).getContext('2d')!;
+      context.drawImage(shot, 0, 0);
+      const red = context.getImageData(0, 0, 1, 1).data[0]!;
+      const { width, height } = shot;
+      shot.close();
+      if (step === 'boot') first = red;
+      if (step === 'resume') second = red;
+      check(width === 480 && height === 272 && first > 0 &&
+        (step === 'boot' || (red === second && second > first)),
+        `wrong PSP frame after ${step}: ${width}x${height}, red ${red}, boot ${first}, resume ${second}`);
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
+}
+
+// A freestanding XBE like cores/xbox/tests/common/mod.rs. Paint the first pixel
+// red, stall for one field, then paint it green. Rebooting would show red again.
+async function xbox(): Promise<void> {
+  const xbe = new Uint8Array(0x1100);
+  const bytes = new DataView(xbe.buffer);
+  const put = (at: number, words: number[]) => words.forEach((v, i) => bytes.setUint32(at + 4 * i, v, true));
+  xbe.set(new TextEncoder().encode('XBEH'));
+  put(0x104, [0x10000, 0x1000, 0x2000, 0x178]);
+  put(0x11c, [1, 0x10200, 0, 0x11000 ^ 0xa8fc57ab]);
+  put(0x130, [0x10000]);
+  put(0x158, [0x11080 ^ 0x5b6d40b6]);
+  put(0x200, [7, 0x11000, 4096, 0x1000, 0x100, 0x10300, 0, 0x10400, 0x10400]);
+  xbe.set(new TextEncoder().encode('.text'), 0x300);
+  put(0x1080, [0x800000a5, 0x80000003, 0x80000097, 0]);
+  xbe.set([
+    // MmAllocateContiguousMemory(720 * 480 * 2), EDI = guest pointer, EAX = physical base.
+    0x68, 0, 0x8c, 0x0a, 0, 0xff, 0x15, 0x80, 0x10, 1, 0, 0x89, 0xc7, 0x25, 0xff, 0xff, 0xff, 3,
+    // AvSetDisplayMode(0xfd000000, 0, 0x0802021a, RGB565, 1440, base).
+    0x50, 0x68, 0xa0, 5, 0, 0, 0x6a, 0x11, 0x68, 0x1a, 2, 2, 8, 0x6a, 0,
+    0x68, 0, 0, 0, 0xfd, 0xff, 0x15, 0x84, 0x10, 1, 0,
+    // Red, KeStallExecutionProcessor(17000), green, then stall in a loop.
+    0xc7, 7, 0, 0xf8, 0, 0, 0x68, 0x68, 0x42, 0, 0, 0xff, 0x15, 0x88, 0x10, 1, 0,
+    0xc7, 7, 0xe0, 7, 0, 0, 0x68, 0x68, 0x42, 0, 0, 0xff, 0x15, 0x88, 0x10, 1, 0, 0xeb, 0xf3,
+  ], 0x1000);
+  const { game } = await store.add(new File([xbe], 'test.XBE'));
+  check(game.system === 'xbox', 'wrong console for Xbox executable');
+  const speaker = await Speaker.start();
+  try {
+    for (const step of ['boot', 'resume', 'slot'] as const) {
+      if (step === 'slot') await store.dropResumeState(game.id);
+      const current = await store.game(game.id);
+      check(current, 'Xbox executable missing');
+      const { session, said, done } = await openSession(current, speaker);
+      try {
+        check(session.resumed === (step === 'resume'), 'unexpected Xbox resume status');
+        if (step === 'slot') check(await session.loadSlot(), 'Xbox slot restore failed');
+        const poll = { pads: [0, 0, 0, 0], fast: false, pressed: 0, held: 0, connected: 0 };
+        const now = performance.now();
+        session.frame(now, poll);
+        session.frame(now + 17, poll);
+        if (step === 'boot') check(await session.saveSlot(), 'Xbox slot save failed');
+        check(await session.leave() && !said.failed.length, 'Xbox exit failed');
+      } finally {
+        session.stop();
+        done();
+      }
+      const saved = await store.game(game.id);
+      check(saved?.resume && saved.shot, 'Xbox resume picture missing');
+      const shot = await createImageBitmap(saved.shot);
+      const context = new OffscreenCanvas(1, 1).getContext('2d')!;
+      context.drawImage(shot, 0, 0);
+      const pixel = context.getImageData(0, 0, 1, 1).data;
+      const { width, height } = shot;
+      shot.close();
+      const expected = step === 'boot' ? [255, 0, 0, 255] : [0, 255, 0, 255];
+      check(width === 720 && height === 480 && pixel.every((channel, i) => channel === expected[i]),
+        `wrong Xbox frame after ${step}: ${width}x${height}, pixel [${pixel}]`);
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
+}
+
 
 // A minimal ISO 9660 volume like cores/dreamcast/tests/disc.rs, with an SH-4 idle loop.
 async function dreamcast(): Promise<void> {
@@ -1115,6 +1383,10 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],
     ['GameCube ISO, GCM, 251-block card, slot and Quick Resume', gameCube],
+    ['distinguish PS1, PS2 and Xbox discs by content', discImports],
+    ['PS2 ELF and memory card, slot and Quick Resume', ps2],
+    ['PSP ISO and LCD, slot and Quick Resume', psp],
+    ['Xbox XBE and video, slot and Quick Resume', xbox],
     ['Dreamcast ISO, controls, 128 KiB VMU, slot and Quick Resume', dreamcast],
     ['Saturn ISO, BIN, backup RAM, slot and Quick Resume', saturn],
     ['PlayStation disc, memory card, restart, slot and Quick Resume', playStation],

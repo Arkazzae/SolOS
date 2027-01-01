@@ -12,6 +12,9 @@ pub(super) mod nds;
 mod nes;
 mod pce;
 mod pico8;
+pub(super) mod ps2;
+pub(super) mod psp;
+pub(super) mod xbox;
 pub(super) mod ps1;
 pub(super) mod saturn;
 mod sms;
@@ -41,7 +44,7 @@ pub trait Core {
     /// Runs a frame with each player's buttons held (bits of crate::pad): a
     /// console with one pad takes the first player's.
     fn run_frame(&mut self, pads: [u32; 4]);
-    /// Extra stick and trigger axes for GameCube and Dreamcast controllers.
+    /// Second stick and trigger travel for analog controllers.
     fn pad_axes(&mut self, _players: u32, _axes: [u32; 4]) {}
     /// Touch coordinates relative to the DS's lower screen, or a release.
     fn stylus(&mut self, _at: Option<(u16, u16)>) {}
@@ -86,6 +89,9 @@ pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, Strin
         "sms" => Box::new(sms::Sms::new(rom, ::sms::System::MasterSystem)?),
         "gg" => Box::new(sms::Sms::new(rom, ::sms::System::GameGear)?),
         "md" => Box::new(md::Md::new(rom)?),
+        "ps2" => Box::new(ps2::PlayStation2::new(std::io::Cursor::new(rom.to_vec()))?),
+        "psp" => Box::new(psp::Portable::new(std::io::Cursor::new(rom.to_vec()))?),
+        "xbox" => Box::new(xbox::Xbox::new(std::io::Cursor::new(rom.to_vec()))?),
         "ps1" => Box::new(ps1::Ps1::new(std::io::Cursor::new(rom.to_vec()))?),
         "saturn" => Box::new(saturn::Saturn::new(std::io::Cursor::new(rom.to_vec()))?),
         "pce" => Box::new(pce::Pce::new(rom)?),
@@ -155,7 +161,7 @@ mod tests {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "md", "pce", "pico8"] {
+        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

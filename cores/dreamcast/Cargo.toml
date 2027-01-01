@@ -13,3 +13,7 @@ savestate = { path = "../../shared/savestate" }
 # Host-side, read-only disc access (GD-ROM images as CHD); the core keeps all file I/O outside its API.
 [dev-dependencies]
 disc = { path = "../../shared/disc" }
+
+[[example]]
+name = "disc-info"
+test = true

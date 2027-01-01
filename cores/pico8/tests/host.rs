@@ -121,6 +121,19 @@ fn play(p: &mut Pico8, from: u32, n: u32) -> (Vec<u8>, Vec<i16>) {
 }
 
 #[test]
+fn silent_channels_survive_a_state_round_trip_byte_for_byte() {
+    let source = cart("function _draw() cls(3) end");
+    let mut game = Pico8::new(&source).unwrap();
+    play(&mut game, 0, 3);
+    let state = game.save_state();
+    let mut resumed = Pico8::new(&source).unwrap();
+    resumed.load_state(&state).unwrap();
+    assert!(resumed.save_state() == state);
+    assert_eq!(play(&mut resumed, 3, 5), play(&mut game, 3, 5));
+    assert!(resumed.save_state() == game.save_state());
+}
+
+#[test]
 fn a_saved_state_plays_on_the_same() {
     let code = "
         poke2(0x3200,0x0e18) poke2(0x3202,0x1e20) poke(0x3241,3) poke(0x3243,2)

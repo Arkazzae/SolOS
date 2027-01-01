@@ -380,7 +380,8 @@ impl Default for Channel {
             osc: Osc { seed: 0x2545_f491, ..Osc::default() },
             last: Synth::default(),
             fade_synth: Synth::default(),
-            fade_osc: Osc::default(),
+            // load_osc requires a nonzero seed even before the first fade.
+            fade_osc: Osc { seed: 1, ..Osc::default() },
             fade: 0.0,
             reverb: Box::new([0.0; REVERB]),
             at: 0,

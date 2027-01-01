@@ -1373,7 +1373,7 @@ impl Memory {
             2,
             "16-bit or boundary-crossing NV2A writes are not implemented",
         )?;
-        self.write_bytes(address, &value.to_le_bytes())
+        self.write_bytes_inner(address, &value.to_le_bytes())
     }
 
     pub fn write32(&mut self, address: u32, value: u32) -> Result<(), MemoryError> {
@@ -1427,12 +1427,18 @@ impl Memory {
                     reason: error.to_string(),
                 });
         }
-        self.write_bytes(address, &value.to_le_bytes())
+        self.write_bytes_inner(address, &value.to_le_bytes())
     }
 
     /// Does not modify any bytes if part of the range is unmapped.
     pub fn write_bytes(&mut self, address: u32, bytes: &[u8]) -> Result<(), MemoryError> {
         self.note_write();
+        self.write_bytes_inner(address, bytes)
+    }
+
+    // The caller already counted this store. A TLB miss after a restore
+    // must not add another write to the spin detector's counter.
+    fn write_bytes_inner(&mut self, address: u32, bytes: &[u8]) -> Result<(), MemoryError> {
         Self::reject_device_range(address, bytes.len(), "bulk writes cannot access NV2A MMIO")?;
         self.validate(address, bytes.len(), true)?;
         let mut done = 0;

@@ -451,6 +451,27 @@ fn a_loop_that_counts_is_not_a_spin() {
 }
 
 #[test]
+fn quick_resume_counts_guest_stores_the_same_with_a_cold_tlb() {
+    // Store AX or EAX to a user page. Its cached translation is deliberately
+    // absent after loading a snapshot, but the spin detector sees one write.
+    for store in [&[0x66, 0xa3, 0, 0x20, 0, 0][..], &[0xa3, 0, 0x20, 0, 0]] {
+        let xbe = executable(store, &[]);
+        let mut machine = Machine::load_xbe(&xbe).unwrap();
+        machine.memory.map_zeroed(0x2000, 4096).unwrap();
+        assert_eq!(machine.memory.read32(0x2000), Ok(0));
+        let mut resumed = Machine::load_xbe(&xbe).unwrap();
+        resumed.load_state(&machine.save_state()).unwrap();
+
+        for guest in [&mut machine, &mut resumed] {
+            let before = guest.memory.guest_writes();
+            guest.step().unwrap();
+            assert_eq!(guest.memory.guest_writes() - before, 1);
+        }
+        assert!(resumed.save_state() == machine.save_state());
+    }
+}
+
+#[test]
 fn quick_resume_preserves_thread_scheduling_and_rejects_bad_snapshots_atomically() {
     let mut machine = machine_with_ready_child();
     assert!(matches!(machine.run(348), StopReason::BudgetExhausted));

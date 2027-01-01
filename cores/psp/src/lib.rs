@@ -728,6 +728,7 @@ impl Psp {
     /// last one (the clock and the GE move on only there), so the clock is advanced once for all of them.
     fn plain_run(&mut self, most: u64) -> Result<(u64, StepOutcome), CpuError> {
         crate::jit::ensure_execute_mode();
+        self.cpu.begin_batch(&self.memory);
         let mut count = 0;
         // A compiled block runs a batch at once; FLAG means it stopped
         // before an instruction only the interpreter takes (a fault, a
@@ -750,7 +751,7 @@ impl Psp {
                 continue;
             }
             forced = false;
-            match self.cpu.step(&mut self.memory) {
+            match self.cpu.step_instruction(&mut self.memory) {
                 Ok(outcome) => {
                     count += 1;
                     if outcome != StepOutcome::Executed || count == most || self.special(self.cpu.pc) {
@@ -760,6 +761,7 @@ impl Psp {
                 Err(error) => break Err(error),
             }
         };
+        self.cpu.end_batch(&self.memory, stepped.is_err());
         self.instructions = self.instructions.wrapping_add(count);
         if count != 0
             && let Some(kernel) = &mut self.kernel

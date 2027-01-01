@@ -4,11 +4,12 @@ use std::io::{self, Read, Seek, SeekFrom};
 
 #[link(wasm_import_module = "sol")]
 unsafe extern "C" {
-    fn read_disc(offset: u32, dest: *mut u8, len: usize);
+    fn read_disc(offset: f64, dest: *mut u8, len: usize);
 }
 
+#[derive(Debug)]
 pub struct WorkerDisc {
-    len: u32,
+    len: u64,
     at: u64,
 }
 
@@ -29,21 +30,24 @@ pub extern "C" fn cd_system(len: u32) -> i32 {
     if signature(0, b"SEGA SEGASATURN ") {
         return 1;
     }
-    i32::from(signature(boot, b"SEGA SEGAKATANA ")) * 2
+    if signature(boot, b"SEGA SEGAKATANA ") {
+        return 2;
+    }
+    if ps2::host::read_source(WorkerDisc::new(len), false).is_ok() { 3 } else { 0 }
 }
 
 impl WorkerDisc {
-    pub fn new(len: u32) -> Self {
-        Self { len, at: 0 }
+    pub fn new(len: impl Into<u64>) -> Self {
+        Self { len: len.into(), at: 0 }
     }
 }
 
 impl Read for WorkerDisc {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        let n = (u64::from(self.len).saturating_sub(self.at) as usize).min(buf.len());
+        let n = self.len.saturating_sub(self.at).min(buf.len() as u64) as usize;
         if n != 0 {
             // The import writes exactly this slice, synchronously, without re-entering the core.
-            unsafe { read_disc(self.at as u32, buf.as_mut_ptr(), n) };
+            unsafe { read_disc(self.at as f64, buf.as_mut_ptr(), n) };
             self.at += n as u64;
         }
         Ok(n)
@@ -55,7 +59,7 @@ impl Seek for WorkerDisc {
         self.at = match pos {
             SeekFrom::Start(at) => Some(at),
             SeekFrom::Current(delta) => self.at.checked_add_signed(delta),
-            SeekFrom::End(delta) => u64::from(self.len).checked_add_signed(delta),
+            SeekFrom::End(delta) => self.len.checked_add_signed(delta),
         }.ok_or(io::ErrorKind::InvalidInput)?;
         Ok(self.at)
     }

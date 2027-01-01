@@ -13,7 +13,7 @@
 // frames, and the worker runs them while each still ends within most of a refresh (worker.ts), so a
 // machine too slow for more goes on as it did.
 
-import { Pad } from './core.ts';
+import { Pad, streamed } from './core.ts';
 import type { Input, Poll } from './input.ts';
 import { Pace } from './pace.ts';
 import { Stylus } from './stylus.ts';
@@ -164,7 +164,7 @@ export class Session {
     try {
       const localProgress = !session.room || (session.room.seat === 0 && options.hostProgress);
       const [rom, media, sram, state] = await Promise.all([
-        game.system === 'gamecube' || game.system === 'dc' ? store.storedImage(game.id) : store.rom(game.id),
+        streamed(game.system) ? store.storedImage(game.id) : store.rom(game.id),
         game.system === 'snes' || game.system === 'sgb' ? store.media(game.id) : undefined,
         localProgress ? store.sram(game.id) : undefined,
         localProgress && options.quickResume ? store.resumeState(game.id) : undefined,

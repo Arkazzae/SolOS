@@ -12,6 +12,11 @@ Super Nintendo accepts `.sfc`, `.smc`, `.swc`, `.fig`, Sufami Turbo (`.st`) and 
 This experimental port can run well below real time. Each game has its own 251-block
 card per profile. Use single-disc images. Import requires enough memory to read the file.
 
+[PlayStation 2](../docs/ps2.md) accepts ISO, CHD and ELF, [PSP](../docs/psp.md) accepts UMD ISO
+and [original Xbox](../docs/xbox.md) accepts XBE, ISO and XISO. All three are experimental
+and support manual states and Quick Resume. Large disc imports need free browser storage.
+Slow games can have audio gaps. See the system guides for controls and save formats.
+
 [Dreamcast](../docs/dreamcast.md) (experimental) accepts GD-ROM CHD v5 and bootable single-track ISO.
 Games may run slowly with gaps in the audio. Each game has a 128 KiB VMU per profile.
 Loading a slot or Quick Resume also restores the VMU from that point.

@@ -51,6 +51,9 @@ const IDENTITY: Readonly<Record<SystemId, Identity>> = {
     hue: '#844b80',
     epic: { en: 'Dual Screen', pl: 'Podwójny Ekran' },
   },
+  ps2: { hue: '#244b94', epic: { en: 'The Blue Two', pl: 'Niebieska Dwójka' } },
+  psp: { hue: '#336789', epic: { en: 'PlayStation in Your Pocket', pl: 'PlayStation w Kieszeni' } },
+  xbox: { hue: '#327339', epic: { en: 'The Green X', pl: 'Zielony Iks' } },
   dc: {
     hue: '#a74942',
     epic: { en: 'The Last Sega', pl: 'Ostatnia Sega' },

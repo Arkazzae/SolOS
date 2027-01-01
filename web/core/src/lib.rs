@@ -166,6 +166,24 @@ pub unsafe extern "C" fn open_nds(ptr: *mut u8, len: usize) -> i32 {
     power_on(|_| Ok(Box::new(cores::nds::Nds::new(rom)?)))
 }
 
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn open_ps2(len: f64) -> i32 {
+    power_on(|_| Ok(Box::new(cores::ps2::PlayStation2::new(disc::WorkerDisc::new(len as u64))?)))
+}
+
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn open_psp(len: f64) -> i32 {
+    power_on(|_| Ok(Box::new(cores::psp::Portable::new(disc::WorkerDisc::new(len as u64))?)))
+}
+
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn open_xbox(len: f64) -> i32 {
+    power_on(|_| Ok(Box::new(cores::xbox::Xbox::new(disc::WorkerDisc::new(len as u64))?)))
+}
+
 /// Open the PS1 disc exposed by this worker's read_disc import.
 #[cfg(target_arch = "wasm32")]
 #[unsafe(no_mangle)]
@@ -308,7 +326,11 @@ pub extern "C" fn sample_hz() -> u32 {
 /// The whole machine, for Quick Resume: its length, the bytes at out.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn save_state() -> usize {
-    with(|m| put_out(&m.core.save_state()))
+    // Keep ownership of the serialized buffer. A second copy can cost over 64 MiB.
+    let state = with(|m| m.core.save_state());
+    let len = state.len();
+    OUT.set(state);
+    len
 }
 
 /// Puts the machine back as a save state has it: 0, or -1 and why at out.

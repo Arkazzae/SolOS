@@ -41,6 +41,7 @@
   const acts = $derived.by<Act[]>(() => {
     if (!game) return [];
     const { id } = game;
+    const discSave = ['ps2', 'psp', 'xbox'].includes(game.system);
     const resume = game.resume && prefs.quickResume;
     return [
       { key: 'play', icon: 'play', label: resume ? t.resume : t.play, run: () => void startGame(id) },
@@ -50,8 +51,8 @@
       } } satisfies Act] : []),
       ...(resume ? [{ key: 'over', icon: 'restart', label: t.startOver, line: t.startOverLine, run: () => void startOver(id) } satisfies Act] : []),
       { key: 'fav', icon: game.fav ? 'star' : 'starLine', label: t.favourite, line: t.favouritesLine, run: () => void toggleFav(id) },
-      { key: 'down', icon: 'download', label: t.downloadSave, line: t.downloadSaveLine, run: () => void downloadSave(id) },
-      { key: 'up', icon: 'upload', label: t.uploadSave, line: t.uploadSaveLine, run: () => void uploadSave(id) },
+      { key: 'down', icon: 'download', label: t.downloadSave, line: discSave ? t.exportDiscSave : t.downloadSaveLine, run: () => void downloadSave(id) },
+      { key: 'up', icon: 'upload', label: t.uploadSave, line: discSave ? t.importDiscSave : t.uploadSaveLine, run: () => void uploadSave(id) },
       { key: 'remove', icon: 'trash', label: t.removeGame, line: t.removeGameLine, danger: true, run: () => void removeGame(id) },
     ];
   });

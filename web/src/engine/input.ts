@@ -105,8 +105,13 @@ export class Input {
   system: SystemId | null = null;
 
   /** RT controls the stylus on DS, C-right on N64, R2 on PlayStation and R on Saturn, Dreamcast and GameCube. */
+  private get analogPad(): boolean {
+    return this.system === 'gamecube' || this.system === 'dc' || this.system === 'ps2'
+      || this.system === 'xbox' || this.system === 'psp';
+  }
+
   private get usesTriggers(): boolean {
-    return this.system === 'nds' || this.system === 'n64' || this.system === 'ps1' || this.system === 'saturn' || this.system === 'gamecube' || this.system === 'dc';
+    return this.system === 'nds' || this.system === 'n64' || this.system === 'ps1' || this.system === 'saturn' || this.analogPad;
   }
 
   private cKeys = 0;
@@ -143,9 +148,9 @@ export class Input {
     if (!this.playing || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === FAST_KEY) {
       this.fastKey = true;
-    } else if (this.system === 'gamecube' && C_KEYS[event.code]) {
+    } else if ((this.system === 'gamecube' || this.system === 'ps2' || this.system === 'xbox') && C_KEYS[event.code]) {
       this.cKeys |= C_KEYS[event.code]!;
-    } else if ((this.system === 'n64' || this.system === 'gamecube' || this.system === 'dc') && STICK_KEYS[event.code]) {
+    } else if ((this.system === 'n64' || this.analogPad) && STICK_KEYS[event.code]) {
       this.stickKeys |= STICK_KEYS[event.code]!;
     } else {
       const bit = KEYS[event.code];
@@ -167,7 +172,7 @@ export class Input {
   poll(): Poll {
     const pads = navigator.getGamepads().filter((pad): pad is Gamepad => pad !== null && pad.connected);
     const n64 = this.system === 'n64' && this.playing;
-    const analog = (this.system === 'gamecube' || this.system === 'dc') && this.playing;
+    const analog = this.analogPad && this.playing;
     const held = pads.map((pad) => padBits(pad, n64, analog));
     const any = held.reduce((all, bits) => all | bits, 0);
     const pressed = any & ~this.before;

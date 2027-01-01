@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -85,6 +85,21 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
       [Pad.l2, 'L'], [Pad.r2, 'R'], [Pad.start, 'Start'],
     ],
   },
+  ps2: {
+    id: 'ps2', short: 'PS2', name: 'PlayStation 2', full: 'Sony PlayStation 2', extensions: ['iso', 'chd', 'elf'], players: 2,
+    buttons: [[Pad.south, '×'], [Pad.east, '○'], [Pad.west, '□'], [Pad.north, '△'],
+      [Pad.start, 'Start'], [Pad.select, 'Select'], [Pad.l1, 'L1'], [Pad.r1, 'R1'], [Pad.l2, 'L2'], [Pad.r2, 'R2']],
+  },
+  psp: {
+    id: 'psp', short: 'PSP', name: 'PSP', full: 'PlayStation Portable', extensions: ['iso'], players: 1,
+    buttons: [[Pad.south, '×'], [Pad.east, '○'], [Pad.west, '□'], [Pad.north, '△'],
+      [Pad.start, 'Start'], [Pad.select, 'Select'], [Pad.l1, 'L'], [Pad.r1, 'R']],
+  },
+  xbox: {
+    id: 'xbox', short: 'Xbox', name: 'Xbox', full: 'Microsoft Xbox', extensions: ['xbe', 'xiso', 'iso'], players: 1,
+    buttons: [[Pad.south, 'A'], [Pad.east, 'B'], [Pad.west, 'X'], [Pad.north, 'Y'],
+      [Pad.start, 'Start'], [Pad.select, 'Back'], [Pad.l1, 'White'], [Pad.r1, 'Black'], [Pad.l2, 'L'], [Pad.r2, 'R']],
+  },
   ps1: {
     id: 'ps1', short: 'PS1', name: 'PlayStation', full: 'PlayStation', extensions: ['chd', 'iso', 'bin', 'img'], players: 2,
     buttons: [[Pad.south, '×'], [Pad.east, '○'], [Pad.west, '□'], [Pad.north, '△'],
@@ -106,7 +121,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
@@ -127,6 +142,44 @@ export function extension(name: string): string {
   return dot < 0 ? '' : lower.slice(dot + 1);
 }
 
+/** Probe DVD and UMD images by range. Even a single Xbox disc can exceed 4 GiB. */
+export async function probeDisc(file: File): Promise<'xbox' | 'ps2' | 'psp' | null> {
+  const ext = extension(file.name);
+  const read = async (start: number, length: number) => new Uint8Array(await file.slice(start, start + length).arrayBuffer());
+  if (ext === 'chd') return detect(file.name, await read(0, 124)) === 'ps2' ? 'ps2' : null;
+  if (ext !== 'iso' && ext !== 'xiso') return null;
+  const block = 2048;
+  // Match the XDVDFS volume offsets used by xbox::image, including full DVD dumps.
+  for (const partition of [0, 0x0fd90000, 0x02080000, 0x18300000]) {
+    const at = partition + 32 * block;
+    if (at + block > file.size) continue;
+    const volume = await read(at, block);
+    if (matchAt(volume, 0, 'MICROSOFT*XBOX*MEDIA') && matchAt(volume, block - 20, 'MICROSOFT*XBOX*MEDIA')) return 'xbox';
+  }
+  // PS1 and PS2 share the PLAYSTATION system ID. Only a BOOT2 entry selects PS2.
+  const pvd = await read(16 * block, block);
+  if (pvd.length !== block || pvd[0] !== 1 || !matchAt(pvd, 1, 'CD001')) return null;
+  const extent = (bytes: Uint8Array, at: number, limit: number) => {
+    const record = new DataView(bytes.buffer, bytes.byteOffset + at);
+    return read(record.getUint32(2, true) * block, Math.min(record.getUint32(10, true), limit));
+  };
+  const root = await extent(pvd, 156, 1024 * 1024);
+  const decoder = new TextDecoder();
+  for (let at = 0; at < root.length;) {
+    const len = root[at]!;
+    if (!len) {
+      at += block - at % block;
+      continue;
+    }
+    if (len < 34 || at + len > root.length || root[at + 32]! > len - 33) break;
+    const name = decoder.decode(root.subarray(at + 33, at + 33 + root[at + 32]!)).split(';')[0]!.toUpperCase();
+    if (name === 'PSP_GAME' || name === 'UMD_DATA.BIN') return 'psp';
+    if (name === 'SYSTEM.CNF' && /^\s*BOOT2\s*=/im.test(decoder.decode(await extent(root, at, 65536)))) return 'ps2';
+    at += len;
+  }
+  return null;
+}
+
 /** The console a file is a game for: by its header where it has one, else by its extension; null if
  * neither says. A Game Boy game made for the Color (alone or as well) is the Color's: the core runs it as
  * one. */
@@ -134,6 +187,8 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
   const ext = extension(name);
   if (ext === 'p8' || ext === 'p8.png') return 'pico8';
   if (ext === 'nds' || ext === 'srl') return 'nds';
+  if (ext === 'xbe') return matchAt(rom, 0, 'XBEH') ? 'xbox' : null;
+  if (ext === 'elf') return rom.length >= 52 && matchAt(rom, 0, '\x7fELF') && rom[18] === 8 && rom[19] === 0 ? 'ps2' : null;
   if (ext === 'iso' && rom.length % 2048 === 0 && matchAt(rom, 0, 'SEGA SEGAKATANA ')) return 'dc';
   if (ext === 'iso' || ext === 'gcm' || ext === 'rvz') {
     // RVZ stores the original disc header in the uncompressed metadata.
@@ -149,6 +204,7 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
     // CD and GD-ROM CHDs have 2448-byte units. The library probes the disc for Saturn and Dreamcast.
     if (rom.length < 124 || !matchAt(rom, 0, 'MComprHD')) return null;
     const header = new DataView(rom.buffer, rom.byteOffset, 124);
+    if (header.getUint32(12) === 5 && header.getUint32(60) === 2048) return 'ps2';
     return header.getUint32(12) === 5 && header.getUint32(60) === 2448 ? 'ps1' : null;
   }
   if (ext === 'iso' || ext === 'bin') {

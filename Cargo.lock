@@ -1400,10 +1400,13 @@ dependencies = [
  "nes",
  "pce",
  "pico8",
+ "ps2",
+ "psp",
  "psx",
  "saturn",
  "sms",
  "snes",
+ "xbox",
 ]
 
 [[package]]

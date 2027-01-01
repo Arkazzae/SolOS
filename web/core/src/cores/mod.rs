@@ -2,6 +2,7 @@
 //! sit on the console's own pad, and the picture a TV (or the handheld's
 //! screen) showed, as RGBA for the browser.
 
+pub(super) mod dc;
 pub(super) mod gamecube;
 mod gb;
 mod gba;
@@ -40,8 +41,8 @@ pub trait Core {
     /// Runs a frame with each player's buttons held (bits of crate::pad): a
     /// console with one pad takes the first player's.
     fn run_frame(&mut self, pads: [u32; 4]);
-    /// Extra stick and trigger axes for each GameCube controller.
-    fn gamecube_axes(&mut self, _players: u32, _axes: [u32; 4]) {}
+    /// Extra stick and trigger axes for GameCube and Dreamcast controllers.
+    fn pad_axes(&mut self, _players: u32, _axes: [u32; 4]) {}
     /// Touch coordinates relative to the DS's lower screen, or a release.
     fn stylus(&mut self, _at: Option<(u16, u16)>) {}
     /// The guest stopped, or the cartridge could not accept its save.
@@ -74,6 +75,7 @@ pub trait Core {
 /// console it is for, whichever shelf the page put it on.
 pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, String> {
     Ok(match sys {
+        "dc" => Box::new(dc::Dc::new(std::io::Cursor::new(rom.to_vec()))?),
         "gamecube" => Box::new(gamecube::GameCube::new(std::io::Cursor::new(rom.to_vec()))?),
         "n64" => Box::new(n64::N64::new(rom)?),
         "nds" => Box::new(nds::Nds::new(rom.to_vec())?),
@@ -153,7 +155,7 @@ mod tests {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "md", "pce", "pico8"] {
+        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "md", "pce", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

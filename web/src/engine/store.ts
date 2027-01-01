@@ -216,7 +216,7 @@ export async function add(file: File, selection: readonly File[] = []): Promise<
   let system = detect(file.name, rom);
   if (system === 'ps1' && extension(file.name) === 'chd') {
     const module = await WebAssembly.compile(await (await fetch(wasmUrl)).arrayBuffer());
-    if (await Machine.isSaturnDisc(module, rom)) system = 'saturn';
+    system = await Machine.cdSystem(module, rom);
   }
   if (!system) throw new Error('unknown');
   const files: Record<string, Uint8Array<ArrayBuffer>> = {};
@@ -256,7 +256,7 @@ export async function add(file: File, selection: readonly File[] = []): Promise<
   if (hasCatalog(system)) title.crc = cartridgeCrc(system, rom);
   await write(['roms', 'games'], (tx) => {
     // DS cards and disc images can exceed the serialized value limit. IndexedDB stores Blob data separately.
-    tx.objectStore('roms').put(system === 'nds' || system === 'ps1' || system === 'saturn' || system === 'gamecube' ? file.slice() : rom, id);
+    tx.objectStore('roms').put(system === 'nds' || system === 'ps1' || system === 'saturn' || system === 'gamecube' || system === 'dc' ? file.slice() : rom, id);
     if (hasFiles) tx.objectStore('roms').put(files, 'media/' + id);
     tx.objectStore('games').put(title);
   });

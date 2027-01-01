@@ -12,10 +12,24 @@ pub struct WorkerDisc {
     at: u64,
 }
 
-/// Inspect just the first sector of a CD on library import.
+/// Saturn identifies itself on the first sector. A GD-ROM boots from
+/// the last data track. Keep the existing PS1 fallback for other images.
 #[unsafe(no_mangle)]
-pub extern "C" fn is_saturn_disc(len: u32) -> i32 {
-    ::disc::is_saturn(WorkerDisc::new(len)) as i32
+pub extern "C" fn cd_system(len: u32) -> i32 {
+    let Ok(mut disc) = ::disc::cd_image(WorkerDisc::new(len)) else { return 0 };
+    let boot = disc.tracks().iter().rev().find(|t| !t.audio).map_or(0, |t| t.start);
+    let mut sector = [0; 2352];
+    let mut signature = |lba, magic: &[u8]| {
+        if !disc.read(lba, &mut sector) {
+            return false;
+        }
+        let start = if sector[15] == 2 { 24 } else { 16 };
+        sector[start..].starts_with(magic)
+    };
+    if signature(0, b"SEGA SEGASATURN ") {
+        return 1;
+    }
+    i32::from(signature(boot, b"SEGA SEGAKATANA ")) * 2
 }
 
 impl WorkerDisc {

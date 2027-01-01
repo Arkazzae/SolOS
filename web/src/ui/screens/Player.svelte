@@ -90,6 +90,7 @@
           session = started;
           session.stats = stats;
           if (session.resumed) toast(t.resumed, 'play');
+          else if (game.system === 'dc') toast(t.dcExperimental, 'warn');
           else if (game.system === 'gamecube') toast(t.gcExperimental, 'warn');
           opened();
         } catch (error) {

@@ -51,6 +51,10 @@ const IDENTITY: Readonly<Record<SystemId, Identity>> = {
     hue: '#844b80',
     epic: { en: 'Dual Screen', pl: 'Podwójny Ekran' },
   },
+  dc: {
+    hue: '#a74942',
+    epic: { en: 'The Last Sega', pl: 'Ostatnia Sega' },
+  },
   gamecube: {
     hue: '#554794',
     epic: { en: 'The Purple Cube', pl: 'Fioletowa Kostka' },

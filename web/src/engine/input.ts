@@ -30,13 +30,13 @@ export function keyFor(bit: number): string {
   return code ? code.replace(/^(Key|Digit)/, '').replace(/(Left|Right)$/, '') : '';
 }
 
-/** Fast forward while held: Tab, or a pad's RT outside DS, PS1, Saturn, GameCube and N64 games. */
+/** Fast forward while held: Tab, or a pad's RT outside DS, PS1, Saturn, Dreamcast, GameCube and N64 games. */
 const FAST_KEY = 'Tab';
 /** How far a stick goes before it is a direction. */
 const STICK = 0.5;
 
 /** A pad's buttons held, as bits (bit n is button n), with the right stick as C buttons on N64. */
-function padBits(pad: Gamepad, n64: boolean, gamecube: boolean): number {
+function padBits(pad: Gamepad, n64: boolean, analog: boolean): number {
   let bits = 0;
   pad.buttons.forEach((button, i) => {
     if (i < 17 && (button.pressed || button.value > 0.5)) bits |= 1 << i;
@@ -49,7 +49,7 @@ function padBits(pad: Gamepad, n64: boolean, gamecube: boolean): number {
     if (y > STICK) bits |= Pad.east;
     return bits;
   }
-  if (gamecube) return bits;
+  if (analog) return bits;
   const [x = 0, y = 0] = pad.axes;
   if (x < -STICK) bits |= Pad.left;
   if (x > STICK) bits |= Pad.right;
@@ -76,8 +76,8 @@ const C_KEYS: Readonly<Record<string, number>> = {
   KeyT: Pad.up, KeyG: Pad.down, KeyR: Pad.left, KeyY: Pad.right,
 };
 
-/** The two GameCube sticks are centred at 128. Up and right increase the value. */
-function gcStick(axes: readonly number[], at: number, keys: number): number {
+/** GameCube and Dreamcast sticks are centred at 128. Up and right increase the value. */
+function analogStick(axes: readonly number[], at: number, keys: number): number {
   const scale = (v: number) => Math.abs(v) < 0.12 ? 128 : Math.round(127.5 * (1 + Math.max(-1, Math.min(1, v))));
   const axis = (plus: number, minus: number, value: number) => scale(keys & (plus | minus)
     ? Number(!!(keys & plus)) - Number(!!(keys & minus)) : value);
@@ -85,9 +85,9 @@ function gcStick(axes: readonly number[], at: number, keys: number): number {
 }
 
 export interface Poll {
-  gc?: { players: number; axes: number[] };
+  analog?: { players: number; axes: number[] };
   sticks?: number[];
-  /** Each player's buttons held, including RT on the DS, PS1, Saturn, GameCube and N64; the keyboard in the first when it plays. */
+  /** Each player's buttons held, including RT on the DS, PS1, Saturn, Dreamcast, GameCube and N64; the keyboard in the first when it plays. */
   pads: number[];
   /** Fast forward held: Tab, or RT on any pad. */
   fast: boolean;
@@ -104,9 +104,9 @@ export class Input {
   private playing = false;
   system: SystemId | null = null;
 
-  /** RT controls the stylus on DS, C-right on N64, R2 on PlayStation and R on Saturn and GameCube. */
+  /** RT controls the stylus on DS, C-right on N64, R2 on PlayStation and R on Saturn, Dreamcast and GameCube. */
   private get usesTriggers(): boolean {
-    return this.system === 'nds' || this.system === 'n64' || this.system === 'ps1' || this.system === 'saturn' || this.system === 'gamecube';
+    return this.system === 'nds' || this.system === 'n64' || this.system === 'ps1' || this.system === 'saturn' || this.system === 'gamecube' || this.system === 'dc';
   }
 
   private cKeys = 0;
@@ -145,7 +145,7 @@ export class Input {
       this.fastKey = true;
     } else if (this.system === 'gamecube' && C_KEYS[event.code]) {
       this.cKeys |= C_KEYS[event.code]!;
-    } else if ((this.system === 'n64' || this.system === 'gamecube') && STICK_KEYS[event.code]) {
+    } else if ((this.system === 'n64' || this.system === 'gamecube' || this.system === 'dc') && STICK_KEYS[event.code]) {
       this.stickKeys |= STICK_KEYS[event.code]!;
     } else {
       const bit = KEYS[event.code];
@@ -167,26 +167,26 @@ export class Input {
   poll(): Poll {
     const pads = navigator.getGamepads().filter((pad): pad is Gamepad => pad !== null && pad.connected);
     const n64 = this.system === 'n64' && this.playing;
-    const gamecube = this.system === 'gamecube' && this.playing;
-    const held = pads.map((pad) => padBits(pad, n64, gamecube));
+    const analog = (this.system === 'gamecube' || this.system === 'dc') && this.playing;
+    const held = pads.map((pad) => padBits(pad, n64, analog));
     const any = held.reduce((all, bits) => all | bits, 0);
     const pressed = any & ~this.before;
     this.before = any;
     const mask = this.usesTriggers ? 0xffff : 0xffff & ~Pad.r2;
     const players = [0, 1, 2, 3].map((i) => (held[i] ?? 0) & mask);
     if (this.playing) players[0]! |= this.keys;
-    if (gamecube) {
+    if (analog) {
       // The main stick shares the N64 signed-byte layout. The C stick and analog
       // triggers need a second word. Preserve partial trigger travel on real pads.
-      const sticks = players.map((_, i) => (gcStick(pads[i]?.axes ?? [], 0, i === 0 ? this.stickKeys : 0) ^ 0x8080) << 16);
+      const sticks = players.map((_, i) => (analogStick(pads[i]?.axes ?? [], 0, i === 0 ? this.stickKeys : 0) ^ 0x8080) << 16);
       const axes = players.map((_, i) => {
         const pad = pads[i];
         const trigger = (bit: number, button: number) =>
           i === 0 && (this.keys & bit) ? 255 : Math.round(255 * (pad?.buttons[button]?.value ?? 0));
-        return gcStick(pad?.axes ?? [], 2, i === 0 ? this.cKeys : 0)
+        return analogStick(pad?.axes ?? [], 2, i === 0 ? this.cKeys : 0)
           | (trigger(Pad.l2, 6) << 16) | (trigger(Pad.r2, 7) << 24);
       });
-      return { pads: players, sticks, gc: { players: pads.length, axes }, fast: this.fastKey, pressed, held: any, connected: pads.length };
+      return { pads: players, sticks, analog: { players: pads.length, axes }, fast: this.fastKey, pressed, held: any, connected: pads.length };
     }
     if (n64) {
       const sticks = players.map((_, i) => n64Stick(pads[i]?.axes ?? [], i === 0 ? this.stickKeys : 0));

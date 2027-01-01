@@ -11,6 +11,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+dreamcast = { path = "../../cores/dreamcast" }
 gamecube = { path = "../../cores/gamecube" }
 disc = { path = "../../shared/disc" }
 psx = { path = "../../cores/psx" }

@@ -35,9 +35,9 @@ Each emulator core is a pure, I/O-free library crate. Give it a game and control
   <img src="docs/assets/consoles.png" alt="Eight consoles running in Sol OS for the browser" width="100%" />
 </p>
 
-`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, GameCube (experimental), PlayStation, Sega Saturn, PC Engine, and PICO-8 cores compiled to WebAssembly.
+`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, GameCube (experimental), Dreamcast (experimental), PlayStation, Sega Saturn, PC Engine, and PICO-8 cores compiled to WebAssembly.
 
-- **Your library stays yours.** Games, cartridge saves, PlayStation and GameCube memory cards, Quick Resume states, and player profiles live locally in your browser's IndexedDB storage. No accounts, no cloud lock-in.
+- **Your library stays yours.** Games, cartridge saves, PlayStation and GameCube memory cards, Dreamcast VMUs, Quick Resume states, and player profiles live locally in your browser's IndexedDB storage. No accounts, no cloud lock-in.
 - **Works offline as an app.** Installs as a PWA and keeps playing without a network connection.
 - **Two-player NES rooms.** Share an invite link or room code to play NES games together online. Both browsers run the game and synchronize over a Rust room server (Docker Compose or Cloudflare Durable Objects).
 - **Zero special server headers.** Does not require `SharedArrayBuffer`, COOP, or COEP. Any static HTTPS host works for solo play.
@@ -71,6 +71,7 @@ Every system lives in `cores/` as an independent library crate:
 | **Nintendo GameCube** (experimental) | `cores/gamecube`, `cores/gamecube-gl` | PowerPC interpreter, software GX, stereo audio, four controllers, memory cards and Quick Resume. Native builds also support JIT, GPU rendering and paired discs. | [docs/gamecube.md](docs/gamecube.md) |
 | **Nintendo 64** | `cores/n64` | Interpreter and ARM dynarecs (CPU & RSP), NEON vector unit, multithreaded software RDP, graphics/audio HLE; boots and plays Super Mario 64, Mario Kart 64, GoldenEye 007, Paper Mario, Ocarina of Time, and Donkey Kong 64 with sound and saves | [docs/n64.md](docs/n64.md) |
 | **PlayStation** | `cores/psx` | R3000A with 32-bit/64-bit ARM dynarec, GTE, threaded software GPU, SPU (XA and CD-DA), MDEC, DualShock, Multitap, memory cards, CHD discs, and a built-in BIOS | [docs/psx.md](docs/psx.md) |
+| **Sega Dreamcast** (experimental) | `cores/dreamcast` | GD-ROM CHD, SH-4, software PowerVR2, AICA audio, four controllers, a VMU per game and Quick Resume | [docs/dreamcast.md](docs/dreamcast.md) |
 | **Sega Saturn** (experimental) | `cores/saturn` | Dual SH-2 interpreters, software VDP1 and VDP2, SCSP audio, built-in BIOS, two digital pads, backup RAM and Quick Resume on console and in the browser | [docs/saturn.md](docs/saturn.md) |
 | **PlayStation Portable** (experimental) | `cores/psp`, `cores/psp-gl` | Native ISO playback, Allegrex CPU, 480×272 display, stereo audio, analog input and per-profile Memory Stick. Save in-game. Quick Resume is unavailable. | [docs/psp.md](docs/psp.md) |
 | **PICO-8** | `cores/pico8` | Compatible console with its own P8 Lua compiler, register VM, coroutines, metatables, GC, 4-channel synth, and pause menu; 200 of 200 test carts run and replay from save state | [docs/pico8.md](docs/pico8.md) |
@@ -78,7 +79,7 @@ Every system lives in `cores/` as an independent library crate:
 
 Common infrastructure lives in `shared/`:
 - `shared/savestate` for deterministic save states across cores
-- `shared/disc` for GameCube, PlayStation and Saturn discs
+- `shared/disc` for Dreamcast, GameCube, PlayStation and Saturn discs
 - `shared/m68k` for the Saturn sound processor
 - `shared/archive` for reading a cartridge kept inside a `.zip`, `.rar` or `.7z`
 - `shared/z80` shared between Master System, Game Gear, and Mega Drive

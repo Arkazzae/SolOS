@@ -12,6 +12,7 @@ type Row = readonly [key: string, what: string];
 /** A console's buttons and the keys that press them. */
 export function buttonKeys(system: System): Row[] {
   const keys: Row[] = system.buttons.map(([bit, label]) => [keyFor(bit), label] as const);
+  if (system.id === 'n64') keys.push(['I J K L', t.stick]);
   if (system.id === 'nds') keys.push(['1', t.moveStylus], ['3', t.tapStylus]);
   return keys;
 }

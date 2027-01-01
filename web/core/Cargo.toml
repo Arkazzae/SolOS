@@ -15,6 +15,7 @@ snes = { path = "../../cores/snes" }
 gb = { path = "../../cores/gb" }
 gba = { path = "../../cores/gba" }
 md = { path = "../../cores/md" }
+n64 = { path = "../../cores/n64" }
 nds = { path = "../../cores/nds" }
 nes = { path = "../../cores/nes" }
 pce = { path = "../../cores/pce" }

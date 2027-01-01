@@ -5,6 +5,7 @@
 mod gb;
 mod gba;
 mod md;
+mod n64;
 pub(super) mod nds;
 mod nes;
 mod pce;
@@ -68,6 +69,7 @@ pub trait Core {
 /// console it is for, whichever shelf the page put it on.
 pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, String> {
     Ok(match sys {
+        "n64" => Box::new(n64::N64::new(rom)?),
         "nds" => Box::new(nds::Nds::new(rom.to_vec())?),
         "snes" | "sgb" => return snes::open(sys, rom, files),
         "nes" => Box::new(nes::Nes::new(rom)?),
@@ -143,7 +145,7 @@ mod tests {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "nds", "md", "pce", "pico8"] {
+        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "md", "pce", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

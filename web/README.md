@@ -5,7 +5,7 @@ driven by a pad or the keyboard. Players add their own game files; games, saves 
 browser. Two-player NES rooms relay pad input and temporary emulator snapshots. Once loaded, the page works offline and can be installed as an app.
 
 Consoles: NES (`.nes`), Mega Drive (`.md`, `.gen`, `.smd`, `.bin`), Master System (`.sms`), Game Gear (`.gg`),
-Game Boy (`.gb`), Super Game Boy (`.sgb`), Game Boy Color (`.gbc`, `.cgb`), Game Boy Advance (`.gba`), Nintendo DS (`.nds`, `.srl`), PC Engine / TurboGrafx-16 HuCards (`.pce`) and PICO-8 (`.p8`, `.p8.png`).
+Game Boy (`.gb`), Super Game Boy (`.sgb`), Game Boy Color (`.gbc`, `.cgb`), Game Boy Advance (`.gba`), Nintendo DS (`.nds`, `.srl`), Nintendo 64 (`.z64`, `.n64`, `.v64`, `.u64`), PC Engine / TurboGrafx-16 HuCards (`.pce`) and PICO-8 (`.p8`, `.p8.png`).
 Super Nintendo accepts `.sfc`, `.smc`, `.swc`, `.fig`, Sufami Turbo (`.st`) and Satellaview (`.bs`).
 
 Select the game and any extra files together. For `Title.st`, add `sufami.rom` and optionally a
@@ -142,6 +142,10 @@ built from this repository. Add both files, open one and hold Z to change the sc
 The menus follow a pad (A chooses, B goes back, LB/RB change section) and the keyboard stands in for it. In a
 game the keyboard is the first player's pad, its buttons where they sit on the console's own pad (Settings ›
 Pads and keyboard lists them for every console):
+
+On [Nintendo 64](../docs/n64.md) the left stick moves and the right stick presses the C buttons.
+Use I/J/K/L for the stick and the arrows for the D-pad. Z and A press A and B, 1 presses Z,
+Q and W press L and R, and Shift/X/S/3 press C up/down/left/right. Tab fast-forwards.
 
 On [Nintendo DS](../docs/nds.md) press or drag on the lower screen with a mouse, pen or finger.
 Hold LT and use the D-pad to move the stylus, then press RT to touch. On the keyboard use

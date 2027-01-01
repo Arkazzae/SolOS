@@ -471,25 +471,6 @@ impl Vu {
         if w >> 26 != 18 || (w >> 21) & 31 < 16 {
             return Err(unsupported(w, true));
         }
-        let saved = self.clone();
-        let saved_peer = peer.as_deref().cloned();
-        match self.macro_inner(w, data, peer.as_deref_mut()) {
-            Ok(e) => Ok(e),
-            Err(e) => {
-                *self = saved;
-                if let (Some(peer), Some(saved_peer)) = (peer, saved_peer) {
-                    *peer = saved_peer;
-                }
-                Err(e)
-            }
-        }
-    }
-    fn macro_inner(
-        &mut self,
-        w: u32,
-        data: &mut [u8],
-        peer: Option<&mut Vu>,
-    ) -> Result<Effects, VuError> {
         let begin = self.cycle;
         let mut e = Effects::default();
         let op = w & 63;
@@ -505,10 +486,24 @@ impl Vu {
                 return Err(unsupported(w, false));
             }
             let lower = 0x8000_0000 | (w & 0x01ff_ffff);
-            self.wait_inputs(self.lower_inputs(lower)?, lower);
+            let inputs = self.lower_inputs(lower)?;
+            // Lower instructions can still fault on a memory or peer
+            // access after waiting for their operands. Only these need
+            // to snapshot the pipelines and pending flags for rollback.
+            let saved = self.clone();
+            let saved_peer = peer.as_deref().cloned();
+            self.wait_inputs(inputs, lower);
             let source = self.lower_sources(lower);
-            self.lower(lower, data, peer, source, &mut e)?;
+            if let Err(error) = self.lower(lower, data, peer.as_deref_mut(), source, &mut e) {
+                *self = saved;
+                if let (Some(peer), Some(saved_peer)) = (peer, saved_peer) {
+                    *peer = saved_peer;
+                }
+                return Err(error);
+            }
         } else {
+            // As in decode_pair, upper_inputs rejects every unsupported
+            // encoding before any stall or flag retirement can occur.
             self.wait_inputs(
                 Inputs {
                     vf: Self::upper_inputs(w)?.0,
@@ -643,9 +638,10 @@ impl Vu {
             },
             lower,
         );
-        // LQ reads only a VI base, so it needs no snapshot of the old VF pair.
-        let load = !pair.skip_lower && lower >> 25 == 0 && self.unit == 1 && data.len() == 0x4000;
-        let source = if pair.skip_lower || load {
+        // With full VU1 RAM, LQ/SQ always wrap within the data slice.
+        // LQ needs only a VI base. SQ reads its source before the upper write.
+        let quad = !pair.skip_lower && lower >> 26 == 0 && self.unit == 1 && data.len() == 0x4000;
+        let source = if pair.skip_lower || (quad && lower >> 25 == 0) {
             [0; 2]
         } else {
             self.lower_sources(lower)
@@ -659,11 +655,26 @@ impl Vu {
         }
         if upper >> 31 != 0 {
             self.vi[21] = lower;
-        } else if load {
+        } else if quad {
             let (ft, fs, _, mask) = fields(lower);
-            let address = self.read_vi(fs).wrapping_add(signed11(lower) as u16) as usize & 1023;
-            let value = self.load_quad(DataTarget::Memory(address * 16), data, None);
-            self.write_vf(ft, value, mask);
+            let store = lower >> 25 == 1;
+            let base = self.read_vi(if store { ft } else { fs });
+            let at = (base.wrapping_add(signed11(lower) as u16) as usize & 1023) * 16;
+            if store {
+                if mask == 15 {
+                    data[at..at + 16].copy_from_slice(&source[0].to_le_bytes());
+                } else {
+                    self.store_quad(DataTarget::Memory(at), data, None, lanes(source[0]), mask);
+                }
+            } else if ft != 0 {
+                let value = u128::from_le_bytes(data[at..at + 16].try_into().unwrap());
+                if mask == 15 {
+                    self.vf_writes[self.cycle as usize & 3] |= vf_mask(ft, mask);
+                    self.vf[ft] = value;
+                } else {
+                    self.write_vf(ft, lanes(value), mask);
+                }
+            }
         } else if !pair.skip_lower {
             self.lower(lower, data, peer, source, &mut e)?;
         }

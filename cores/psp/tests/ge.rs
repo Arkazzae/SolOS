@@ -1190,6 +1190,42 @@ fn swizzled_indexed_texture_uses_loaded_clut_snapshot() {
 }
 
 #[test]
+fn clut8_follows_loads_format_changes_and_context_restores() {
+    let mut ge = Ge::new();
+    let mut memory = Memory::new();
+    memory.write_u8(TEXTURE, 1).unwrap();
+    words(&mut memory, PALETTE, &[0xff0000ff, 0xff00ff00]);
+    let mut data = textured_vertex(0, 0, 0, 0);
+    data.extend(textured_vertex(1, 1, 1, 1));
+    memory.load(VERTICES, &data).unwrap();
+    let mut init = setup(3, 4, 4);
+    init.extend(texture_commands(5, 0, 0, 16));
+    init.extend([
+        command(0xb0, PALETTE),
+        command(0xb1, (PALETTE >> 8) & 0xf0000),
+        command(0xc5, 0xff03),
+        command(0xc4, 1),
+        command(0x12, TEXTURED_SPRITE),
+    ]);
+    execute(&mut ge, &mut memory, &init);
+    let draw = |ge: &mut Ge, m: &mut Memory| {
+        m.write_u32(VRAM_BASE, 0).unwrap();
+        execute(ge, m, &[command(0x01, VERTICES), command(0x04, (6 << 16) | 2)]);
+        rgb(m, 0, 0)
+    };
+    assert_eq!(draw(&mut ge, &mut memory), 0x00ff00);
+    memory.write_u32(PALETTE + 4, 0xffff0000).unwrap();
+    assert_eq!(draw(&mut ge, &mut memory), 0x00ff00);
+    execute(&mut ge, &mut memory, &[command(0xc4, 1)]);
+    assert_eq!(draw(&mut ge, &mut memory), 0xff0000);
+    let saved = ge.save_context();
+    execute(&mut ge, &mut memory, &[command(0xc5, 3)]);
+    assert_eq!(draw(&mut ge, &mut memory), 0x0000ff);
+    ge.restore_context(&saved);
+    assert_eq!(draw(&mut ge, &mut memory), 0xff0000);
+}
+
+#[test]
 fn blended_clut4_sprite_draws_from_its_combined_palette() {
     // A nearest CLUT4 sprite over a written frame, with the usual source-alpha blend and a DECAL
     // combine taking the texture's own alpha (a modulate would drop it to the vertex's, which the

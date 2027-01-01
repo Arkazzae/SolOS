@@ -2,6 +2,8 @@ use super::{Ge, GeError, HandedOff, SpriteBlend, SpriteDraw, Surface, TextureIma
 use crate::memory::{Memory, VRAM_BASE};
 use std::sync::Arc;
 
+#[path = "clear_strip.rs"]
+mod clear_strip;
 #[path = "patch.rs"]
 mod patch;
 #[path = "scene.rs"]
@@ -2885,6 +2887,15 @@ impl<'a> Pipeline<'a> {
         // a test compares it, a write books it. Where none of them is on, no interpolation feeds
         // anything and the pixels keep a stub.
         let depth_used = self.clear != 0 || self.tests.depth_test || self.tests.depth_write;
+        // A black fade only scales existing RGB. Stencil is untouched. Keep
+        // the original alpha interpolation even for three equal alphas: f32
+        // weights may sum to just under one, changing the truncated byte.
+        let t = &self.tests;
+        let fade = inverse.is_some() && self.format == 3 && shaded && !textured && gouraud
+            && !secondary_used && !fogged && !depth_used && !t.stencil && t.alpha_test.is_none()
+            && t.color_test.is_none() && t.logic.is_none() && t.write_mask & 0xff_ffff == 0
+            && self.blend.is_some_and(|blend| blend.alpha && blend.dest == 3)
+            && vertices.iter().all(|v| v.color[..3] == [0.0; 3]);
         let mut pixels = 0;
         for y in top..bottom {
             // The pixels whose centres the triangle covers, worked out exactly; on coordinates too large
@@ -2895,6 +2906,36 @@ impl<'a> Pipeline<'a> {
                 let py = f64::from(y) + 0.5;
                 [edge(b, c, px, py), edge(c, a, px, py), edge(a, b, px, py)]
             };
+            if fade && !xs.is_empty() {
+                let start = xs.start as usize;
+                let len = xs.len() * 4;
+                let bytes = match target {
+                    Target::Direct(memory) => {
+                        let addr = self.frame + ((y as usize * self.stride + start) * 4) as u32;
+                        memory.plain_row(addr, len)
+                    }
+                    Target::Band { band, .. } => {
+                        let at = ((y - band.top) as usize * band.width + start - band.left as usize) * 4;
+                        Some(&mut band.bytes[at..at + len])
+                    }
+                };
+                if let Some(bytes) = bytes {
+                    let inv = inverse.unwrap();
+                    pixels += xs.len() as u64;
+                    for (x, pixel) in xs.zip(bytes.chunks_exact_mut(4)) {
+                        if pixel[0] | pixel[1] | pixel[2] == 0 {
+                            continue;
+                        }
+                        let weights = row_edges(x).map(|value| (value * inv) as f32);
+                        let alpha: f32 = (0..3).map(|i| weights[i] * vertices[i].color[3]).sum();
+                        let scale = u16::from(255 - alpha as u8);
+                        for channel in &mut pixel[..3] {
+                            *channel = (u16::from(*channel) * scale / 255) as u8;
+                        }
+                    }
+                    continue;
+                }
+            }
             // On a span every edge value is an exact multiple of 1/256 and
             // its x step a multiple of 1/16. Stepping introduces no drift.
             let mut row = row_edges(xs.start);
@@ -3678,6 +3719,9 @@ impl<'a> Texture<'a> {
 
     fn plan(&self, fragment: &Fragment) -> SamplePlan {
         let lod = &self.lod;
+        if lod.max_level == 0 && lod.minify_linear == lod.magnify_linear {
+            return SamplePlan { level: 0, fraction: 0, linear: lod.minify_linear };
+        }
         let detail = match lod.mode {
             0 => lod.bias + log16(fragment.gradient),
             2 => lod.bias + (lod.slope - log16(fragment.reciprocal_w)),
@@ -3913,8 +3957,12 @@ impl<'a> Texture<'a> {
 
     /// A CLUT4 or CLUT8 level's colors by raw texel, decoded on first use (None where `decode_clut` fails).
     fn palette(&self, level: usize) -> &[Option<Color>] {
-        self.palettes[level]
-            .get_or_init(|| (0..1u32 << self.bits).map(|raw| self.decode_clut(raw, level).ok()).collect())
+        let palette = if level == 0 && self.format == 5 {
+            &self.ge.clut8
+        } else {
+            &self.palettes[level]
+        };
+        palette.get_or_init(|| (0..1u32 << self.bits).map(|raw| self.decode_clut(raw, level).ok()).collect())
     }
 
     /// `decode` of a CLUT format, from the registers and the CLUT.
@@ -4468,6 +4516,20 @@ impl Ge {
         if self.renderer_pending() {
             self.renderer_flush(memory)?;
         }
+        if primitive == 4 && pipeline.clear != 0
+            && let Some(written) = pipeline.clear_strip(memory, &vertices)?
+        {
+            self.sprite_scratch = scratch;
+            self.advance_vertices(&layout, count);
+            self.stats.draw_calls += 1;
+            self.stats.primitives += (count - 2) as u64;
+            self.stats.pixels += written;
+            if let (Some(signature), Some(started)) = (signature, started) {
+                let entry = self.state_stats.entry(format!("fill {signature}")).or_default();
+                *entry = (entry.0 + 1, entry.1 + written, entry.2 + started.elapsed().as_nanos() as u64);
+            }
+            return Ok(());
+        }
         // A triangle batch over a region with enough pixels for the cores: its rows staged on the
         // bands, worked out on each on its own, and written back in order, the same pixels.
         if self.draw_threads > 1 && matches!(primitive, 3..=5) && pipeline.banded_applies() {
@@ -4790,6 +4852,95 @@ mod tests {
             uv: [0.0; 2],
             tex_q: 1.0,
             fog: 0.0,
+        }
+    }
+
+    fn rgba_screen() -> Ge {
+        let mut ge = Ge::new();
+        ge.registers[0x50] = 1;
+        ge.registers[0xd2] = 3;
+        ge.registers[0x9d] = 96;
+        ge.registers[0x9e] = 0x10_0000;
+        ge.registers[0x9f] = 96;
+        ge.registers[0xd4] = 5 | (7 << 10);
+        ge.registers[0x16] = 76 | (54 << 10);
+        ge.registers[0xd5] = ge.registers[0x16];
+        ge
+    }
+
+    #[test]
+    fn strip_fill_matches_triangles_with_scissor_stencil_and_translated_depth() {
+        let mut ge = rgba_screen();
+        let mut memory = Memory::new();
+        let mut reference = Memory::new();
+        let mut strip = Vec::new();
+        for x in [0, 16, 48, 80] {
+            for y in [0, 64] {
+                let mut v = corner(x as f32, y as f32);
+                v.position[2] = 65535.0;
+                v.color = [12.0, 73.0, 255.0, 101.0];
+                strip.push(v);
+            }
+        }
+        for (clear, translation) in [(0x501, 0), (0x701, 512), (0x301, 1024), (0x501, 4096)] {
+            ge.registers[0xd3] = clear;
+            let p = Pipeline::new(&ge, &memory, true).unwrap();
+            for m in [&mut memory, &mut reference] {
+                m.set_edram_translation_width(translation).unwrap();
+                m.fill(p.frame, 96 * 64 * 4, 33).unwrap();
+                m.fill(p.depth, 96 * 64 * 2, 1).unwrap();
+            }
+            let pixels = p.triangles_into(&mut Target::Direct(&mut reference), &strip, 4, 0..64).unwrap();
+            assert_eq!(pixels, 72 * 48);
+            assert_eq!(p.clear_strip(&mut memory, &strip).unwrap(), Some(pixels));
+            for (addr, len) in [(p.frame, 96 * 64 * 4), (p.depth, 96 * 64 * 2)] {
+                assert_eq!(memory.read_copy(addr, len).unwrap(), reference.read_copy(addr, len).unwrap());
+            }
+        }
+        let p = Pipeline::new(&ge, &memory, true).unwrap();
+        let before = memory.write_generation();
+        strip[7].position[0] -= 0.5;
+        assert_eq!(p.clear_strip(&mut memory, &strip).unwrap(), None);
+        strip[7].position[0] += 0.5;
+        strip[7].color[2] -= 1.0;
+        assert_eq!(p.clear_strip(&mut memory, &strip).unwrap(), None);
+        strip[7].color[2] += 1.0;
+        ge.registers[0x9e] = 0;
+        let overlap = Pipeline::new(&ge, &memory, true).unwrap();
+        assert_eq!(overlap.clear_strip(&mut memory, &strip).unwrap(), None);
+        assert_eq!(memory.write_generation(), before);
+    }
+
+    #[test]
+    fn black_fades_match_per_pixel_alpha_rounding_in_direct_and_banded_draws() {
+        let mut ge = rgba_screen();
+        ge.set_draw_threads(3);
+        ge.registers[0x21] = 1;
+        ge.registers[0xdf] = 0x32;
+        let mut memory = Memory::new();
+        let mut vertices = [corner(1.0, 58.0), corner(79.9375, 58.0), corner(79.9375, 2.0), corner(1.0, 2.0)];
+        let input: Vec<u8> = (0..96 * 64).flat_map(|i| [255, i as u8, 217, (i >> 2) as u8]).collect();
+        for alphas in [[255.0; 4], [3.0, 200.0, 255.0, 9.0]] {
+            for (v, alpha) in vertices.iter_mut().zip(alphas) {
+                v.color[3] = alpha;
+            }
+            let mut draw = |reference: bool, banded: bool| {
+                memory.load(VRAM_BASE, &input).unwrap();
+                // An always-passing alpha test forces the general pixel pipeline.
+                ge.registers[0x22] = u32::from(reference);
+                ge.registers[0xdb] = 1;
+                let p = Pipeline::new(&ge, &memory, true).unwrap();
+                let pixels = if banded {
+                    ge.draw_banded(&p, &mut memory, &vertices, 5, p.bounds).unwrap()
+                } else {
+                    p.triangles_into(&mut Target::Direct(&mut memory), &vertices, 5, 0..64).unwrap()
+                };
+                assert_eq!(pixels, 72 * 48);
+                memory.read_copy(VRAM_BASE, input.len()).unwrap()
+            };
+            let expected = draw(true, false);
+            assert_eq!(draw(false, false), expected);
+            assert_eq!(draw(false, true), expected);
         }
     }
 

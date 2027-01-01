@@ -53,3 +53,37 @@ PSP_FF1_ISO=/path/to/ff1.iso cargo test --release -p solhost --bin solhost psp_f
 PSP_TK6_ISO=/path/to/tekken-6.iso PSP_TK6_PACED=900 \
   cargo test --release -p solhost --bin solhost psp_tekken6 -- --ignored --nocapture
 ```
+
+## Reproducing the software renderer measurements
+
+God of War: Chains of Olympus repeatedly clears colour and depth with strips of adjacent
+rectangles, draws small indexed textures and blends a black overlay. The renderer fills rows
+directly when interpolation is exact, retains the decoded base CLUT8 palette across draws
+and skips the RGB calculation for black destination pixels during a black fade.
+
+On a shared x86-64 Linux server, three runs per build on the same four CPU cores gave the
+following wall times for the opening 250 million instruction budget. Both builds reached
+756,111 µs of guest time at PC `0x0899aa70`. The median improved by 3.2×. This section of
+the game still runs below real time.
+
+| Build | Wall times in seconds | Median |
+|---|---|---|
+| `418d15c` | 12.00, 13.41, 14.23 | 13.41 s |
+| Optimized software renderer | 4.00, 4.19, 4.58 | 4.19 s |
+
+Use the same disc, toolchain and CPU affinity for both revisions. Build before timing and
+create a fresh Memory Stick for each run. Set `ISO` to the path to the unpacked UMD image.
+
+```sh
+CARGO_PROFILE_RELEASE_DEBUG=1 cargo build --locked --release -p psp --example run-psp
+run=$(mktemp -d)
+mkdir "$run/stick"
+time PSP_GE_THREADS=4 target/release/examples/run-psp --hle --host-dialogs \
+  --memory-stick "$run/stick" "$ISO" 250000000
+```
+
+For a separate correctness check, add `--capture-frames "$run/lcd" --capture-interval-ms 17`
+and `--audio "$run/sound.wav"` before the disc path, and use a budget of 420 million.
+Compare the two LCD directories with `diff -qr`, the WAV files with `cmp` and the printed
+emulated time, instruction count and registers. Set `PSP_GE_STATES=1` on a separate run to
+see where the renderer spends time.

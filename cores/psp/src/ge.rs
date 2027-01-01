@@ -252,6 +252,9 @@ pub struct Ge {
     index_address: u32,
     clut: [u8; 2048],
     palette_version: u64,
+    /// The base CLUT8 level depends only on the loaded bytes and CLUTFORMAT.
+    /// Small triangle fans often share it across hundreds of draws.
+    clut8: std::sync::OnceLock<Box<[Option<[u8; 4]>]>>,
     lists: BTreeMap<u32, DisplayList>,
     queue: VecDeque<u32>,
     next_id: u32,
@@ -407,6 +410,7 @@ impl Ge {
             index_address: 0,
             clut: [0; 2048],
             palette_version: 0,
+            clut8: Default::default(),
             lists: BTreeMap::new(),
             queue: VecDeque::new(),
             next_id: 0,
@@ -703,6 +707,7 @@ impl Ge {
     }
 
     pub fn restore_context(&mut self, context: &[u32; 512]) {
+        self.clut8.take();
         for (register, &value) in self.registers.iter_mut().zip(&context[..256]) {
             *register = value & 0x00ff_ffff;
         }
@@ -927,6 +932,9 @@ impl Ge {
         let value = word & 0x00ff_ffff;
         let pc = self.current_pc;
         let mut next = pc.wrapping_add(4);
+        if command == 0xc5 && self.registers[command] != value {
+            self.clut8.take();
+        }
         self.registers[command] = value;
         match command {
             0x00 | 0x0f | 0x10 | 0x12 | 0xff => {}
@@ -1122,6 +1130,7 @@ impl Ge {
                 let size = (value as usize & 63) * 32;
                 if size != 0 {
                     memory.read_into(address, &mut self.clut[..size])?;
+                    self.clut8.take();
                     self.palette_version = self.palette_version.wrapping_add(1);
                 }
             }

@@ -1308,6 +1308,7 @@ dependencies = [
  "md",
  "nds",
  "nes",
+ "pce",
  "pico8",
  "sms",
  "snes",

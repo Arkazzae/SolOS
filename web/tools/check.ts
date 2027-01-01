@@ -1,17 +1,18 @@
 // Runs games in the WebAssembly build of web/core under Node, through the same wrapper the page uses
 // (src/engine/core.ts), and natively (core/examples/check.rs), and compares a hash of every frame's
 // picture and sound: the browser's machine must be the PC's bit for bit. Without games given it runs the
-// cores' test ROMs that are fetched (cores/*/tests/roms/fetch.sh), the Sega cores' diagnostic cartridges and a
+// cores' test ROMs that are fetched (cores/*/tests/roms/fetch.sh), the Sega and PC Engine diagnostic cartridges and a
 // PICO-8 cartridge from the repository.
 //
 //     pnpm check                        the test ROMs, 600 frames each
 //     pnpm check -- nes=game.nes 1800   one game, 1800 frames
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { huCard } from './hucard.ts';
 import { Machine, Pad } from '../src/engine/core.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -24,7 +25,10 @@ const mdRom = join(scratch, 'sol-md.md');
 const smsRom = join(scratch, 'sol-sms.sms');
 const ggRom = join(scratch, 'sol-gg.gg');
 
+const pceRom = join(scratch, 'sol.pce');
+
 const DEFAULT_GAMES = [
+  `pce=${pceRom}`,
   'snes=cores/snes/tests/roms/object-dropout-test.sfc',
   'sgb=cores/gb/tests/roms/game-boy-test-roms/same-suite/sgb/command_mlt_req.gb',
   'nes=cores/nes/tests/roms/nes-test-roms/ny2011/ny2011.nes',
@@ -104,6 +108,7 @@ const given = args
   .filter((arg) => arg.includes('='))
   .map((arg) => `${arg.slice(0, arg.indexOf('='))}=${resolve(arg.slice(arg.indexOf('=') + 1))}`);
 if (given.length === 0) {
+  writeFileSync(pceRom, huCard());
   execFileSync('cargo', ['run', '--release', '-q', '-p', 'md', '--example', 'make-test-rom', '--', mdRom], { cwd: root, stdio: 'inherit' });
   execFileSync('cargo', ['run', '--release', '-q', '-p', 'sms', '--example', 'make-sms-test-rom', '--', smsRom, ggRom], { cwd: root, stdio: 'inherit' });
 }

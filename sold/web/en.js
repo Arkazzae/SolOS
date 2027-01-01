@@ -6,6 +6,8 @@
 
 const EN_WEB = {
   'Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu.': 'Move the stylus with the sticks or hold LT and use the D-pad. Press RT to touch the screen.',
+  'Kieszonkowy Salon Gier': 'Pocket Arcade',
+  'Gry z kart HuCard.': 'HuCard games.',
   'Wgraj rozpakowany plik Nintendo DS (.nds lub .srl).': 'Upload an unpacked Nintendo DS file (.nds or .srl).',
   'po kodzie gry lub nazwie (No-Intro)': 'by game code or name (No-Intro)',
   'Zapisuj postęp w grze na karcie Memory Stick. Gry PSP w tym profilu korzystają ze wspólnej karty. Quick Resume i synchronizacja zapisów PSP z chmurą są niedostępne.': 'Save in the game to the Memory Stick. All PSP games in this profile share one card. Quick Resume and cloud sync for PSP saves are unavailable.',

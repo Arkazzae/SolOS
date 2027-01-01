@@ -45,7 +45,7 @@ const fn system(
 }
 
 /// The consoles the game host runs (host/src/core.rs CONSOLES), in their order.
-pub static SYSTEMS: [System; 13] = [
+pub static SYSTEMS: [System; 14] = [
     system("nes", "NES", "NES", "Ośmiobitowy Pionier", "Tu wszystko się zaczęło.", 0x964944, (256, 240), 288.0),
     system("snes", "SNES", "SNES", "Król 16 Bitów", "Złota era kartridży.", 0x715293, (256, 224), 152.0),
     system("md", "Mega Drive", "MD", "Błękitna Błyskawica", "Szybkość ponad wszystko.", 0x116b98, (320, 224), 288.0),
@@ -67,6 +67,10 @@ pub static SYSTEMS: [System; 13] = [
         partial: true,
         ..system("n64", "Nintendo 64", "N64", "Potęga 64 Bitów", "Cztery pady, jeden kanapowy turniej.", 0x2f7442, (320, 240), 152.0)
     },
+    System {
+        tables: false,
+        ..system("pce", "PC Engine", "PCE", "Kieszonkowy Salon Gier", "Gry z kart HuCard.", 0x216f68, (256, 240), 216.0)
+    },
     // A cartridge's picture is its box: 160x205.
     System {
         tables: false,
@@ -85,7 +89,7 @@ pub fn supports_states(sys: &str) -> bool {
 
 /// Each console's mark, the chip on its covers (solui's marks: its logo in one colour, white, cut down to what
 /// reads that small): the size it is drawn at, its file twice that.
-const MARKS: [(&str, (u16, u16)); 13] = [
+const MARKS: [(&str, (u16, u16)); 14] = [
     ("nes", (83, 20)),
     ("snes", (83, 14)),
     ("gb", (85, 16)),
@@ -94,6 +98,7 @@ const MARKS: [(&str, (u16, u16)); 13] = [
     ("ps1", (33, 26)),
     ("psp", (82, 14)),
     ("n64", (29, 26)),
+    ("pce", (72, 20)),
     ("pico8", (78, 14)),
     ("md", (81, 18)),
     ("sms", (70, 26)),

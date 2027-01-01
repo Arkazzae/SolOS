@@ -10,6 +10,15 @@ software of the [HuC](https://github.com/pce-devel/huc) toolchain and Peter Lemo
 
 ## Run a card
 
+In the browser, import a single `.pce` file. On the console put it in `games/pce/` or
+upload it through the web panel. The native host also accepts a cartridge in a ZIP, RAR
+or 7z archive. Both versions connect the first four multitap ports. On a keyboard Z is II,
+X is I, Enter is Run and Shift is Select.
+
+Quick Resume and the manual save slot capture the machine. A HuCard with battery RAM
+also has its own persistent save. The browser test uses a diagnostic HuCard with a boot
+counter and a pad-controlled backdrop to check both kinds of storage.
+
 From the workspace root:
 
 ```sh

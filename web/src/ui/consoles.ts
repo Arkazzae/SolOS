@@ -51,6 +51,10 @@ const IDENTITY: Readonly<Record<SystemId, Identity>> = {
     hue: '#844b80',
     epic: { en: 'Dual Screen', pl: 'Podwójny Ekran' },
   },
+  pce: {
+    hue: '#216f68',
+    epic: { en: 'Pocket Arcade', pl: 'Kieszonkowy Salon Gier' },
+  },
   pico8: {
     hue: '#8f4869',
     epic: { en: 'The Fantasy Console', pl: 'Fantazyjna Konsola' },

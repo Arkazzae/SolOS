@@ -1,6 +1,7 @@
 // The cases tools/browser-test.ts runs in a real browser: real IndexedDB transactions, the page's own
 // worker and module, and a tiny homebrew NES cartridge made here, which writes its battery RAM.
 
+import { huCard } from './hucard.ts';
 import { Pad } from '../src/engine/core.ts';
 import { touchPoint } from '../src/engine/stylus.ts';
 import { Input } from '../src/engine/input.ts';
@@ -165,6 +166,57 @@ async function segaCartridges(): Promise<void> {
     }
   }
   check(detect('empty.sms', new Uint8Array()) === null, 'an empty cartridge was accepted');
+}
+
+async function pcEngine(): Promise<void> {
+  const rom = huCard();
+  check(detect('empty.pce', new Uint8Array()) === null, 'empty HuCard accepted');
+  const prefixed = new Uint8Array(512 + rom.length);
+  prefixed.set(rom, 512);
+  const { game } = await store.add(new File([prefixed], 'diagnostic.PCE'));
+  check(game.system === 'pce', 'HuCard selected the wrong console');
+  const speaker = await Speaker.start();
+  try {
+    const first = await openSession(game, speaker);
+    try {
+      await drive(first.session, 150);
+      check(await first.session.saveSlot(), 'HuCard slot write failed');
+      await drive(first.session, 200, Pad.start);
+      check(!first.said.failed.length && await first.session.leave(), 'HuCard exit failed');
+    } finally {
+      first.done();
+    }
+    const ram = await store.sram(game.id);
+    check(ram?.length === 32768 && ram[0] === 1 && ram[1] === 0, 'boot count or Run bit lost');
+    const saved = await store.game(game.id);
+    check(saved?.resume && saved.shot, 'missing PC Engine resume');
+    const shot = await createImageBitmap(saved.shot);
+    const context = new OffscreenCanvas(1, 1).getContext('2d')!;
+    context.drawImage(shot, 0, 0);
+    check(shot.width === 256 && shot.height === 240 && context.getImageData(0, 0, 1, 1).data[0] === 255,
+      'Run did not turn the PC Engine picture red');
+    shot.close();
+    const next = await openSession(saved, speaker);
+    try {
+      check(next.session.resumed, 'HuCard did not resume');
+      await drive(next.session, 150);
+      check(await next.session.leave(), 'resumed HuCard exit failed');
+    } finally {
+      next.done();
+    }
+    const after = await store.sram(game.id);
+    check(after?.[0] === 1 && after[1] === 8, 'HuCard rebooted or stopped reading the pad');
+    const slot = await openSession(saved, speaker);
+    try {
+      check(await slot.session.loadSlot(), 'HuCard slot failed to load');
+      check(await slot.session.leave(), 'HuCard exit after slot load failed');
+    } finally {
+      slot.done();
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
 }
 
 // The host's two-colour DS cartridge. ARM9 sets red and blue backdrops, then both CPUs halt.
@@ -642,6 +694,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['transaction abort rejects and allows retry', abortedWrite],
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],
+    ['PC Engine HuCard, Run, SRAM, slot and Quick Resume', pcEngine],
     ['Nintendo DS import, two screens, touch, slot and resume', dsCartridge],
     ['SNES, Super Game Boy, Sufami Turbo and Satellaview import and resume', nintendoAdapters],
     ['worker retains uncommitted SRAM', uncommittedWorkerSave],

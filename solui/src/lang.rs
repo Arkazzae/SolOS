@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 843] = [
+pub static EN: [(&str, &str); 845] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -164,6 +164,7 @@ pub static EN: [(&str, &str); 843] = [
     ("Gry leżą w folderach konsol na dysku SOL, a „Jak dodać gry.txt” mówi, jakie pliki pasują do której konsoli. Plik w złym folderze albo w innym formacie konsola pomija.", "Games go in the consoles’ folders on the SOL drive, and “How to add games.txt” says which files each console takes. A file in the wrong folder or in another format is skipped."),
     ("Gry przez kartę SD", "Games through the SD card"),
     ("Gry z gwiazdką. Gwiazdkę dodaje X w przeglądarce gier.", "Games with a star. X in the game browser gives one a star."),
+    ("Gry z kart HuCard.", "HuCard games."),
     ("Gry z płyt UMD na szerokim ekranie.", "UMD games on a widescreen display."),
     ("Gry, biblioteka i chmura z przeglądarki na komputerze albo telefonie, w sieci domowej.", "Games, the library and the cloud from a browser on a computer or phone, on your home network."),
     ("Gry, które ich używają, wibrują konsolą i padami.", "Games that use it rumble the console and the pads."),
@@ -215,6 +216,7 @@ pub static EN: [(&str, &str); 843] = [
     ("Każdy po kolei naciska A: pierwszy będzie Graczem 1. Konsolę może wtedy dostać inny gracz.", "Each in turn presses A: the first is Player 1. The console itself can then go to another player."),
     ("Kieszonkowa Tęcza", "Pocket Rainbow"),
     ("Kieszonkowy Rywal", "The Pocket Rival"),
+    ("Kieszonkowy Salon Gier", "Pocket Arcade"),
     ("Kieszonkowy Tytan", "Pocket Titan"),
     ("Kineskop CRT", "CRT TV"),
     ("Kineskop CRT · linie i luminofor telewizora", "CRT TV · television scanlines and phosphor"),

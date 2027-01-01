@@ -37,13 +37,13 @@ fn be64(data: &[u8], at: usize) -> u64 {
 }
 
 /// A GameCube disc image opened read-only.
-pub struct Disc {
-    file: File,
+pub struct Disc<R = File> {
+    file: R,
     size: u64,
     rvz: Option<Rvz>,
 }
 
-impl std::fmt::Debug for Disc {
+impl<R> std::fmt::Debug for Disc<R> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Disc")
             .field("size", &self.size)
@@ -55,8 +55,15 @@ impl std::fmt::Debug for Disc {
 impl Disc {
     /// Opens an ISO/GCM or an RVZ, told apart by their contents.
     pub fn open(path: impl AsRef<Path>) -> io::Result<Disc> {
-        let mut file = File::open(path)?;
-        let length = file.metadata()?.len();
+        Disc::from_reader(File::open(path)?)
+    }
+}
+
+impl<R: Read + Seek> Disc<R> {
+    /// A seekable image, including a disc held in a browser worker.
+    pub fn from_reader(mut file: R) -> io::Result<Self> {
+        let length = file.seek(SeekFrom::End(0))?;
+        file.rewind()?;
         let mut head = [0u8; 0x48];
         let got = read_up_to(&mut file, &mut head)?;
         let (size, rvz) = if got >= 4 && &head[..4] == b"RVZ\x01" {
@@ -110,7 +117,7 @@ impl Disc {
     }
 }
 
-fn read_up_to(file: &mut File, out: &mut [u8]) -> io::Result<usize> {
+fn read_up_to(file: &mut (impl Read + Seek), out: &mut [u8]) -> io::Result<usize> {
     let mut got = 0;
     while got < out.len() {
         match file.read(&mut out[got..])? {
@@ -158,7 +165,7 @@ struct Rvz {
 }
 
 impl Rvz {
-    fn open(file: &mut File, file_head: &[u8; 0x48], length: u64) -> io::Result<Rvz> {
+    fn open(file: &mut (impl Read + Seek), file_head: &[u8; 0x48], length: u64) -> io::Result<Rvz> {
         let compatible = be32(file_head, 0x08);
         if compatible > 0x0100_0000 {
             return Err(invalid(format!("RVZ version {compatible:#x} is newer than this reader")));
@@ -284,7 +291,7 @@ impl Rvz {
         })
     }
 
-    fn read_at(&mut self, file: &mut File, mut offset: u64, mut out: &mut [u8]) -> io::Result<()> {
+    fn read_at(&mut self, file: &mut (impl Read + Seek), mut offset: u64, mut out: &mut [u8]) -> io::Result<()> {
         while !out.is_empty() {
             if offset < 0x80 {
                 let n = out.len().min(0x80 - offset as usize);
@@ -310,7 +317,7 @@ impl Rvz {
     }
 
     /// Makes `data` hold group `index`: `length` disc bytes from `start`.
-    fn load(&mut self, file: &mut File, index: usize, start: u64, length: usize) -> io::Result<()> {
+    fn load(&mut self, file: &mut (impl Read + Seek), index: usize, start: u64, length: usize) -> io::Result<()> {
         if self.cached == Some(index) && self.data.len() == length {
             return Ok(());
         }

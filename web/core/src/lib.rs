@@ -173,6 +173,19 @@ pub extern "C" fn open_ps1(len: u32) -> i32 {
     power_on(|_| Ok(Box::new(cores::ps1::Ps1::new(disc::WorkerDisc::new(len))?)))
 }
 
+/// Boot the worker's ISO, GCM or RVZ without copying the disc into wasm memory.
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn open_gamecube(len: u32) -> i32 {
+    power_on(|_| Ok(Box::new(cores::gamecube::GameCube::new(disc::WorkerDisc::new(len))?)))
+}
+
+/// One little-endian word per pad holds C stick X and Y, then L and R travel.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn gamecube_axes(players: u32, a: u32, b: u32, c: u32, d: u32) {
+    with(|m| m.core.gamecube_axes(players, [a, b, c, d]))
+}
+
 /// Open the Saturn disc exposed by this worker's read_disc import.
 #[cfg(target_arch = "wasm32")]
 #[unsafe(no_mangle)]

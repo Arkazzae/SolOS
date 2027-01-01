@@ -164,7 +164,7 @@ export class Session {
     try {
       const localProgress = !session.room || (session.room.seat === 0 && options.hostProgress);
       const [rom, media, sram, state] = await Promise.all([
-        store.rom(game.id),
+        game.system === 'gamecube' ? store.storedImage(game.id) : store.rom(game.id),
         game.system === 'snes' || game.system === 'sgb' ? store.media(game.id) : undefined,
         localProgress ? store.sram(game.id) : undefined,
         localProgress && options.quickResume ? store.resumeState(game.id) : undefined,
@@ -245,7 +245,7 @@ export class Session {
         this.busy = true;
         this.runStart = performance.now();
         const budget = fast > 0 ? (FAST_BUDGET * 1000) / (this.pace.refresh || 60) : 0;
-        this.remote.post({ kind: 'run', frames, pads, speed: this.pace.speed, budget, touch: this.stylus?.sample() });
+        this.remote.post({ kind: 'run', frames, pads, speed: this.pace.speed, budget, touch: this.stylus?.sample(), gc: poll.gc });
       } else if (this.busy) {
         // The machine is still on the last run: what is due waits.
         this.pace.defer(frames);

@@ -10,6 +10,8 @@ interface Exports {
   out_len(): number;
   attach(key: number, keyLen: number, data: number, len: number): void;
   open(sys: number, sysLen: number, rom: number, romLen: number): number;
+  open_gamecube(len: number): number;
+  gamecube_axes(players: number, a: number, b: number, c: number, d: number): void;
   open_ps1(len: number): number;
   open_saturn(len: number): number;
   is_saturn_disc(len: number): number;
@@ -59,11 +61,16 @@ export const Pad = {
 const utf8 = new TextDecoder();
 const encode = new TextEncoder();
 
+interface DiscSource {
+  length: number;
+  subarray(start: number, end: number): Uint8Array;
+}
+
 export class Machine {
   private readonly x: Exports;
   private ds = false;
 
-  private disc?: Uint8Array;
+  private disc?: DiscSource;
 
   private constructor(x: Exports) {
     this.x = x;
@@ -103,15 +110,23 @@ export class Machine {
     return !!probe.x.is_saturn_disc(bytes.length);
   }
 
+  openGameCube(disc: DiscSource): void {
+    this.disc = disc;
+    this.ds = false;
+    if (this.x.open_gamecube(disc.length) !== 0) throw new Error(this.outText());
+  }
+
   /** Powers on a game on a console (systems.ts's ids); throws why not. */
   open(system: string, rom: Uint8Array, media: Record<string, Uint8Array> = {}): void {
     for (const [name, data] of Object.entries(media)) {
       this.pass(encode.encode(name), (k, n) => this.pass(data, (p, len) => this.x.attach(k, n, p, len)));
     }
     let result: number;
+    if (system === 'gamecube') return this.openGameCube(rom);
     this.disc = system === 'ps1' || system === 'saturn' ? rom : undefined;
     if (this.disc) {
-      result = system === 'saturn' ? this.x.open_saturn(this.disc.length) : this.x.open_ps1(this.disc.length);
+      if (system === 'saturn') result = this.x.open_saturn(this.disc.length);
+      else result = this.x.open_ps1(this.disc.length);
     } else if (system === 'nds') {
       // DS cards can be 512 MiB. open_nds takes ownership of this allocation even on failure.
       const ptr = this.x.alloc(rom.length);
@@ -133,6 +148,11 @@ export class Machine {
   /** Coordinates on the DS lower screen, or (-1, -1) to lift the pen. */
   stylus(x: number, y: number): void {
     if (this.ds) this.x.stylus(x, y);
+  }
+
+  /** Update the C sticks and analog triggers before the next batch of fields. */
+  gamecubeAxes(players: number, axes: readonly number[]): void {
+    this.x.gamecube_axes(players, axes[0]!, axes[1]!, axes[2]!, axes[3]!);
   }
 
   /** Runs a frame with each player's buttons held (bits of Pad). */

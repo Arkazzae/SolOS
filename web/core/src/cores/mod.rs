@@ -2,6 +2,7 @@
 //! sit on the console's own pad, and the picture a TV (or the handheld's
 //! screen) showed, as RGBA for the browser.
 
+pub(super) mod gamecube;
 mod gb;
 mod gba;
 mod md;
@@ -39,6 +40,8 @@ pub trait Core {
     /// Runs a frame with each player's buttons held (bits of crate::pad): a
     /// console with one pad takes the first player's.
     fn run_frame(&mut self, pads: [u32; 4]);
+    /// Extra stick and trigger axes for each GameCube controller.
+    fn gamecube_axes(&mut self, _players: u32, _axes: [u32; 4]) {}
     /// Touch coordinates relative to the DS's lower screen, or a release.
     fn stylus(&mut self, _at: Option<(u16, u16)>) {}
     /// The guest stopped, or the cartridge could not accept its save.
@@ -71,6 +74,7 @@ pub trait Core {
 /// console it is for, whichever shelf the page put it on.
 pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, String> {
     Ok(match sys {
+        "gamecube" => Box::new(gamecube::GameCube::new(std::io::Cursor::new(rom.to_vec()))?),
         "n64" => Box::new(n64::N64::new(rom)?),
         "nds" => Box::new(nds::Nds::new(rom.to_vec())?),
         "snes" | "sgb" => return snes::open(sys, rom, files),

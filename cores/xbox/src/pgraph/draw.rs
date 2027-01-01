@@ -131,12 +131,13 @@ fn compare(function: u32, value: u32, reference: u32) -> Result<bool, Error> {
     })
 }
 
-/// Round a normalized channel without a libm call. Test the fractional
-/// part directly to avoid double rounding near 0.5.
-fn unorm8(v: f32) -> u32 {
-    let scaled = v.clamp(0.0, 1.0) * 255.0;
-    let whole = scaled as u32;
-    whole + u32::from(scaled - whole as f32 >= 0.5)
+/// Keep the half-step bit when converting to an integer, then round up
+/// when it is set. Doubling the scale is exact in binary, even at values
+/// just below a tie where adding 0.5 in floating point could round twice.
+/// The lower bound also maps NaNs to zero.
+fn unorm(v: f32, max: u8) -> u32 {
+    let halves = (v.max(0.0).min(1.0) * (2.0 * f32::from(max))) as i32;
+    ((halves + 1) >> 1) as u32
 }
 
 /// The blend factor for GL enum `factor` (per channel, the alpha last).
@@ -309,12 +310,10 @@ impl Pipeline {
 
     fn pack(&self, color: Vec4) -> u32 {
         if self.color.bytes == 2 {
-            let q5 = |v: f32| (v.clamp(0.0, 1.0) * 31.0).round() as u32;
-            let q6 = |v: f32| (v.clamp(0.0, 1.0) * 63.0).round() as u32;
-            q5(color[0]) << 11 | q6(color[1]) << 5 | q5(color[2])
+            unorm(color[0], 31) << 11 | unorm(color[1], 63) << 5 | unorm(color[2], 31)
         } else {
-            let alpha = if self.color_format == 8 { unorm8(color[3]) } else { 0xff };
-            alpha << 24 | unorm8(color[0]) << 16 | unorm8(color[1]) << 8 | unorm8(color[2])
+            let alpha = if self.color_format == 8 { unorm(color[3], 255) } else { 0xff };
+            alpha << 24 | unorm(color[0], 255) << 16 | unorm(color[1], 255) << 8 | unorm(color[2], 255)
         }
     }
 }
@@ -465,7 +464,7 @@ fn fragment(
     let color = p.combiner.run(&inputs);
     let (x, y) = (x as u32, y as u32);
     if let Some((function, reference)) = p.alpha_test {
-        let alpha = unorm8(color[3]);
+        let alpha = unorm(color[3], 255);
         if !compare(function, alpha, reference)? {
             return Ok(false);
         }
@@ -527,11 +526,17 @@ fn fragment(
 }
 
 #[test]
-fn unorm8_agrees_with_round_around_every_half_step() {
-    let check = |v: f32| assert_eq!(unorm8(v), (v.clamp(0.0, 1.0) * 255.0).round() as u32);
-    for i in 0..255 {
-        let edge = (i as f32 + 0.5) / 255.0;
-        [edge.next_down(), edge, edge.next_up()].into_iter().for_each(check);
+fn unorm_agrees_with_round_for_rgb565_argb8888_and_alpha_tests() {
+    for max in [31u8, 63, 255] {
+        let scale = f32::from(max);
+        let check = |v: f32| assert_eq!(unorm(v, max), (v.clamp(0.0, 1.0) * scale).round() as u32);
+        for i in 0..max {
+            let edge = (f32::from(i) + 0.5) / scale;
+            [edge.next_down(), edge, edge.next_up()].into_iter().for_each(check);
+        }
+        for i in 0..=max {
+            assert_eq!(unorm(f32::from(i) / scale, max), u32::from(i));
+        }
+        [f32::NEG_INFINITY, -0.5, 0.0, 1.0, 1.5, f32::INFINITY, f32::NAN].into_iter().for_each(check);
     }
-    [f32::NEG_INFINITY, -0.5, 0.0, 1.0, 1.5, f32::INFINITY, f32::NAN].into_iter().for_each(check);
 }

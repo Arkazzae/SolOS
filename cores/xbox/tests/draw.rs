@@ -177,6 +177,23 @@ fn the_color_mask_keeps_the_channels_it_turns_off() {
 }
 
 #[test]
+fn rgb565_packs_each_channel_after_the_eight_bit_alpha_test() {
+    let mut rig = Rig::new(0);
+    rig.send(0x0208, 0x100 | 3 | 2 << 4);
+    rig.send(0x020c, (WIDTH * 4) << 16 | WIDTH * 2);
+    rig.send(0x0300, 1);
+    rig.send(0x033c, 0x206); // greater than or equal
+    rig.send(0x0340, 128);
+    let rect = quad(0.0, 0.0, 2.0, 2.0, 0.0);
+    rig.strip(&rect, &[0x7f80_4020; 4]).unwrap();
+    assert_eq!(rig.memory.read_physical32(COLOR).unwrap(), 0);
+    rig.strip(&rect, &[0x8080_4020; 4]).unwrap();
+    // 128, 64, 32 in RGB888 round to 16, 16, 4 in RGB565.
+    let pixel = 16 << 11 | 16 << 5 | 4;
+    assert_eq!(rig.memory.read_physical32(COLOR).unwrap(), pixel << 16 | pixel);
+}
+
+#[test]
 fn alpha_blending_mixes_the_source_over_the_destination() {
     let mut rig = Rig::new(0xff00_00ff);
     // source alpha, one minus source alpha, add

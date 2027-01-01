@@ -45,7 +45,7 @@ const fn system(
 }
 
 /// The consoles the game host runs (host/src/core.rs CONSOLES), in their order.
-pub static SYSTEMS: [System; 16] = [
+pub static SYSTEMS: [System; 17] = [
     system("nes", "NES", "NES", "Ośmiobitowy Pionier", "Tu wszystko się zaczęło.", 0x964944, (256, 240), 288.0),
     system("snes", "SNES", "SNES", "Król 16 Bitów", "Złota era kartridży.", 0x715293, (256, 224), 152.0),
     system("md", "Mega Drive", "MD", "Błękitna Błyskawica", "Szybkość ponad wszystko.", 0x116b98, (320, 224), 288.0),
@@ -80,6 +80,11 @@ pub static SYSTEMS: [System; 16] = [
         partial: true,
         ..system("gamecube", "Nintendo GameCube", "GC", "Fioletowa Kostka", "Gry Nintendo na małych płytach.", 0x554794, (640, 480), 288.0)
     },
+    System {
+        partial: true,
+        tables: false,
+        ..system("dc", "Dreamcast", "DC", "Ostatnia Sega", "Gry z automatów w Twoim salonie.", 0xa74942, (640, 480), 216.0)
+    },
     // A cartridge's picture is its box: 160x205.
     System {
         tables: false,
@@ -98,7 +103,7 @@ pub fn supports_states(sys: &str) -> bool {
 
 /// Each console's mark, the chip on its covers (solui's marks: its logo in one colour, white, cut down to what
 /// reads that small): the size it is drawn at, its file twice that.
-const MARKS: [(&str, (u16, u16)); 16] = [
+const MARKS: [(&str, (u16, u16)); 17] = [
     ("nes", (83, 20)),
     ("snes", (83, 14)),
     ("md", (81, 18)),
@@ -114,6 +119,7 @@ const MARKS: [(&str, (u16, u16)); 16] = [
     ("pce", (72, 20)),
     ("saturn", (80, 20)),
     ("gamecube", (36, 26)),
+    ("dc", (86, 18)),
     ("pico8", (78, 14)),
 ];
 
@@ -559,9 +565,9 @@ pub static FAVS: [(&str, &str); 5] = [
 /// N64 runs only part of the library on a Zero 2 W; these two are the heavy ones.
 pub static SLOW: [(&str, &str); 2] = [("GoldenEye 007", "n64"), ("The Legend of Zelda: Ocarina of Time", "n64")];
 
-/// DS, PSP and GameCube titles can slow down on either device. The listed N64 titles only get a warning on the TV.
+/// DS, PSP, GameCube and Dreamcast titles can slow down on either device. The listed N64 titles only get a warning on the TV.
 pub fn slow_game(handheld: bool, sys: &str, title: &str) -> Option<&'static str> {
-    (matches!(sys, "nds" | "psp" | "gamecube") || (!handheld && SLOW.contains(&(title, sys)))).then(|| tr("Może zwalniać na tej konsoli"))
+    (matches!(sys, "nds" | "psp" | "gamecube" | "dc") || (!handheld && SLOW.contains(&(title, sys)))).then(|| tr("Może zwalniać na tej konsoli"))
 }
 
 /// A game in a library list: by its system and title, and the fixture's.
@@ -1173,7 +1179,7 @@ pub static SETTINGS: [Category; 10] = [
                     "Pady połączone",
                     Kind::Info,
                     "Każdy gracz ma własny pad. Na PlayStation i Saturnie zagrają dwie osoby, a na NES, SNES, \
-                     N64, GameCube, PC Engine i PICO-8 do czterech, jeśli gra na to pozwala.",
+                     N64, GameCube, Dreamcast, PC Engine i PICO-8 do czterech, jeśli gra na to pozwala.",
                 )
             },
             setting(
@@ -2463,8 +2469,8 @@ pub fn saves_on_card(sys: &str, dir: &std::path::Path) -> Vec<Save> {
         saves.push(Save { at, frame, file: file("qr"), ..Save::new(SaveKind::Qr) });
     }
     if let Ok(meta) = std::fs::metadata(dir.join("sram")) {
-        let size = Box::leak(format!("{} KB", meta.len().div_ceil(1024)).into_boxed_str());
-        saves.push(Save { size, file: file("sram"), ..Save::new(SaveKind::Sram) });
+        let size = crate::games::intern(&format!("{} KB", meta.len().div_ceil(1024)));
+        saves.push(Save { size, card: sys == "dc", file: file("sram"), ..Save::new(SaveKind::Sram) });
     }
     let mut states: Vec<u32> = std::fs::read_dir(dir)
         .into_iter()

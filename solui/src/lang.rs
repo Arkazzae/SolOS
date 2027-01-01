@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 851] = [
+pub static EN: [(&str, &str); 855] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -166,6 +166,7 @@ pub static EN: [(&str, &str); 851] = [
     ("Gry PAL (50 Hz)", "PAL games (50 Hz)"),
     ("Gry leżą w folderach konsol na dysku SOL, a „Jak dodać gry.txt” mówi, jakie pliki pasują do której konsoli. Plik w złym folderze albo w innym formacie konsola pomija.", "Games go in the consoles’ folders on the SOL drive, and “How to add games.txt” says which files each console takes. A file in the wrong folder or in another format is skipped."),
     ("Gry przez kartę SD", "Games through the SD card"),
+    ("Gry z automatów w Twoim salonie.", "Arcade games in your living room."),
     ("Gry z gwiazdką. Gwiazdkę dodaje X w przeglądarce gier.", "Games with a star. X in the game browser gives one a star."),
     ("Gry z kart HuCard.", "HuCard games."),
     ("Gry z płyt CD.", "Games on CD."),
@@ -210,10 +211,11 @@ pub static EN: [(&str, &str); 851] = [
     ("Kabel wyciągnięto bez wysunięcia dysku. Najpierw sprawdzam dysk, potem szukam gier.", "The cable was pulled without ejecting the drive. Checking the drive first, then looking for games."),
     ("Kablem USB", "With a USB cable"),
     ("Kablem USB z komputera", "With a USB cable from a computer"),
+    ("Karta VMU", "VMU card"),
     ("Karta nie trafiła do komputera", "The card did not reach the computer"),
     ("Kartę wyjmuj tylko po wyłączeniu. W uśpieniu konsola nadal z niej korzysta.", "Take the card out only when switched off. Asleep, the console still uses it."),
     ("Każda gra z karty w jednym miejscu, od A do Ż.", "Every game on the card in one place, A to Z."),
-    ("Każdy gracz ma własny pad. Na PlayStation i Saturnie zagrają dwie osoby, a na NES, SNES, N64, GameCube, PC Engine i PICO-8 do czterech, jeśli gra na to pozwala.", "Each player has a separate pad. PlayStation and Saturn support two players. NES, SNES, N64, GameCube, PC Engine and PICO-8 support up to four when the game allows it."),
+    ("Każdy gracz ma własny pad. Na PlayStation i Saturnie zagrają dwie osoby, a na NES, SNES, N64, GameCube, Dreamcast, PC Engine i PICO-8 do czterech, jeśli gra na to pozwala.", "Each player has a separate pad. PlayStation and Saturn support two players. NES, SNES, N64, GameCube, Dreamcast, PC Engine and PICO-8 support up to four when the game allows it."),
     ("Każdy po kolei naciska A lub krzyżyk", "Press A or cross on each pad in turn"),
     ("Każdy po kolei naciska A na swoim padzie: pierwszy będzie Graczem 1, drugi Graczem 2. Numery zostają też po ponownym włączeniu konsoli.", "Each in turn presses A on their own pad: the first is Player 1, the second Player 2. The numbers stay after the console restarts too."),
     ("Każdy po kolei naciska A: pierwszy będzie Graczem 1. Konsolę może wtedy dostać inny gracz.", "Each in turn presses A: the first is Player 1. The console itself can then go to another player."),
@@ -339,6 +341,7 @@ pub static EN: [(&str, &str); 851] = [
     ("Nowo dodana", "Newly added"),
     ("Obraz", "Picture"),
     ("Obraz: {0} %", "Picture: {0} %"),
+    ("Obsługa Dreamcasta jest eksperymentalna. Gry mogą zwalniać lub się nie uruchomić.", "Dreamcast support is experimental. Games may slow down or fail to start."),
     ("Obsługa GameCube jest eksperymentalna. Szybkość zależy od gry i urządzenia. Niektóre gry mogą działać wolno lub się nie uruchomić.", "GameCube support is experimental. Speed depends on the game and device. Some games may run slowly or fail to start."),
     ("Obsługa PSP jest eksperymentalna. Niektóre gry mogą zwalniać lub się nie uruchomić.", "PSP support is experimental. Some games may slow down or fail to start."),
     ("Obudź: naciśnij przycisk Xbox na padzie", "Wake: press the Xbox button on the pad"),
@@ -367,6 +370,7 @@ pub static EN: [(&str, &str); 851] = [
     ("Osiągnięcie: {0}", "Achievement: {0}"),
     ("Ostatni przy {0} gry", "The last at {0}"),
     ("Ostatni rok", "Last year"),
+    ("Ostatnia Sega", "The Last Sega"),
     ("Ostatnie 30 dni", "Last 30 days"),
     ("Ostatnie 7 dni", "Last 7 days"),
     ("Ostatnie gry i konsole", "Recent games and consoles"),

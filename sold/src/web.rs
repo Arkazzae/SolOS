@@ -121,6 +121,7 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/saturn.webp", "image/webp", include_bytes!("../web/img/saturn.webp")),
     ("/img/pce.webp", "image/webp", include_bytes!("../web/img/pce.webp")),
     ("/img/gamecube.webp", "image/webp", include_bytes!("../web/img/gamecube.webp")),
+    ("/img/dc.webp", "image/webp", include_bytes!("../web/img/dc.webp")),
     ("/img/pico8.webp", "image/webp", include_bytes!("../web/img/pico8.webp")),
 ];
 
@@ -593,6 +594,9 @@ fn check_destination(sys: &str, file: &str) -> Result<(), (u16, String)> {
     if archive::is_archive(file) && archive::extensions(sys).is_none() {
         return Err((415, ARCHIVED_DISC.into()));
     }
+    if sys == "dc" && extension(file) != "chd" {
+        return Err((415, "Dreamcast obsługuje tylko obrazy .chd.".into()));
+    }
     if sys == "saturn" && !matches!(extension(file).as_str(), "iso" | "bin" | "chd") {
         return Err((415, "Sega Saturn obsługuje tylko obrazy .iso, .bin i .chd.".into()));
     }
@@ -686,11 +690,12 @@ fn follow_parts(parts: Vec<PathBuf>, dir: &Path) {
     }
 }
 
-/// PlayStation, PSP, Saturn and GameCube share extensions. Check the image before
+/// PlayStation, PSP, Saturn, GameCube and Dreamcast share extensions. Check the image before
 /// moving it, including RVZ which can also contain a Wii disc.
 fn place_disc(games: &Path, file: &str) -> Result<Place, (u16, String)> {
     let path = games.join(UNSORTED).join(file);
     let sys = match extension(file).as_str() {
+        "chd" if crate::serial::dreamcast(&path).is_some() => "dc",
         "iso" | "bin" | "chd" if fs::File::open(&path).is_ok_and(disc::is_saturn) => "saturn",
         "chd" => "ps1",
         "iso" if crate::serial::psp(&path).is_some() => "psp",
@@ -755,7 +760,7 @@ fn how_known(web: &Web, sys: &'static str, file: &str, known: Option<&BTreeMap<S
         () if sys == "pico8" => "cart",
         () if fact("chosen") == "1" => "chosen",
         () if fact("name").is_empty() => "none",
-        () if matches!(sys, "ps1" | "psp" | "saturn" | "gamecube") => "disc",
+        () if matches!(sys, "ps1" | "psp" | "saturn" | "gamecube" | "dc") => "disc",
         () if stem(file) == fact("name") => "named",
         () if u32::from_str_radix(fact("crc"), 16).is_ok_and(|crc| web.knows_crc(sys, crc)) => "crc",
         () => "name",
@@ -2232,6 +2237,20 @@ mod tests {
         for bad in ["", ".hidden", "../x.sfc", "a/b.sfc", "a\\b", "Zelda: X.sfc", "a\nb"] {
             assert_eq!(safe(bad), None, "{bad:?}");
         }
+    }
+
+    #[test]
+    fn dreamcast_uploads_use_ip_bin_to_distinguish_chd_files() {
+        let games = data::scratch("web-place-dc");
+        assert!(check_destination("dc", "Demo.CHD").is_ok());
+        assert!(check_destination("dc", "Demo.zip").is_err());
+        assert!(check_destination("dc", "Demo.iso").is_err());
+        assert_eq!(place(&games, "Demo.chd"), Place::Unsorted);
+        fs::create_dir_all(games.join(UNSORTED)).unwrap();
+        fs::write(games.join(UNSORTED).join("Demo.chd"), crate::serial::tests::dreamcast_image()).unwrap();
+        assert_eq!(place_disc(&games, "Demo.chd").unwrap(), Place::Console("dc", "zawartości"));
+        assert!(games.join("dc/Demo.chd").is_file());
+        fs::remove_dir_all(games).unwrap();
     }
 
     #[test]

@@ -197,6 +197,9 @@ fn hero(t: &mut Tree, s: &State, e: &Entry) {
             Some(sys) if sys.id == "gamecube" => {
                 Some(tr("Obsługa GameCube jest eksperymentalna. Szybkość zależy od gry i urządzenia. Niektóre gry mogą działać wolno lub się nie uruchomić."))
             }
+            Some(sys) if sys.id == "dc" => {
+                Some(tr("Obsługa Dreamcasta jest eksperymentalna. Gry mogą zwalniać lub się nie uruchomić."))
+            }
             Some(sys) if sys.id == "n64" && !s.handheld => {
                 Some(tr("Ta konsola uciągnie tylko część gier N64. Gry, które zwalniają, mają oznaczenie w przeglądarce gier."))
             }

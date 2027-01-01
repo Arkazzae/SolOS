@@ -422,7 +422,8 @@ pub fn save_row(
                 ),
             ),
             SaveKind::Sram if save.card => {
-                (tr("Zapis z gry").to_owned(), trf("Zapisuje go sama gra na karcie pamięci · {0}", &[&save.size]))
+                let label = if sys == "dc" { "Karta VMU" } else { "Zapis z gry" };
+                (tr(label).to_owned(), trf("Zapisuje go sama gra na karcie pamięci · {0}", &[&save.size]))
             }
             SaveKind::Sram => (tr("Zapis z gry").to_owned(), trf("Zapisuje go sama gra, jak bateria w kartridżu · {0}", &[&save.size])),
             SaveKind::State(n) => (trf("Stan {0}", &[&n.to_string()]), trf("Zapisany przy {0} gry", &[&save.at])),

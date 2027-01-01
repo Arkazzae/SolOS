@@ -236,7 +236,8 @@ pub(super) fn get(req: &Request, stream: &mut TcpStream) -> io::Result<()> {
     if !is_slot(slot) || !dir.join(slot).is_file() {
         return failed(stream, 404, "Nie ma takiego zapisu");
     }
-    send_file(stream, &dir.join(slot), &format!("{game} ({slot})"))
+    let name = if slot == "sram" && dc_game(&dir) { format!("{game}.vmu") } else { format!("{game} ({slot})") };
+    send_file(stream, &dir.join(slot), &name)
 }
 
 /// A save's slot from a file's name: its own name, or a cartridge's save under another emulator's name.
@@ -248,19 +249,37 @@ fn slot_of(name: &str) -> Option<String> {
     ([".srm", ".sav"].iter().any(|e| lower.ends_with(e))).then(|| "sram".to_owned())
 }
 
+fn dc_game(dir: &Path) -> bool {
+    dir.parent().is_some_and(|p| p.ends_with("dc"))
+}
+
+/// Dreamcast has ordinary save states and one complete per-game VMU in sram.
+fn dc_slot(slot: Option<&str>, name: &str, length: u64) -> Result<String, (u16, String)> {
+    let vmu = name == "sram" || name.to_ascii_lowercase().ends_with(".vmu");
+    let target = slot.unwrap_or(if vmu { "sram" } else { name });
+    if target == "sram" && (vmu || name.is_empty()) && length == 128 * 1024 {
+        return Ok("sram".into());
+    }
+    if !vmu && (target == "qr" || is_state(target)) {
+        return Ok(target.into());
+    }
+    Err((415, "Wgraj obraz karty VMU (.vmu) o rozmiarze 131 072 bajtów, stan gry lub Quick Resume.".into()))
+}
+
 /// A save from the computer into its slot: named by the page (Zastąp), or by the file's name (Wgraj zapis).
 /// Written whole or not at all, as the game host writes them.
 pub(super) fn put(req: &Request, stream: &mut TcpStream) -> Answer {
     let dir = folder_of(req.query.get("dir"), req.query.get("file"))?;
+    let length = req.header("content-length").and_then(|l| l.parse::<u64>().ok()).ok_or((411, "Brak długości pliku".to_owned()))?;
+    let name = req.query.get("name").map_or("", String::as_str);
     let slot = match req.query.get("slot").filter(|s| !s.is_empty()) {
+        slot if dc_game(&dir) => dc_slot(slot.map(String::as_str), name, length)?,
         Some(slot) if is_slot(slot) => slot.clone(),
         Some(_) => return Err((400, "Nie ma takiego zapisu".into())),
         None => {
-            let name = req.query.get("name").map_or("", String::as_str);
             slot_of(name).ok_or((415, "Konsola nie wie, czym jest ten plik: zapis to sram, qr, state-1 albo .sav lub .srm".to_owned()))?
         }
     };
-    let length = req.header("content-length").and_then(|l| l.parse::<u64>().ok()).ok_or((411, "Brak długości pliku".to_owned()))?;
     if slot == "sram" && dir.parent().is_some_and(|p| p.ends_with("gamecube")) {
         return Err((415, "GameCube zapisuje gry na wspólnej karcie pamięci.".into()));
     }
@@ -342,6 +361,22 @@ mod tests {
             assert!(bmp(format!("P6\n{head}\n255\n\0\0\0").as_bytes()).is_none(), "{head}");
         }
         assert!(bmp(b"P6\n1 1\n255\n\x01\x02\x03").is_some());
+    }
+
+    #[test]
+    fn dreamcast_keeps_the_vmu_and_resume_slots_separate() {
+        let dir = folder_of(Some(&"Dreamcast".into()), Some(&"Demo.chd".into())).unwrap();
+        assert!(dc_game(&dir) && dir.ends_with("dc/Demo"));
+        assert_eq!(dc_slot(None, "Demo.VMU", 131072).unwrap(), "sram");
+        assert_eq!(dc_slot(Some("sram"), "sram", 131072).unwrap(), "sram");
+        assert!(dc_slot(None, "Demo.vmu", 131071).is_err());
+        assert!(dc_slot(Some("sram"), "Demo.vmu", 131073).is_err());
+        for slot in ["qr", "state-1"] {
+            assert_eq!(dc_slot(None, slot, 123).unwrap(), slot);
+            assert_eq!(dc_slot(Some(slot), &format!("Demo ({slot})"), 123).unwrap(), slot);
+            assert!(dc_slot(Some(slot), "Demo.vmu", 131072).is_err());
+        }
+        assert!(dc_slot(None, "../state-1", 123).is_err());
     }
 
     #[test]

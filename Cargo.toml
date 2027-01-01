@@ -4,6 +4,7 @@
 [workspace]
 members = [
     "cheevos",
+    "cores/dreamcast",
     "cores/gamecube",
     "cores/gamecube-gl",
     "cores/gb",    "cores/gba",

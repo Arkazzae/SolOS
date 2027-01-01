@@ -11,6 +11,7 @@ use std::path::Path;
 
 use solui::input::Action;
 
+mod dc;
 mod gamecube;
 #[path = "../../cores/snes/msu_files.rs"]
 mod msu_files;
@@ -181,8 +182,8 @@ fn local_unix_time() -> u64 {
 }
 
 /// The consoles the host runs, by their ids.
-pub const CONSOLES: [&str; 16] =
-    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "psp", "n64", "pce", "saturn", "gamecube", "pico8"];
+pub const CONSOLES: [&str; 17] =
+    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "psp", "n64", "pce", "saturn", "gamecube", "dc", "pico8"];
 
 /// A core for a console, by its id, with its game's file: a cartridge read
 /// whole, a disc's image (hundreds of MB) as the game reads its sectors;
@@ -190,6 +191,9 @@ pub const CONSOLES: [&str; 16] =
 pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
     if sys == "gamecube" {
         return Ok(Box::new(gamecube::GameCube::new(path)?));
+    }
+    if sys == "dc" {
+        return Ok(Box::new(dc::Player::new(path)?));
     }
     if sys == "ps1" {
         return Ok(Box::new(Ps1::new(path)?));

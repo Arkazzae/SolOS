@@ -393,7 +393,7 @@ fn sticks_of(fd: &OwnedFd) -> ([Stick; 2], [Stick; 2], (u16, u16)) {
     (stick, right, right_axes)
 }
 
-/// GameCube reads the full travel. Devices without LT/RT keys also
+/// GameCube and Dreamcast read the full travel. Devices without LT/RT keys also
 /// generate button presses for the menus and other consoles, including the DS stylus.
 #[derive(Clone, Copy)]
 struct Trigger {

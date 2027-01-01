@@ -5,6 +5,17 @@
    messages by how they start, as some end in a file's name or an error. */
 
 const EN_WEB = {
+  'Ostatnia Sega': 'The Last Sega',
+  'Gry z automatów w Twoim salonie.': 'Arcade games in your living room.',
+  'Wgraj kartę (.vmu), stan lub Quick Resume': 'Upload a VMU (.vmu), save state or Quick Resume',
+  'Każda gra ma własną kartę VMU. Wczytanie stanu lub Quick Resume przywraca zawartość karty z chwili zapisu, nawet jeśli później wgrasz inną kartę.': 'Each game has its own VMU. Loading a save state or Quick Resume restores the VMU as it was when saved, even if you have since uploaded a different card.',
+  'Wgraj obraz karty VMU (.vmu) o rozmiarze 131 072 bajtów, stan gry lub Quick Resume.': 'Upload a 131,072-byte VMU image (.vmu), save state or Quick Resume.',
+  'Obsługa Dreamcasta jest eksperymentalna. Gry mogą zwalniać lub się nie uruchomić.': 'Dreamcast support is experimental. Games may slow down or fail to start.',
+  'Sol nie obsługuje jeszcze osiągnięć Dreamcasta.': 'Sol does not yet support Dreamcast achievements.',
+  'Dreamcast obsługuje tylko obrazy .chd.': 'Dreamcast supports only .chd images.',
+  'Karta VMU': 'VMU',
+  'Pobierz kartę (.vmu)': 'Download card (.vmu)',
+  'Wgraj obraz karty VMU (.vmu) o rozmiarze 131 072 bajtów.': 'Upload a 131,072-byte VMU image (.vmu).',
   'Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu.': 'Move the stylus with the sticks or hold LT and use the D-pad. Press RT to touch the screen.',
   'Dwa procesory': 'Twin Processors',
   'Gry z płyt CD.': 'Games on CD.',
@@ -213,7 +224,7 @@ const EN_WEB = {
   'Przeciągnij gry tutaj': 'Drag games here',
   'albo kliknij, żeby wybrać pliki. ': 'or click to choose files. ',
   'Konsola rozpozna każdą grę i odłoży ją do folderu jej konsoli.': 'The console recognises each game and puts it in its console\'s folder.',
-  'ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), PSP (.iso), Sega Saturn (.iso, .bin, .chd), GameCube (.gcm, .rvz, .iso), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Do gier Sufami Turbo i Satellaview dołącz odpowiednio sufami.rom lub bsx.rom.': 'ROMs, also in .zip, .rar and .7z archives, PlayStation disc images (.chd, .cue with .bin, .iso, .img, .pbp), PSP (.iso), Sega Saturn (.iso, .bin, .chd), GameCube (.gcm, .rvz, .iso), PICO-8 cartridges (.p8.png). Upload Nintendo DS games (.nds, .srl) unpacked. Include sufami.rom for Sufami Turbo or bsx.rom for Satellaview.',
+  'ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), PSP (.iso), Sega Saturn (.iso, .bin, .chd), GameCube (.gcm, .rvz, .iso), Dreamcast (.chd), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Do gier Sufami Turbo i Satellaview dołącz odpowiednio sufami.rom lub bsx.rom.': 'ROMs, also in .zip, .rar and .7z archives, PlayStation disc images (.chd, .cue with .bin, .iso, .img, .pbp), PSP (.iso), Sega Saturn (.iso, .bin, .chd), GameCube (.gcm, .rvz, .iso), Dreamcast (.chd), PICO-8 cartridges (.p8.png). Upload Nintendo DS games (.nds, .srl) unpacked. Include sufami.rom for Sufami Turbo or bsx.rom for Satellaview.',
   '{0} czeka w unsorted/': '{0} is waiting in unsorted/',
   'Konsola nie poznała pliku po rozszerzeniu. Wybierz konsolę, a plik trafi do jej folderu.': 'The console did not know the file by its extension. Choose a console and the file goes to its folder.',
   'Konsola dla {0}': 'Console for {0}',

@@ -65,13 +65,14 @@ const CONSOLES = [
     epic: 'Dwa procesory', tagline: 'Gry z płyt CD.', hue: '#494f91', mark: [80, 20], res: [320, 224], tile: 216, status: 'active', partial: true, tables: false },
   { id: 'gamecube', folders: ['gamecube', 'gc', 'ngc'], exts: ['gcm', 'rvz', 'iso'], name: 'Nintendo GameCube', short: 'GC',
     epic: 'Fioletowa Kostka', tagline: 'Gry Nintendo na małych płytach.', hue: '#554794', mark: [36, 26], res: [640, 480], tile: 288, status: 'active', partial: true },
+  { id: 'dc', folders: ['dc', 'dreamcast'], exts: ['chd'], name: 'Dreamcast', short: 'DC',
+    epic: 'Ostatnia Sega', tagline: 'Gry z automatów w Twoim salonie.', hue: '#a74942', mark: [86, 18], res: [640, 480], tile: 216, status: 'active', partial: true },
   { id: 'pico8', folders: ['pico8', 'pico-8', 'p8'], exts: ['p8.png', 'p8'], name: 'PICO-8', short: 'P8',
     epic: 'Fantazyjna Konsola', tagline: '128 na 128 pikseli i szesnaście kolorów.', hue: '#8f4869', mark: [78, 14], res: [128, 128], tile: 276, status: 'active', tables: false },
   // Cores that are early, with art made elsewhere but no identity decided: nothing here
   // but the name, and the panel lists none of them.
   { id: 'ps2', name: 'PlayStation 2', short: 'PS2', mark: [78, 14], status: 'planned' },
   { id: 'xbox', name: 'Xbox', short: 'Xbox', mark: [86, 26], status: 'planned' },
-  { id: 'dc', name: 'Dreamcast', short: 'DC', mark: [86, 18], status: 'planned' },
 ];
 
 // The tones the TV mixes from a console's hue (the mockup's css, color-mix in sRGB): what is mixed in and how

@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 845] = [
+pub static EN: [(&str, &str); 847] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -102,6 +102,7 @@ pub static EN: [(&str, &str); 845] = [
     ("Drugi jest kopią w zapisach gry", "The other is a copy in the game’s saves"),
     ("Drugi koniec do komputera. Pojawi się dysk SOL.", "The other end into the computer. The SOL drive shows up."),
     ("Dwa ekrany, rysik i dotyk.", "Two screens, a stylus and touch controls."),
+    ("Dwa procesory", "Twin Processors"),
     ("Dwa przyciski", "Two buttons"),
     ("Dwa różne zapisy", "Two different saves"),
     ("Dysk SOL jest w komputerze", "The SOL drive is on the computer"),
@@ -165,6 +166,7 @@ pub static EN: [(&str, &str); 845] = [
     ("Gry przez kartę SD", "Games through the SD card"),
     ("Gry z gwiazdką. Gwiazdkę dodaje X w przeglądarce gier.", "Games with a star. X in the game browser gives one a star."),
     ("Gry z kart HuCard.", "HuCard games."),
+    ("Gry z płyt CD.", "Games on CD."),
     ("Gry z płyt UMD na szerokim ekranie.", "UMD games on a widescreen display."),
     ("Gry, biblioteka i chmura z przeglądarki na komputerze albo telefonie, w sieci domowej.", "Games, the library and the cloud from a browser on a computer or phone, on your home network."),
     ("Gry, które ich używają, wibrują konsolą i padami.", "Games that use it rumble the console and the pads."),

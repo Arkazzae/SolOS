@@ -19,6 +19,7 @@ gba = { path = "../cores/gba" }
 nds = { path = "../cores/nds" }
 snes = { path = "../cores/snes" }
 psx = { path = "../cores/psx" }
+saturn = { path = "../cores/saturn" }
 psp = { path = "../cores/psp" }
 psp-gl = { path = "../cores/psp-gl" }
 disc = { path = "../shared/disc" }

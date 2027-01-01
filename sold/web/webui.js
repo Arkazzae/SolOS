@@ -241,7 +241,7 @@ function fitFrame(img) {
 // image goes by what is in it, which is known once it is there.
 function guessSys(name) {
   const low = name.toLowerCase();
-  if (isArchive(name) || /\.(iso|img|mdf|bin)$/.test(low)) return null;
+  if (isArchive(name) || /\.(iso|img|mdf|bin|chd)$/.test(low)) return null;
   return SYSTEMS.find(s => low.endsWith(`.${s.exts[0]}`)) ?? SYSTEMS.find(s => s.exts.some(x => low.endsWith(`.${x}`))) ?? null;
 }
 
@@ -288,7 +288,7 @@ function dropZone(compact = false) {
   const big = phone.matches ? (compact ? T('Wybierz więcej plików') : T('Wybierz pliki z telefonu')) : compact ? T('Upuść więcej plików albo kliknij') : T('Przeciągnij gry tutaj');
   return `<label class="drop${compact ? ' is-compact' : ''}" for="files" data-drop>${ICON.upload}<b>${big}</b>
     <p>${phone.matches ? '' : T('albo kliknij, żeby wybrać pliki. ')}${T('Konsola rozpozna każdą grę i odłoży ją do folderu jej konsoli.')}</p>
-    <small>${T('ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), PSP (.iso), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Do gier Sufami Turbo i Satellaview dołącz odpowiednio sufami.rom lub bsx.rom.')}</small></label>`;
+    <small>${T('ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), PSP (.iso), Sega Saturn (.iso, .bin, .chd), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Do gier Sufami Turbo i Satellaview dołącz odpowiednio sufami.rom lub bsx.rom.')}</small></label>`;
 }
 // Only the queue's own rows change while a file goes, so a choice in progress elsewhere on the page stays.
 function drawProgress(f) {
@@ -975,7 +975,7 @@ const folderTakes = (folder, name) => {
   const s = consoleFolder(folder);
   if (!s) return false;
   const low = name.toLowerCase();
-  return isArchive(name) ? !['nds', 'ps1', 'psp'].includes(s.id) : s.exts.some(x => low.endsWith(`.${x}`)) || (s.id === 'ps1' && low.endsWith('.bin'));
+  return isArchive(name) ? !['nds', 'ps1', 'psp', 'saturn'].includes(s.id) : s.exts.some(x => low.endsWith(`.${x}`)) || (s.id === 'ps1' && low.endsWith('.bin'));
 };
 const fsGame = (root, rest, name) => (root === 'karta' && rest.length === 1 && consoleFolder(rest[0]) ? ALL.find(g => g.dir === rest[0] && (g.file === name || g.file.startsWith(`${name}/`))) ?? null : null);
 const whenOf = t => { if (t < 1600000000) return ''; const d = new Date(t * 1000); return `${new Intl.DateTimeFormat(LANG, { day: 'numeric', month: 'short' }).format(d)}${d.toDateString() === new Date().toDateString() ? `, ${hhmm(d)}` : ''}`; };

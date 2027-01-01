@@ -24,7 +24,7 @@ done
 test -s "$root/usr/share/sol/gamedb/nes.tsv"
 test -s "$root/usr/share/sol/gamedb/nds.tsv"
 test -s "$root/usr/share/sol/gamedb/psp.tsv"
-for system in nes snes md sms gb gbc gba nds gg ps1 psp n64 pce pico8; do
+for system in nes snes md sms gb gbc gba nds gg ps1 psp n64 pce saturn pico8; do
 	for group in platforms console-marks console-logos; do
 		test -s "$root/usr/share/solui/$group/$system.webp"
 	done

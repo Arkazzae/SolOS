@@ -118,6 +118,7 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/ps1.webp", "image/webp", include_bytes!("../web/img/ps1.webp")),
     ("/img/psp.webp", "image/webp", include_bytes!("../web/img/psp.webp")),
     ("/img/n64.webp", "image/webp", include_bytes!("../web/img/n64.webp")),
+    ("/img/saturn.webp", "image/webp", include_bytes!("../web/img/saturn.webp")),
     ("/img/pce.webp", "image/webp", include_bytes!("../web/img/pce.webp")),
     ("/img/pico8.webp", "image/webp", include_bytes!("../web/img/pico8.webp")),
 ];
@@ -611,7 +612,7 @@ fn place(games: &Path, file: &str) -> Place {
     }
     let ext = extension(file);
     // A disc image of another console has the same name: looked into once it is here (place_disc).
-    if ["iso", "img", "mdf"].contains(&ext.as_str()) {
+    if ["iso", "img", "mdf", "chd"].contains(&ext.as_str()) {
         return Place::Unsorted;
     }
     if ext == "bin" {
@@ -673,10 +674,12 @@ fn follow_parts(parts: Vec<PathBuf>, dir: &Path) {
     }
 }
 
-/// An ISO can be a PSP or PS1 disc. Leave unknown images for the user to assign.
+/// PSP, PlayStation and Saturn share image extensions. Leave unknown images for the user to assign.
 fn place_disc(games: &Path, file: &str) -> Result<Place, (u16, String)> {
     let path = games.join(UNSORTED).join(file);
     let sys = match extension(file).as_str() {
+        "iso" | "bin" | "chd" if fs::File::open(&path).is_ok_and(disc::is_saturn) => "saturn",
+        "chd" => "ps1",
         "iso" if crate::serial::psp(&path).is_some() => "psp",
         "iso" | "img" | "mdf" | "bin" if crate::serial::ps1(&path).is_some() => "ps1",
         _ => return Ok(Place::Unsorted),
@@ -738,7 +741,7 @@ fn how_known(web: &Web, sys: &'static str, file: &str, known: Option<&BTreeMap<S
         () if sys == "pico8" => "cart",
         () if fact("chosen") == "1" => "chosen",
         () if fact("name").is_empty() => "none",
-        () if matches!(sys, "ps1" | "psp") => "disc",
+        () if matches!(sys, "ps1" | "psp" | "saturn") => "disc",
         () if stem(file) == fact("name") => "named",
         () if u32::from_str_radix(fact("crc"), 16).is_ok_and(|crc| web.knows_crc(sys, crc)) => "crc",
         () => "name",
@@ -2254,6 +2257,11 @@ mod tests {
         fs::write(waiting.join("one.ISO"), iso(b"UMD_DATA.BIN", b"ULUS-10080|more")).unwrap();
         fs::write(waiting.join("two.iso"), iso(b"SYSTEM.CNF;1", b"BOOT = cdrom:\\SCUS_941.54;1")).unwrap();
         fs::write(waiting.join("three.iso"), iso(b"UMD_DATA.BIN", b"bad serial")).unwrap();
+        let mut saturn = vec![0; 2048 * 32];
+        saturn[..16].copy_from_slice(b"SEGA SEGASATURN ");
+        fs::write(waiting.join("four.iso"), saturn).unwrap();
+        assert_eq!(place_disc(&games, "four.iso").unwrap(), Place::Console("saturn", "zawartości"));
+        assert!(games.join("saturn/four.iso").is_file());
         fs::copy(waiting.join("one.ISO"), waiting.join("Memory-Stick.iso")).unwrap();
         assert_eq!(place_disc(&games, "one.ISO").unwrap(), Place::Console("psp", "zawartości"));
         assert_eq!(place_disc(&games, "two.iso").unwrap(), Place::Console("ps1", "zawartości"));

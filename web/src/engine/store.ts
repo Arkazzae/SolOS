@@ -15,6 +15,8 @@
 // Every write is one transaction, and a promise settles only when it has committed or aborted: a
 // request's success comes before the commit, and only the commit means the data is kept.
 
+import wasmUrl from '../../../target/wasm32-unknown-unknown/release/solweb.wasm?url';
+import { Machine } from './core.ts';
 import { catalogEntry, cartridgeCrc, dsEntry, hasCatalog, type CatalogEntry } from './gamedb.ts';
 import type { Saved } from './protocol.ts';
 import { detect, extension, isAccessory, isSystem, nameOf, titleParts, type SystemId } from './systems.ts';
@@ -211,7 +213,11 @@ export async function saveGame(record: Game): Promise<void> {
  * there); throws when the file is no game the page plays. The file and its record go in together. */
 export async function add(file: File, selection: readonly File[] = []): Promise<{ game: Game; added: boolean }> {
   const rom = new Uint8Array(await file.arrayBuffer());
-  const system = detect(file.name, rom);
+  let system = detect(file.name, rom);
+  if (system === 'ps1' && extension(file.name) === 'chd') {
+    const module = await WebAssembly.compile(await (await fetch(wasmUrl)).arrayBuffer());
+    if (await Machine.isSaturnDisc(module, rom)) system = 'saturn';
+  }
   if (!system) throw new Error('unknown');
   const files: Record<string, Uint8Array<ArrayBuffer>> = {};
   if (system === 'sgb' || system === 'snes') {
@@ -249,8 +255,8 @@ export async function add(file: File, selection: readonly File[] = []): Promise<
   if (system === 'nds') title.ds = await dsEntry(rom);
   if (hasCatalog(system)) title.crc = cartridgeCrc(system, rom);
   await write(['roms', 'games'], (tx) => {
-    // DS cards and PlayStation discs can exceed the serialized value limit. IndexedDB stores Blob data separately.
-    tx.objectStore('roms').put(system === 'nds' || system === 'ps1' ? file.slice() : rom, id);
+    // DS cards and disc images can exceed the serialized value limit. IndexedDB stores Blob data separately.
+    tx.objectStore('roms').put(system === 'nds' || system === 'ps1' || system === 'saturn' ? file.slice() : rom, id);
     if (hasFiles) tx.objectStore('roms').put(files, 'media/' + id);
     tx.objectStore('games').put(title);
   });

@@ -1,0 +1,10 @@
+[package]
+name = "m68k"
+version = "0.1.0"
+edition = "2024"
+description = "Motorola 68000 core for Sol OS (the Saturn's sound CPU)"
+license = "MIT"
+publish = false
+
+[dependencies]
+savestate = { path = "../savestate" }

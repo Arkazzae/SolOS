@@ -1,0 +1,12 @@
+[package]
+name = "saturn"
+version = "0.1.0"
+edition = "2024"
+description = "Sega Saturn emulation core for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+savestate = { path = "../../shared/savestate" }
+disc = { path = "../../shared/disc" }
+m68k = { path = "../../shared/m68k" }

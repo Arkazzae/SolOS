@@ -717,6 +717,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7277c9742229dc25243236d578b6471a798c554512c6f6a04365ec2e87c2a3bb"
 
 [[package]]
+name = "m68k"
+version = "0.1.0"
+dependencies = [
+ "savestate",
+]
+
+[[package]]
 name = "matchit"
 version = "0.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1081,6 +1088,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "saturn"
+version = "0.1.0"
+dependencies = [
+ "disc",
+ "m68k",
+ "savestate",
+]
+
+[[package]]
 name = "savestate"
 version = "0.1.0"
 
@@ -1273,6 +1289,7 @@ dependencies = [
  "psp",
  "psp-gl",
  "psx",
+ "saturn",
  "sms",
  "snes",
  "solui",
@@ -1313,6 +1330,7 @@ dependencies = [
  "pce",
  "pico8",
  "psx",
+ "saturn",
  "sms",
  "snes",
 ]

@@ -26,6 +26,17 @@ use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
+/// The Saturn's hardware ID starts the user data of the first CD sector.
+pub fn is_saturn<R: Read + Seek + Send + 'static>(reader: R) -> bool {
+    let Ok(mut disc) = cd_image(reader) else { return false };
+    let mut sector = [0; SECTOR];
+    if !disc.read(0, &mut sector) {
+        return false;
+    }
+    let offset = if sector[15] == 2 { 24 } else { 16 };
+    sector[offset..].starts_with(b"SEGA SEGASATURN ")
+}
+
 const FRAME: usize = 2448;
 const SECTOR: usize = 2352;
 // CHDs made by chdman normally use a few dozen frames per hunk. Keep malformed

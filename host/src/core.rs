@@ -15,6 +15,7 @@ use solui::input::Action;
 mod msu_files;
 mod p8;
 mod psp;
+mod saturn;
 mod snes_gun;
 
 pub trait Core {
@@ -171,8 +172,8 @@ fn local_unix_time() -> u64 {
 }
 
 /// The consoles the host runs, by their ids.
-pub const CONSOLES: [&str; 14] =
-    ["nes", "snes", "md", "gb", "gbc", "gba", "nds", "ps1", "psp", "n64", "pico8", "sms", "gg", "pce"];
+pub const CONSOLES: [&str; 15] =
+    ["nes", "snes", "md", "gb", "gbc", "gba", "nds", "ps1", "psp", "n64", "pico8", "sms", "gg", "pce", "saturn"];
 
 /// A core for a console, by its id, with its game's file: a cartridge read
 /// whole, a disc's image (hundreds of MB) as the game reads its sectors;
@@ -180,6 +181,9 @@ pub const CONSOLES: [&str; 14] =
 pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
     if sys == "ps1" {
         return Ok(Box::new(Ps1::new(path)?));
+    }
+    if sys == "saturn" {
+        return Ok(Box::new(saturn::Saturn::new(path)?));
     }
     if sys == "psp" {
         return Ok(Box::new(psp::Psp::new(path)?));

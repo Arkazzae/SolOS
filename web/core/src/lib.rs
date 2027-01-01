@@ -173,6 +173,13 @@ pub extern "C" fn open_ps1(len: u32) -> i32 {
     power_on(|_| Ok(Box::new(cores::ps1::Ps1::new(disc::WorkerDisc::new(len))?)))
 }
 
+/// Open the Saturn disc exposed by this worker's read_disc import.
+#[cfg(target_arch = "wasm32")]
+#[unsafe(no_mangle)]
+pub extern "C" fn open_saturn(len: u32) -> i32 {
+    power_on(|_| Ok(Box::new(cores::saturn::Saturn::new(disc::WorkerDisc::new(len))?)))
+}
+
 fn power_on(open: impl FnOnce(cores::Media) -> Result<Box<dyn Core>, String>) -> i32 {
     static HOOK: std::sync::Once = std::sync::Once::new();
     HOOK.call_once(|| std::panic::set_hook(Box::new(|info| log(&format!("solweb: {info}")))));

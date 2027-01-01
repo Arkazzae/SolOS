@@ -11,6 +11,7 @@ mod nes;
 mod pce;
 mod pico8;
 pub(super) mod ps1;
+pub(super) mod saturn;
 mod sms;
 mod snes;
 pub(crate) use snes::Media;
@@ -80,6 +81,7 @@ pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, Strin
         "gg" => Box::new(sms::Sms::new(rom, ::sms::System::GameGear)?),
         "md" => Box::new(md::Md::new(rom)?),
         "ps1" => Box::new(ps1::Ps1::new(std::io::Cursor::new(rom.to_vec()))?),
+        "saturn" => Box::new(saturn::Saturn::new(std::io::Cursor::new(rom.to_vec()))?),
         "pce" => Box::new(pce::Pce::new(rom)?),
         "pico8" => Box::new(pico8::Pico8::new(rom)?),
         _ => return Err(format!("no core for {sys}")),
@@ -147,7 +149,7 @@ mod tests {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "md", "pce", "pico8"] {
+        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "md", "pce", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

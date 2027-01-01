@@ -17,7 +17,7 @@ use crate::model::{self, Catalog, SYSTEMS};
 
 /// Each console's folder (the setup's tree, first) and the other names
 /// people give it: the emulators' Pi has psx.
-const FOLDERS: [(&str, &[&str]); 14] = [
+const FOLDERS: [(&str, &[&str]); 15] = [
     ("nes", &["nes", "famicom"]),
     ("snes", &["snes", "sfc", "superfamicom"]),
     ("md", &["md", "megadrive", "genesis"]),
@@ -31,6 +31,7 @@ const FOLDERS: [(&str, &[&str]); 14] = [
     ("psp", &["psp"]),
     ("n64", &["n64"]),
     ("pce", &["pce", "pcengine", "tg16"]),
+    ("saturn", &["saturn", "segasaturn"]),
     ("pico8", &["pico8", "pico-8", "p8"]),
 ];
 
@@ -55,7 +56,7 @@ pub fn card_folders() -> (Vec<String>, bool) {
 /// The files a console's games come in, its own first; a disc's .bin tracks
 /// are not games, its .cue is. A cartridge's game may also be in an archive
 /// (is_archive).
-const EXTENSIONS: [(&str, &[&str]); 14] = [
+const EXTENSIONS: [(&str, &[&str]); 15] = [
     ("nes", &["nes"]),
     ("snes", &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "gen", "smd", "bin"]),
@@ -69,6 +70,7 @@ const EXTENSIONS: [(&str, &[&str]); 14] = [
     ("psp", &["iso"]),
     ("n64", &["z64", "n64", "v64", "u64"]),
     ("pce", &["pce"]),
+    ("saturn", &["iso", "bin", "chd"]),
     // A cartridge has two extensions: Celeste.p8.png (a plain .png is none).
     ("pico8", &["p8.png", "p8"]),
 ];
@@ -361,7 +363,7 @@ fn scan_after(dir: &Path, before: &Catalog) -> Catalog {
                 continue;
             }
             // Discs and large DS cards are read directly from the file.
-            let archived = !matches!(sys, "ps1" | "psp" | "nds") && is_archive(&file);
+            let archived = !matches!(sys, "ps1" | "psp" | "nds" | "saturn") && is_archive(&file);
             let lone = sys == "ps1" && lone_bin(&file, &named);
             if (is_game(extensions, &file) || archived || lone) && !hidden.contains(&(sys, stem)) {
                 // The title from the name the tables know it by, else from the file's
@@ -761,6 +763,8 @@ mod tests {
         put("psx/Demo.iso");
         put("tg16/Diagnostic.PCE");
         put("psp/Demo.iso");
+        put("saturn/Demo.iso");
+        put("saturn/Archive.zip");
         put("bios/SCPH1001.BIN");
         put("Thumbs.db");
         let c = scan(&dir);
@@ -771,7 +775,9 @@ mod tests {
         ps1.sort();
         assert_eq!(ps1, ["Alone", "Crash Bandicoot", "Demo", "Doom", "Final Fantasy VII"]);
         assert_eq!(of("pce")[0].title, "Diagnostic");
-        // Both platforms read ISO images. The console folder selects the core.
+        assert_eq!(of("saturn").len(), 1);
+        assert_eq!(of("saturn")[0].title, "Demo");
+        // Several platforms read ISO images. The console folder selects the core.
         assert!(c.files.iter().any(|(sys, _, file)| *sys == "ps1" && file.ends_with("psx/Demo.iso")));
         assert!(c.files.iter().any(|(sys, _, file)| *sys == "psp" && file.ends_with("psp/Demo.iso")));
         let ff7 = c.files.iter().find(|(_, t, _)| *t == "Final Fantasy VII").unwrap();

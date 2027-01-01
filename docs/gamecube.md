@@ -1,10 +1,23 @@
 # Nintendo GameCube
 
-GameCube runs on the native Sol OS host. It is experimental. Support varies by
-title and hardware. The web panel manages the library and saves. The separate
-browser emulator does not run GameCube games.
+GameCube is experimental on the native host and in the browser. Compatibility
+and speed vary by title and hardware.
 
-## Playing
+## Browser
+
+Choose an ISO, GCM or RVZ in the [browser library](../web/README.md). RVZ supports
+zstd or uncompressed data. The browser uses the PowerPC interpreter and software
+GX. Expect slow video and audio gaps. The first 600 fields of Luigi's Mansion
+averaged about 8 fields per second in a headless WebAssembly check on an x86-64
+server. This measures the start of the game, including the logo.
+
+The browser stores a separate 251-block card in slot A for each game and profile.
+Quick Resume and the manual slot leave the latest card contents in place.
+Disc switching, shared cards across games, JIT, GPU rendering and rumble
+are native features. The two sticks, analog triggers and buttons work through
+the standard gamepad mapping. See the [keyboard layout](../web/README.md#controls).
+
+## Native console
 
 Put unpacked disc images in `games/gamecube/` or upload them in the web panel.
 Existing `gc` and `ngc` folders work too. Use ISO, GCM, or RVZ with zstd or

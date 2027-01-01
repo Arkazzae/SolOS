@@ -294,6 +294,92 @@ async function pcEngine(): Promise<void> {
   }
 }
 
+// The self-contained apploader and PowerPC program from host/tests/gamecube.rs.
+async function gameCube(): Promise<void> {
+  const iso = new Uint8Array(0x2600);
+  const bytes = new DataView(iso.buffer);
+  const put = (at: number, words: number[]) => words.forEach((word, i) => bytes.setUint32(at + 4 * i, word));
+  iso.set(new TextEncoder().encode('GTEE01'));
+  put(0x1c, [0xc2339f3d]);
+  put(0x2450, [0x81200000, 0x180, 0]);
+  put(0x2460, [
+    0x3cc08120, 0x60c70040, 0x90e30000, 0x60c70044, 0x90e40000, 0x60c7004c, 0x90e50000, 0x4e800020,
+  ]);
+  put(0x24a0, [0x4e800020, 0x38600000, 0x4e800020, 0x3c608120, 0x60630080, 0x4e800020]);
+  put(0x24e0, [
+    // Display one line of 16 pixels beginning with a black and white pair.
+    0x3c60cc00, 0x38800010, 0xb0832000, 0x38804000, 0x9083201c, 0x38800101, 0xb0832048,
+    0x3c801080, 0x6084eb80, 0x90804000,
+    // Write 0x5a to card A at 0xa000 through EXI, then wait forever.
+    0x38800080, 0x90836800, 0x3c80f200, 0x60845000, 0x90836810, 0x38800035, 0x9083680c,
+    0x3c80005a, 0x90836810, 0x38800015, 0x9083680c, 0x38800000, 0x90836800,
+    0x80000500, 0x2c000000, 0x4182fff8,
+  ]);
+  const target = new EventTarget();
+  const input = new Input(target);
+  input.system = 'gamecube';
+  input.keyboard = true;
+  for (const code of ['KeyI', 'KeyJ', 'KeyY', 'Digit3']) target.dispatchEvent(new KeyboardEvent('keydown', { code }));
+  const poll = input.poll();
+  check(poll.sticks?.[0] === 0x7f800000 && (poll.gc?.axes[0]! >>> 0) === 0xff0080ff && !poll.fast,
+    'GameCube main stick, C stick or R mapping');
+  input.keyboard = false;
+  const header = new Uint8Array(0x124);
+  const rvz = new DataView(header.buffer);
+  rvz.setUint32(0, 0x52565a01);
+  rvz.setUint32(0x48, 1);
+  rvz.setUint32(0x74, 0xc2339f3d);
+  check(detect('test.rvz', header) === 'gamecube', 'GameCube RVZ header not recognised');
+  rvz.setUint32(0x70, 0x5d1c9ea3);
+  check(detect('wii.rvz', header) === null, 'Wii image accepted as GameCube');
+  check(detect('test.gcm', iso) === 'gamecube', 'GameCube GCM not recognised');
+  const { game } = await store.add(new File([iso], 'test.ISO'));
+  check(game.system === 'gamecube', 'wrong console for GameCube ISO');
+  const speaker = await Speaker.start();
+  try {
+    for (const step of ['boot', 'resume', 'slot'] as const) {
+      // Start the slot test without a Quick Resume state so that only the manual slot can restore the loop.
+      if (step === 'slot') await store.dropResumeState(game.id);
+      const current = await store.game(game.id);
+      check(current, 'GameCube disc missing');
+      const { session, said, done } = await openSession(current, speaker);
+      try {
+        check(session.resumed === (step === 'resume'), 'unexpected GameCube resume status');
+        if (step === 'slot') check(await session.loadSlot(), 'GameCube slot restore failed');
+        // Request two NTSC frames. The worker runs them before the queued save.
+        const poll = { pads: [0, 0, 0, 0], fast: false, pressed: 0, held: 0, connected: 0 };
+        const now = performance.now();
+        session.frame(now, poll);
+        session.frame(now + 35, poll);
+        if (step === 'boot') check(await session.saveSlot(), 'GameCube slot save failed');
+        check(await session.leave() && !said.failed.length, 'GameCube exit failed');
+      } finally {
+        session.stop();
+        done();
+      }
+      const saved = await store.game(game.id);
+      check(saved?.resume && saved.shot, 'GameCube resume picture missing');
+      const shot = await createImageBitmap(saved.shot);
+      const context = new OffscreenCanvas(2, 1).getContext('2d')!;
+      context.drawImage(shot, 0, 0);
+      const pair = context.getImageData(0, 0, 2, 1).data;
+      check(shot.width === 16 && shot.height === 1 && pair[0] === 0 && pair[4] === 255, 'wrong GameCube frame');
+      shot.close();
+      const card = await store.sram(game.id);
+      check(card?.length === 2 * 1024 * 1024 && card[0x6007] === 251, 'missing 251-block GameCube card');
+      check(card[0xa000] === (step === 'boot' ? 0x5a : 0x42), 'wrong GameCube card contents after ' + step);
+      if (step === 'boot') {
+        // A save made after both snapshots must survive both restores.
+        card[0xa000] = 0x42;
+        await store.putSram(game.id, card);
+      }
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
+}
+
 // The Saturn BIOS test disc. Its SH-2 program increments the first byte of backup RAM once per boot.
 async function saturn(): Promise<void> {
   const iso = new Uint8Array(32 * 2048);
@@ -953,6 +1039,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['transaction abort rejects and allows retry', abortedWrite],
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],
+    ['GameCube ISO, GCM, 251-block card, slot and Quick Resume', gameCube],
     ['Saturn ISO, BIN, backup RAM, slot and Quick Resume', saturn],
     ['PlayStation disc, memory card, restart, slot and Quick Resume', playStation],
     ['Nintendo 64 input, byte orders, video, SRAM, slot and Quick Resume', nintendo64],

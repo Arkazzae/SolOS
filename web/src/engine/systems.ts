@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'saturn' | 'n64' | 'pce' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'gamecube' | 'saturn' | 'n64' | 'pce' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -68,6 +68,11 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     id: 'nds', short: 'DS', name: 'Nintendo DS', full: 'Nintendo DS', extensions: ['nds', 'srl'], players: 1,
     buttons: [...NINTENDO, [Pad.north, 'X'], [Pad.west, 'Y'], [Pad.l1, 'L'], [Pad.r1, 'R']],
   },
+  gamecube: {
+    id: 'gamecube', short: 'GC', name: 'Nintendo GameCube', full: 'Nintendo GameCube', extensions: ['gcm', 'iso', 'rvz'], players: 4,
+    buttons: [[Pad.south, 'A'], [Pad.west, 'B'], [Pad.east, 'X'], [Pad.north, 'Y'], [Pad.r1, 'Z'],
+      [Pad.l2, 'L'], [Pad.r2, 'R'], [Pad.start, 'Start']],
+  },
   saturn: {
     id: 'saturn', short: 'SAT', name: 'Sega Saturn', full: 'Sega Saturn', extensions: ['iso', 'bin', 'chd'], players: 2,
     buttons: [
@@ -96,7 +101,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'saturn', 'n64', 'pce', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'saturn', 'n64', 'gamecube', 'pce', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
@@ -124,6 +129,16 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
   const ext = extension(name);
   if (ext === 'p8' || ext === 'p8.png') return 'pico8';
   if (ext === 'nds' || ext === 'srl') return 'nds';
+  if (ext === 'iso' || ext === 'gcm' || ext === 'rvz') {
+    // RVZ stores the original disc header in the uncompressed metadata.
+    const header = new DataView(rom.buffer, rom.byteOffset, rom.byteLength);
+    const rvz = ext === 'rvz';
+    const offset = rvz ? 0x58 : 0;
+    if (rom.length >= (rvz ? 0x124 : 0x440) &&
+        (!rvz || (header.getUint32(0) === 0x52565a01 && header.getUint32(0x48) === 1)) &&
+        header.getUint32(offset + 0x18) !== 0x5d1c9ea3 && header.getUint32(offset + 0x1c) === 0xc2339f3d) return 'gamecube';
+    if (ext !== 'iso') return null;
+  }
   if (ext === 'chd') {
     // CD CHDs have 2448-byte units. The library checks the compressed first sector for Saturn.
     if (rom.length < 124 || !matchAt(rom, 0, 'MComprHD')) return null;

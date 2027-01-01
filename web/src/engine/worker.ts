@@ -21,7 +21,7 @@ const compiled: Promise<WebAssembly.Module> = WebAssembly.compileStreaming(fetch
 let screen: Screen | null = null;
 let sound: MessagePort | null = null;
 let machine: Machine | null = null;
-let game: { system: string; rom: Uint8Array; media?: Record<string, Uint8Array> } | null = null;
+let game: { system: string; rom: Uint8Array | Blob; media?: Record<string, Uint8Array> } | null = null;
 /** The cartridge's save last committed by the page, to tell when it changes. */
 let keptSram: Uint8Array | null = null;
 /** The last snapshot's save, for powering on again after a core's fault or a failed database write. */
@@ -36,10 +36,36 @@ function same(a: Uint8Array | null, b: Uint8Array | null): boolean {
   return true;
 }
 
+// The synchronous reader is available only in dedicated workers. Cache a window
+// for neighbouring reads, keeping the complete GameCube disc in IndexedDB.
+declare const FileReaderSync: new () => { readAsArrayBuffer(blob: Blob): ArrayBuffer };
+
+function discReader(blob: Blob) {
+  const reader = new FileReaderSync();
+  let start = 0;
+  let cache = new Uint8Array();
+  return {
+    length: blob.size,
+    subarray(from: number, end: number) {
+      if (from < start || end > start + cache.length) {
+        start = from;
+        cache = new Uint8Array(reader.readAsArrayBuffer(blob.slice(start, Math.max(end, start + 512 * 1024))));
+      }
+      return cache.subarray(from - start, end - start);
+    },
+  };
+}
+
 /** A fresh machine with the game in, its clock set and its save put back. */
 async function power(source: NonNullable<typeof game>, sram: Uint8Array | null): Promise<Machine> {
   const next = await Machine.load(await compiled);
-  next.open(source.system, source.rom, source.media);
+  if (source.rom instanceof Blob) {
+    if (source.system !== 'gamecube') throw new Error('Unexpected disc type');
+    if (typeof FileReaderSync === 'function') next.openGameCube(discReader(source.rom));
+    else next.openGameCube(new Uint8Array(await source.rom.arrayBuffer()));
+  } else {
+    next.open(source.system, source.rom, source.media);
+  }
   next.setClock();
   if (sram) next.loadSram(sram);
   return next;
@@ -62,6 +88,8 @@ function run(frames: number, pads: number[], speed: number, budget: number): num
   while (ran < frames) {
     if (budget > 0 && ran > 0 && performance.now() - start + last > budget) break;
     const frameStart = performance.now();
+    // A slow field should not queue several more before a menu or save request.
+    if (ran && game?.system === 'gamecube' && performance.now() - start > 16) break;
     m.runFrame(pads);
     last = performance.now() - frameStart;
     ran++;
@@ -221,6 +249,7 @@ scope.onmessage = ({ data: message }) => {
           scope.postMessage({ kind: 'ran', frames: message.fresh });
           return;
         case 'run':
+          if (message.gc) machine?.gamecubeAxes(message.gc.players, message.gc.axes);
           if (message.touch) machine?.stylus(...message.touch);
           scope.postMessage({ kind: 'ran', frames: run(message.frames, message.pads, message.speed, message.budget) });
           return;

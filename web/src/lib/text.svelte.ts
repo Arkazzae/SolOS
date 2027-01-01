@@ -271,6 +271,7 @@ const en = {
   everyConsole: 'Every console',
 
   // A game
+  gcExperimental: 'GameCube is experimental. Games may run very slowly and audio may break up.',
   resumed: 'Resumed where you left off',
   failed: (why: string) => `The game stopped: ${why}`,
   openFailed: (why: string) => `The game could not start: ${why}`,
@@ -531,6 +532,7 @@ const pl: Text = {
   keyboard: 'Klawiatura',
   everyConsole: 'Każda konsola',
 
+  gcExperimental: 'Obsługa GameCube jest eksperymentalna. Gry mogą działać bardzo wolno, a dźwięk może przerywać.',
   resumed: 'Wznowiono od ostatniego miejsca',
   failed: (why) => `Gra się zatrzymała: ${why}`,
   openFailed: (why) => `Nie udało się uruchomić gry: ${why}`,

@@ -256,7 +256,7 @@ export async function add(file: File, selection: readonly File[] = []): Promise<
   if (hasCatalog(system)) title.crc = cartridgeCrc(system, rom);
   await write(['roms', 'games'], (tx) => {
     // DS cards and disc images can exceed the serialized value limit. IndexedDB stores Blob data separately.
-    tx.objectStore('roms').put(system === 'nds' || system === 'ps1' || system === 'saturn' ? file.slice() : rom, id);
+    tx.objectStore('roms').put(system === 'nds' || system === 'ps1' || system === 'saturn' || system === 'gamecube' ? file.slice() : rom, id);
     if (hasFiles) tx.objectStore('roms').put(files, 'media/' + id);
     tx.objectStore('games').put(title);
   });
@@ -289,8 +289,11 @@ export async function checkpoint(record: Game, saved: Saved, stateStore: 'resume
   });
 }
 
+// Large discs can be sent straight to a dedicated worker as immutable Blobs.
+export const storedImage = (id: string) => get<Uint8Array | Blob>('roms', id);
+
 export async function rom(id: string): Promise<Uint8Array | undefined> {
-  const value = await get<Uint8Array | Blob>('roms', id);
+  const value = await storedImage(id);
   return value instanceof Blob ? new Uint8Array(await value.arrayBuffer()) : value;
 }
 export const media = (id: string) => get<Record<string, Uint8Array>>('roms', 'media/' + id);

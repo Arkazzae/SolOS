@@ -168,6 +168,81 @@ async function segaCartridges(): Promise<void> {
   check(detect('empty.sms', new Uint8Array()) === null, 'an empty cartridge was accepted');
 }
 
+// Each cartridge increments a byte of its own save exactly once on power-up.
+type CounterSystem = 'gb' | 'gbc' | 'gba' | 'md' | 'pico8';
+
+function counterCartridge(system: CounterSystem) {
+  const text = new TextEncoder();
+  if (system === 'pico8') {
+    const rom = text.encode(`pico-8 cartridge // http://www.pico-8.com
+version 42
+__lua__
+function _init()
+ cartdata("sol_resume")
+ poke(0x5e00,peek(0x5e00)+1)
+end
+function _draw() cls(3) end
+`);
+    return { rom, size: 256, ext: 'p8' };
+  }
+  const rom = new Uint8Array(0x8000);
+  const view = new DataView(rom.buffer);
+  if (system === 'md') {
+    view.setUint32(0, 0x00ffff00);
+    view.setUint32(4, 0x200);
+    rom.set(text.encode('SEGA MEGA DRIVE'), 0x100);
+    rom.set(text.encode('RA'), 0x1b0);
+    view.setUint32(0x1b4, 0x200000);
+    view.setUint32(0x1b8, 0x201fff);
+    // ADDQ.B #1,($200000).L and BRA.S to itself.
+    rom.set([0x52, 0x39, 0, 0x20, 0, 0, 0x60, 0xfe], 0x200);
+  } else if (system === 'gba') {
+    // r1 = 0x0e000000 (SRAM), load the byte into r0, increment, store and loop.
+    [0xe3a0140e, 0xe5d10000, 0xe2800001, 0xe5c10000, 0xeafffffe].forEach((word, i) => view.setUint32(i * 4, word, true));
+    rom.set(text.encode('SRAM_V113'), 0xc0);
+  } else {
+    // LD HL,$A000, INC (HL) and JR to itself on a ROM + RAM + battery board.
+    rom.set([0x21, 0, 0xa0, 0x34, 0x18, 0xfe], 0x100);
+    rom[0x143] = system === 'gbc' ? 0x80 : 0;
+    rom[0x147] = 9;
+    rom[0x149] = 2;
+  }
+  return { rom, size: system === 'gba' ? 32768 : 8192, ext: system };
+}
+
+async function cartridgeResume(system: CounterSystem): Promise<void> {
+  const { rom, size, ext } = counterCartridge(system);
+  const { game } = await store.add(new File([rom], 'counter.' + ext));
+  check(game.system === system, 'wrong console for ' + ext);
+  const speaker = await Speaker.start();
+  try {
+    for (const resume of [false, true]) {
+      // On the second launch the state must override the changed battery save.
+      const ram = new Uint8Array(size);
+      ram[0] = resume ? 0x30 : 0x40;
+      await store.putSram(game.id, ram);
+      const current = await store.game(game.id);
+      check(current, 'missing cartridge');
+      const { session, said, done } = await openSession(current, speaker);
+      try {
+        check(session.resumed === resume, 'unexpected Quick Resume status');
+        await drive(session, 150);
+        check(!said.failed.length && await session.leave(), 'cartridge exit failed');
+      } finally {
+        session.stop();
+        done();
+      }
+      const saved = await store.game(game.id);
+      check(saved?.resume && saved.shot, 'missing Quick Resume picture');
+      const data = await store.sram(game.id);
+      check(data?.length === size && data[0] === 0x41, 'wrong boot count after ' + (resume ? 'resume' : 'start'));
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
+}
+
 async function pcEngine(): Promise<void> {
   const rom = huCard();
   check(detect('empty.pce', new Uint8Array()) === null, 'empty HuCard accepted');
@@ -884,6 +959,11 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['PC Engine HuCard, Run, SRAM, slot and Quick Resume', pcEngine],
     ['Nintendo DS import, two screens, touch, slot and resume', dsCartridge],
     ['SNES, Super Game Boy, Sufami Turbo and Satellaview import and resume', nintendoAdapters],
+    ['Game Boy SRAM and Quick Resume', () => cartridgeResume('gb')],
+    ['Game Boy Color SRAM and Quick Resume', () => cartridgeResume('gbc')],
+    ['Game Boy Advance SRAM and Quick Resume', () => cartridgeResume('gba')],
+    ['Mega Drive SRAM and Quick Resume', () => cartridgeResume('md')],
+    ['PICO-8 cartdata and Quick Resume', () => cartridgeResume('pico8')],
     ['worker retains uncommitted SRAM', uncommittedWorkerSave],
     ['manual save retries failed cartridge persistence', manualRetry],
     ['failed exit retains the game and saves on retry', failedExit],

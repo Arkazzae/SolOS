@@ -15,7 +15,10 @@ making the calls.
 ## The parts
 
 - **`hash`** — a game's hash by console rule: NES, SNES, Game Boy and GBA from the file bytes, N64
-  in any byte order, larger dumps hashed over a windowed read. **`disc`** gives a PlayStation
+  in any byte order, larger dumps hashed over a windowed read. Nintendo DS follows the
+  [rcheevos DS hash](https://github.com/RetroAchievements/rcheevos/blob/master/src/rhash/hash_rom.c)
+  and exposes 4 MiB of main RAM and 16 KiB of data TCM at the
+  [DS memory regions](https://github.com/RetroAchievements/rcheevos/blob/master/src/rcheevos/consoleinfo.c). **`disc`** gives a PlayStation
   disc's hash through its ISO 9660 file system: the MD5 of the program `SYSTEM.CNF` boots, then of
   that program as far as its PS-X EXE header says it goes; the boot name is hashed in so that games
   on one engine differ. It reads a CHD through [shared/disc](../shared/disc), a raw CUE's 2352-byte

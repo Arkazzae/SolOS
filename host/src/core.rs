@@ -44,6 +44,10 @@ pub trait Core {
     }
     /// Runs a frame with these buttons held (Input::pad's bits).
     fn run_frame(&mut self, pad: u32);
+    /// A fatal guest error ends the session and leaves the last working Quick Resume intact.
+    fn fault(&self) -> Option<String> {
+        None
+    }
     /// A core that can draw on the GPU takes a context of the display's (its own glow bindings
     /// to it); the others draw in software.
     fn attach_gl(&mut self, _gl: &dyn Fn() -> glow::Context) {}
@@ -146,7 +150,7 @@ fn unix_time() -> u64 {
 }
 
 /// The local time now, taking the system timezone into account,
-/// for cores whose real-time clock operates in local civil time (GBA).
+/// for cores whose real-time clock operates in local civil time (GBA, NDS).
 fn local_unix_time() -> u64 {
     let now = unix_time();
     unsafe {
@@ -159,8 +163,8 @@ fn local_unix_time() -> u64 {
 }
 
 /// The consoles the host runs, by their ids.
-pub const CONSOLES: [&str; 12] =
-    ["nes", "snes", "md", "gb", "gbc", "gba", "ps1", "n64", "pico8", "sms", "gg", "pce"];
+pub const CONSOLES: [&str; 13] =
+    ["nes", "snes", "md", "gb", "gbc", "gba", "nds", "ps1", "n64", "pico8", "sms", "gg", "pce"];
 
 /// A core for a console, by its id, with its game's file: a cartridge read
 /// whole, a disc's image (hundreds of MB) as the game reads its sectors;
@@ -168,6 +172,9 @@ pub const CONSOLES: [&str; 12] =
 pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
     if sys == "ps1" {
         return Ok(Box::new(Ps1::new(path)?));
+    }
+    if sys == "nds" {
+        return Ok(Box::new(Nds::open(path)?));
     }
     let (rom, game) = cartridge(sys, path)?;
     let rom = rom.as_slice();
@@ -587,6 +594,237 @@ impl Core for Snes {
 
     fn try_load_sram(&mut self, data: &[u8]) -> Result<(), String> {
         self.0.load_save_data(data).map_err(|e| format!("{e:?}"))
+    }
+}
+
+/// The Nintendo DS: both screens, the top one over the bottom one, and the
+/// cartridge's clock from the system's. Its buttons are where the Super
+/// Nintendo's are. The stylus is a cursor on the bottom screen: the left
+/// stick moves it, the right stick moves it finely, and RT touches the
+/// screen where it is (held, to drag). LT turns the d-pad into a stylus
+/// control for pads without sticks.
+struct Nds {
+    machine: nds::Nds,
+    /// The stylus on the bottom screen, in its pixels, and the sticks that move it.
+    stylus: (f32, f32),
+    sticks: [(f32, f32); 2],
+    touching: bool,
+    /// Frames left to draw the cursor: it shows while it moves or touches, then fades away.
+    shown: u32,
+}
+
+/// Frames the cursor stays on after it last moved or touched.
+const CURSOR_FRAMES: u32 = 180;
+
+/// A stick's reach through a dead zone and a squared curve, so the cursor
+/// creeps with a light touch and crosses the screen with a full one.
+fn reach(v: f32) -> f32 {
+    let a = v.abs();
+    if a < 0.12 { 0.0 } else { ((a - 0.12) / 0.88).powi(2).copysign(v) }
+}
+
+/// The stylus after a frame of the left stick (up to 5 pixels), right
+/// stick (up to 1.5) and LT + d-pad (2), and the buttons left for the game.
+fn stylus_step(at: (f32, f32), left: (f32, f32), right: (f32, f32), mut pad: u32) -> ((f32, f32), u32) {
+    use Action::*;
+    let mut x = at.0 + reach(left.0) * 5.0 + reach(right.0) * 1.5;
+    let mut y = at.1 + reach(left.1) * 5.0 + reach(right.1) * 1.5;
+    if pad & PrevPage.bit() != 0 {
+        let held = |action: Action| i8::from(pad & action.bit() != 0);
+        x += 2.0 * f32::from(held(Right) - held(Left));
+        y += 2.0 * f32::from(held(Down) - held(Up));
+        pad &= !(Up.bit() | Down.bit() | Left.bit() | Right.bit());
+    }
+    ((x.clamp(0.0, nds::WIDTH as f32 - 1.0), y.clamp(0.0, nds::HEIGHT as f32 - 1.0)), pad)
+}
+
+/// Images above this are mapped from their file instead of read in: the biggest DS cartridge
+/// is 512 MiB, as much as the Zero 2 W's whole RAM. Smaller ones stay in memory, where a read
+/// can never wait for the card or fault because a USB disk was pulled.
+const NDS_MAP_ABOVE: u64 = 128 << 20;
+
+/// A cartridge image mapped from its file: the kernel pages in what the game reads and can drop
+/// it again under memory pressure.
+struct MappedRom {
+    pointer: *const u8,
+    len: usize,
+}
+
+// Safety: a read-only mapping that lives as long as the value.
+unsafe impl Send for MappedRom {}
+unsafe impl Sync for MappedRom {}
+
+impl MappedRom {
+    fn map(file: &std::fs::File, size: u64) -> std::io::Result<Self> {
+        use std::os::fd::AsRawFd;
+        // A slice must fit in isize even on the 32-bit hosts.
+        let len = isize::try_from(size).map_err(|_| std::io::Error::other("image too large to map"))? as usize;
+        // Safety: a new private mapping of an open file; the result is checked. (The mapping
+        // outlives the descriptor.)
+        let pointer = unsafe {
+            libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ, libc::MAP_PRIVATE, file.as_raw_fd(), 0)
+        };
+        if pointer == libc::MAP_FAILED {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(Self { pointer: pointer.cast(), len })
+    }
+}
+
+impl nds::Rom for MappedRom {
+    fn bytes(&self) -> &[u8] {
+        // Safety: `len` readable bytes for as long as `self` lives.
+        unsafe { std::slice::from_raw_parts(self.pointer, self.len) }
+    }
+}
+
+impl Drop for MappedRom {
+    fn drop(&mut self) {
+        // Safety: the mapping `open` made, unused from here on.
+        unsafe { libc::munmap(self.pointer as *mut libc::c_void, self.len) };
+    }
+}
+
+impl Nds {
+    fn open(path: &Path) -> Result<Self, String> {
+        use std::io::Read;
+        let failed = |e: std::io::Error| format!("{}: {e}", path.display());
+        let mut file = std::fs::File::open(path).map_err(failed)?;
+        let size = file.metadata().map_err(failed)?.len();
+        let rom: std::sync::Arc<dyn nds::Rom> = if size > NDS_MAP_ABOVE {
+            // Falling back to a full read after a failed mapping can exhaust the board's RAM.
+            std::sync::Arc::new(MappedRom::map(&file, size).map_err(failed)?)
+        } else {
+            let mut rom = Vec::with_capacity(size as usize);
+            file.read_to_end(&mut rom).map_err(failed)?;
+            std::sync::Arc::new(rom)
+        };
+        let mut machine = nds::Nds::with_rom(rom).map_err(|e| e.to_string())?;
+        machine.set_clock(local_unix_time());
+        machine.enable_jit(nds::Nds::jit_supported());
+        Ok(Self {
+            machine,
+            stylus: (nds::WIDTH as f32 / 2.0, nds::HEIGHT as f32 / 2.0),
+            sticks: [(0.0, 0.0); 2],
+            touching: false,
+            shown: 0,
+        })
+    }
+}
+
+impl Core for Nds {
+    fn peek(&self, real: u32) -> Option<u8> {
+        match real {
+            0x0200_0000..=0x023f_ffff => self.machine.main_ram().get((real - 0x0200_0000) as usize).copied(),
+            0x0e00_0000..=0x0e00_3fff => self.machine.data_tcm().get((real - 0x0e00_0000) as usize).copied(),
+            _ => None,
+        }
+    }
+
+    fn size(&self) -> (usize, usize) {
+        (nds::WIDTH, nds::STACKED_HEIGHT)
+    }
+
+    fn run_frame(&mut self, pad: u32) {
+        use Action::*;
+        let map = [
+            (Back, nds::A),
+            (Accept, nds::B),
+            (Y, nds::X),
+            (X, nds::Y),
+            (PrevTab, nds::L),
+            (NextTab, nds::R),
+            (View, nds::SELECT),
+            (Menu, nds::START),
+            (Up, nds::UP),
+            (Down, nds::DOWN),
+            (Left, nds::LEFT),
+            (Right, nds::RIGHT),
+        ];
+        let (moved, pad) = stylus_step(self.stylus, self.sticks[0], self.sticks[1], pad);
+        self.touching = pad & Action::NextPage.bit() != 0;
+        if moved != self.stylus || self.touching || pad & PrevPage.bit() != 0 {
+            self.shown = CURSOR_FRAMES;
+        } else {
+            self.shown = self.shown.saturating_sub(1);
+        }
+        self.stylus = moved;
+        self.machine
+            .set_touch(self.touching.then_some((self.stylus.0 as u16, self.stylus.1 as u16)));
+        self.machine.run_frame(buttons(pad, &map));
+    }
+
+    fn fault(&self) -> Option<String> {
+        self.machine.fault().map(|fault| format!("nds: {fault}"))
+    }
+
+    fn takes_stick(&self) -> bool {
+        true
+    }
+
+    fn stick(&mut self, at: (f32, f32)) {
+        self.sticks[0] = at;
+    }
+
+    fn right_stick(&mut self, at: (f32, f32)) {
+        self.sticks[1] = at;
+    }
+
+    fn picture(&self, out: &mut [u16]) {
+        for (o, &p) in out.iter_mut().zip(self.machine.frame()) {
+            *o = rgb555(p);
+        }
+        if self.shown > 0 {
+            // A plus on the bottom screen: a black one a pixel wider behind,
+            // white (orange while touching) on top.
+            let (cx, cy) = (self.stylus.0 as i32, self.stylus.1 as i32 + nds::HEIGHT as i32);
+            let mut dot = |x: i32, y: i32, color: u16| {
+                if (0..nds::WIDTH as i32).contains(&x) && (nds::HEIGHT as i32..2 * nds::HEIGHT as i32).contains(&y) {
+                    out[y as usize * nds::WIDTH + x as usize] = color;
+                }
+            };
+            for d in -5..=5 {
+                for w in -1..=1 {
+                    dot(cx + d, cy + w, 0x0000);
+                    dot(cx + w, cy + d, 0x0000);
+                }
+            }
+            let ink = if self.touching { 0xfc40 } else { 0xffff };
+            for d in -4..=4 {
+                dot(cx + d, cy, ink);
+                dot(cx, cy + d, ink);
+            }
+        }
+    }
+
+    fn audio(&self) -> (&[i16], bool) {
+        (self.machine.audio(), true)
+    }
+
+    fn save_state(&self) -> Vec<u8> {
+        self.machine.save_state()
+    }
+
+    fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
+        self.machine.load_state(data).map_err(|e| e.to_string())
+    }
+
+    fn sram(&self) -> Option<Vec<u8>> {
+        Some(self.machine.save_data().to_vec())
+    }
+
+    fn load_sram(&mut self, data: &[u8]) {
+        if let Err(e) = self.try_load_sram(data) {
+            eprintln!("solhost: the cartridge's save: {e}");
+        }
+    }
+
+    fn try_load_sram(&mut self, data: &[u8]) -> Result<(), String> {
+        self.machine.load_save_data(data).map_err(|e| e.to_string())
+    }
+
+    fn pass_time(&mut self, seconds: u64) {
+        self.machine.pass_time(seconds);
     }
 }
 
@@ -1389,6 +1627,34 @@ mod tests {
         let mut none = N64::new(&n64_rom(0, b'E')).unwrap();
         assert!(none.sram().is_none());
         assert!(none.try_load_sram(&[1; 512]).is_err() && none.try_load_sram(&[]).is_ok());
+    }
+
+    #[test]
+    fn the_stylus_creeps_with_a_light_touch_and_stays_on_the_screen() {
+        let centre = (128.0, 96.0);
+        let step = |at, left, right| stylus_step(at, left, right, 0).0;
+        assert_eq!(step(centre, (0.05, -0.1), (0.0, 0.0)), centre, "inside the dead zone");
+        let light = step(centre, (0.4, 0.0), (0.0, 0.0));
+        let full = step(centre, (1.0, 0.0), (0.0, 0.0));
+        assert!(light.0 > centre.0 && light.0 - centre.0 < 1.0, "{light:?}");
+        assert_eq!(full, (133.0, 96.0));
+        // The right stick is the fine one.
+        assert_eq!(step(centre, (0.0, 0.0), (0.0, -1.0)), (128.0, 94.5));
+        // Pushed past an edge it stops there.
+        assert_eq!(step((254.0, 1.0), (1.0, -1.0), (0.0, 0.0)), (255.0, 0.0));
+    }
+
+    #[test]
+    fn nds_stylus_can_drag_with_the_dpad_without_moving_the_player() {
+        use Action::*;
+        let centre = (128.0, 96.0);
+        let step = |pad| stylus_step(centre, (0.0, 0.0), (0.0, 0.0), pad);
+        let directions = Left.bit() | Down.bit();
+        let held = NextPage.bit() | Back.bit(); // RT touches the screen while A is down.
+        assert_eq!(step(directions | held), (centre, directions | held));
+        let drag = held | PrevPage.bit();
+        assert_eq!(step(directions | drag), ((126.0, 98.0), drag));
+        assert_eq!(step(directions | Up.bit() | Right.bit() | drag), (centre, drag));
     }
 
     #[test]

@@ -11,7 +11,9 @@ type Row = readonly [key: string, what: string];
 
 /** A console's buttons and the keys that press them. */
 export function buttonKeys(system: System): Row[] {
-  return system.buttons.map(([bit, label]) => [keyFor(bit), label] as const);
+  const keys: Row[] = system.buttons.map(([bit, label]) => [keyFor(bit), label] as const);
+  if (system.id === 'nds') keys.push(['1', t.moveStylus], ['3', t.tapStylus]);
+  return keys;
 }
 
 /** The keys every game has: the d-pad, the game menu, fast forward, full screen and the counter. */

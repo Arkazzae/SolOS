@@ -1,11 +1,12 @@
-Master System and Game Gear cartridge metadata
+Master System, Game Gear and Nintendo DS cartridge metadata
 
 Source: libretro-database and its contributors, revision 77f15a8
 https://github.com/libretro/libretro-database/tree/77f15a815241163fe4af9631ebce4c3adc954eac
 
 Sol's game tables combine the English dump names and checksums with available
 release details. The browser edition keeps the title, year, developer and player
-count for each CRC-32 and converts the two tables from TSV to JSON.
+count for each CRC-32 and converts the two Sega tables from TSV to JSON.
+The Nintendo DS table uses the game code to identify a card.
 
 These catalogue data are licensed under CC BY-SA 4.0.
 https://creativecommons.org/licenses/by-sa/4.0/

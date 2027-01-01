@@ -212,6 +212,8 @@ const ABS_Z: u16 = 0x02;
 const ABS_RX: u16 = 0x03;
 const ABS_RY: u16 = 0x04;
 const ABS_RZ: u16 = 0x05;
+const ABS_GAS: u16 = 0x09;
+const ABS_BRAKE: u16 = 0x0a;
 
 /// struct input_absinfo, what EVIOCGABS reads.
 #[repr(C)]
@@ -230,6 +232,8 @@ const EVIOCGABS_Z: Opcode = opcode::read::<AbsInfo>(b'E', 0x40 + ABS_Z as u8);
 const EVIOCGABS_RX: Opcode = opcode::read::<AbsInfo>(b'E', 0x40 + ABS_RX as u8);
 const EVIOCGABS_RY: Opcode = opcode::read::<AbsInfo>(b'E', 0x40 + ABS_RY as u8);
 const EVIOCGABS_RZ: Opcode = opcode::read::<AbsInfo>(b'E', 0x40 + ABS_RZ as u8);
+const EVIOCGABS_GAS: Opcode = opcode::read::<AbsInfo>(b'E', 0x40 + ABS_GAS as u8);
+const EVIOCGABS_BRAKE: Opcode = opcode::read::<AbsInfo>(b'E', 0x40 + ABS_BRAKE as u8);
 const EVIOCGABS_HAT0X: Opcode = opcode::read::<AbsInfo>(b'E', 0x40 + ABS_HAT0X as u8);
 const EVIOCGABS_HAT0Y: Opcode = opcode::read::<AbsInfo>(b'E', 0x40 + ABS_HAT0Y as u8);
 
@@ -252,31 +256,36 @@ struct State {
     stick: [Option<i32>; 2],
     hat: [Option<i32>; 2],
     right: [Option<i32>; 2],
+    triggers: [Option<i32>; 2],
 }
 
 impl State {
-    fn read(fd: &OwnedFd, right_axes: (u16, u16)) -> Option<State> {
+    fn read(device: &Device) -> Option<State> {
+        let fd = &device.fd;
         let mut keys: Keys = [0; KEY_BYTES];
         // SAFETY: EVIOCGKEY writes at most the buffer's size.
         unsafe { ioctl(fd, Updater::<EVIOCGKEY, Keys>::new(&mut keys)) }.ok()?;
-        let right = |code| match code {
+        let axis = |code| match code {
             ABS_Z => abs_value::<EVIOCGABS_Z>(fd),
             ABS_RX => abs_value::<EVIOCGABS_RX>(fd),
             ABS_RY => abs_value::<EVIOCGABS_RY>(fd),
             ABS_RZ => abs_value::<EVIOCGABS_RZ>(fd),
+            ABS_BRAKE => abs_value::<EVIOCGABS_BRAKE>(fd),
+            ABS_GAS => abs_value::<EVIOCGABS_GAS>(fd),
             _ => None,
         };
         Some(State {
             keys,
             stick: [abs_value::<EVIOCGABS_X>(fd), abs_value::<EVIOCGABS_Y>(fd)],
             hat: [abs_value::<EVIOCGABS_HAT0X>(fd), abs_value::<EVIOCGABS_HAT0Y>(fd)],
-            right: [right(right_axes.0), right(right_axes.1)],
+            right: [axis(device.right_axes.0), axis(device.right_axes.1)],
+            triggers: device.triggers.map(|t| t.and_then(|t| axis(t.code))),
         })
     }
 }
 
 /// Where Input finds a device's State: the kernel's, or a test's.
-type Kernel = dyn Fn(&OwnedFd, (u16, u16)) -> Option<State>;
+type Kernel = dyn Fn(&Device) -> Option<State>;
 
 /// struct ff_effect (linux/input.h) with its union as an FF_RUMBLE's: the
 /// periodic effect's fields only give the union its size and alignment,
@@ -384,6 +393,61 @@ fn sticks_of(fd: &OwnedFd) -> ([Stick; 2], [Stick; 2], (u16, u16)) {
     (stick, right, right_axes)
 }
 
+/// Some pads have no LT/RT keys. Treat their analog travel as a button
+/// with separate press and release thresholds, including for the DS stylus.
+#[derive(Clone, Copy)]
+struct Trigger {
+    code: u16,
+    min: i32,
+    max: i32,
+    button: u16,
+    action: Action,
+}
+
+impl Trigger {
+    fn down(self, value: i32, pad: u32) -> bool {
+        let threshold = if pad & self.action.bit() != 0 { STICK_RELEASE } else { STICK_PRESS };
+        (value as f32 - self.min as f32) >= threshold * (self.max as f32 - self.min as f32)
+    }
+}
+
+fn triggers_of(fd: &OwnedFd, right_axes: (u16, u16)) -> [Option<Trigger>; 2] {
+    let mut keys = [0; KEY_BYTES];
+    // SAFETY: EVIOCGBIT_KEY writes at most the buffer's size.
+    let _ = unsafe { ioctl(fd, Updater::<EVIOCGBIT_KEY, Keys>::new(&mut keys)) };
+    trigger_axes(&keys, right_axes, |code| match code {
+        ABS_BRAKE => Stick::of::<EVIOCGABS_BRAKE>(fd).range,
+        ABS_GAS => Stick::of::<EVIOCGABS_GAS>(fd).range,
+        ABS_Z => Stick::of::<EVIOCGABS_Z>(fd).range,
+        ABS_RZ => Stick::of::<EVIOCGABS_RZ>(fd).range,
+        _ => None,
+    })
+}
+
+fn trigger_axes(
+    keys: &Keys,
+    right_axes: (u16, u16),
+    range: impl Fn(u16) -> Option<(i32, i32)>,
+) -> [Option<Trigger>; 2] {
+    let axes = [
+        (ABS_BRAKE, ABS_Z, BTN_TL2, Action::PrevPage),
+        (ABS_GAS, ABS_RZ, BTN_TR2, Action::NextPage),
+    ];
+    axes.map(|(pedal, z, button, action)| {
+        // A pad reporting both a key and an axis must give only one press.
+        if bit(keys, button) {
+            return None;
+        }
+        [pedal, z].into_iter().find_map(|code| {
+            if code == right_axes.0 || code == right_axes.1 {
+                return None;
+            }
+            let (min, max) = range(code)?;
+            Some(Trigger { code, min, max, button, action })
+        })
+    })
+}
+
 /// Whether a device's headphone switch is on, if it has one.
 fn headphones_in(fd: &OwnedFd) -> Option<bool> {
     let bit = |bits: &Switches| bits[usize::from(SW_HEADPHONE_INSERT / 8)] >> (SW_HEADPHONE_INSERT % 8) & 1 == 1;
@@ -468,6 +532,7 @@ struct Device {
     /// it is, for a game that reads it (the N64's C buttons).
     right: [Stick; 2],
     right_axes: (u16, u16),
+    triggers: [Option<Trigger>; 2],
 }
 
 pub struct Input {
@@ -663,7 +728,7 @@ impl Device {
 
     /// Takes its buttons and axes from the kernel's State, if it can be had. Whether it could.
     fn sync(&mut self, kernel: &Kernel, swap: (bool, bool), handheld: bool) -> bool {
-        let Some(now) = kernel(&self.fd, self.right_axes) else {
+        let Some(now) = kernel(self) else {
             return false;
         };
         self.restore(&now, swap, handheld);
@@ -695,6 +760,11 @@ impl Device {
                 (Some((min, max)), Some(value)) => 2.0 * (value - min) as f32 / (max - min) as f32 - 1.0,
                 _ => 0.0,
             };
+        }
+        for (trigger, value) in self.triggers.into_iter().zip(now.triggers) {
+            if let (Some(t), Some(value)) = (trigger, value) && t.down(value, self.pad) {
+                pad |= t.action.bit();
+            }
         }
         self.pad = pad;
         self.masked &= pad;
@@ -752,6 +822,7 @@ impl Input {
             // The handheld's own pad is a pad by its name, whatever buttons it says it has.
             if !d.is_pad() && is_builtin(self.builtin.as_ref(), &d.label) {
                 (d.stick, d.right, d.right_axes) = sticks_of(&d.fd);
+                d.triggers = triggers_of(&d.fd, d.right_axes);
                 self.reordered |= d.is_pad();
             }
             let own = d.is_pad() && is_builtin(self.builtin.as_ref(), &d.label);
@@ -824,9 +895,10 @@ impl Input {
                 if sony.is_some() && stick[0].range.is_none() {
                     return;
                 }
+                let triggers = if stick[0].range.is_some() { triggers_of(&fd, right_axes) } else { [None; 2] };
                 let device = Device {
                     sony, name, label, uniq, phys, fd, pad, player, masked, resync, rumble, rumbling, short, greet, builtin, stick, right,
-                    right_axes,
+                    right_axes, triggers,
                 };
                 self.place(device)
             }
@@ -1209,7 +1281,7 @@ impl Input {
         devices.retain_mut(|device| loop {
             let id = device.is_pad().then(|| device.id().to_owned());
             let swap = device.swaps(builtin.as_ref());
-            let Device { name, fd, pad, masked, resync, stick, right, right_axes, builtin: own, .. } = device;
+            let Device { name, fd, pad, masked, resync, stick, right, right_axes, triggers, builtin: own, .. } = device;
             // A device that is an input device does not read empty (it fails with ENODEV when it goes).
             let read = match rustix::io::read(&*fd, &mut buf) {
                 Ok(0) => Err(Errno::NODEV),
@@ -1229,6 +1301,19 @@ impl Input {
                                 *resync = true;
                                 break 'event;
                             }
+                            // Send only threshold crossings through the usual key handling,
+                            // including fast forward, masking on resume and menu navigation.
+                            let (kind, code, value) = if kind == EV_ABS
+                                && let Some(t) = triggers.iter().flatten().find(|t| t.code == code)
+                            {
+                                let down = t.down(value, *pad);
+                                if down == (*pad & t.action.bit() != 0) {
+                                    break 'event;
+                                }
+                                (EV_KEY, t.button, i32::from(down))
+                            } else {
+                                (kind, code, value)
+                            };
                             if builtin.is_some() && kind == EV_KEY
                                 && (keys.fast(code, value, *own, pad) || keys.event(code, value, *own, held, actions))
                             {
@@ -1726,6 +1811,51 @@ mod tests {
         assert_eq!(input.pad(), Action::Right.bit() | Action::X.bit() | Action::Y.bit());
     }
 
+    #[test]
+    fn analog_triggers_are_buttons_and_leave_the_right_stick_alone() {
+        use Action::*;
+        for (right, lt, rt, max) in [
+            ((ABS_RX, ABS_RY), ABS_Z, ABS_RZ, 255),
+            ((ABS_Z, ABS_RZ), ABS_BRAKE, ABS_GAS, 1023),
+        ] {
+            let mut input = Input::with(None);
+            let mut pad = wired(&mut input, "analog", true);
+            let device = &mut input.devices[0];
+            device.right_axes = right;
+            device.triggers = trigger_axes(&bits(&[]), right, |code| {
+                (code == lt || code == rt).then_some((0, max))
+            });
+            send(&mut pad, &[(EV_ABS, right.1, 65535), (EV_ABS, lt, max), (EV_ABS, rt, max)]);
+            input.read();
+            let drag = PrevPage.bit() | NextPage.bit();
+            assert_eq!(input.player_buttons()[0], drag);
+            assert_eq!(input.right_sticks()[0].1, 1.0);
+            send(&mut pad, &[(EV_ABS, rt, max / 2), (EV_ABS, rt, max), (EV_ABS, lt, 0)]);
+            input.read();
+            assert_eq!(input.actions, [PrevPage, NextPage], "no repeated presses while dragging");
+            assert_eq!(input.player_buttons()[0], NextPage.bit());
+
+            let mut now = kernel(&[]);
+            now.triggers = [Some(max), Some(0)];
+            send(&mut pad, &[(EV_SYN, SYN_DROPPED, 0)]);
+            read(&mut input, now);
+            assert_eq!(input.player_buttons()[0], PrevPage.bit());
+            send(&mut pad, &[(EV_ABS, lt, 0), (EV_KEY, BTN_MODE, 1), (EV_ABS, rt, max)]);
+            input.read();
+            assert!(input.fast_forward());
+            assert_eq!(input.player_buttons()[0], 0);
+        }
+    }
+
+    #[test]
+    fn trigger_axes_skip_existing_keys_and_axes_used_by_the_right_stick() {
+        let z = |code| matches!(code, ABS_Z | ABS_RZ).then_some((0, 255));
+        let stick = trigger_axes(&bits(&[]), (ABS_Z, ABS_RZ), z);
+        assert!(stick.iter().all(Option::is_none));
+        let digital = trigger_axes(&bits(&[BTN_TL2, BTN_TR2]), (ABS_RX, ABS_RY), z);
+        assert!(digital.iter().all(Option::is_none));
+    }
+
     /// A held direction repeats at 9 Hz, and each repeat counts as input: it ends with the device that
     /// pressed it, or the lost pad's screen would never dim and the console never sleep.
     #[test]
@@ -1841,7 +1971,7 @@ mod tests {
         let name = name.into();
         Device {
             sony: None, name, label, uniq, phys, fd, pad, player, masked, resync, rumble, rumbling, short, greet, builtin, stick, right: stick,
-            right_axes,
+            right_axes, triggers: [None; 2],
         }
     }
 
@@ -1892,7 +2022,7 @@ mod tests {
 
     /// What the kernel would say of a pad with these keys down and its sticks centred.
     fn kernel(down: &[u16]) -> State {
-        State { keys: bits(down), stick: [Some(32767); 2], hat: [Some(0); 2], right: [Some(32767); 2] }
+        State { keys: bits(down), stick: [Some(32767); 2], hat: [Some(0); 2], right: [Some(32767); 2], triggers: [None; 2] }
     }
 
     /// An EVIOCG* ioctl's bits with these set.
@@ -1906,11 +2036,11 @@ mod tests {
 
     /// As Input::flush, with the kernel saying so.
     fn flushed(input: &mut Input, now: State) {
-        input.flush_with(&move |_, _| Some(State { keys: now.keys, ..now }));
+        input.flush_with(&move |_| Some(State { keys: now.keys, ..now }));
     }
 
     fn read(input: &mut Input, now: State) {
-        input.read_with(&move |_, _| Some(State { keys: now.keys, ..now }));
+        input.read_with(&move |_| Some(State { keys: now.keys, ..now }));
     }
 
     /// The devices' players, by name.

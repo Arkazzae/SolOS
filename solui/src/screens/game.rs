@@ -281,6 +281,7 @@ fn about(t: &mut Tree, s: &State, g: &GameView, game: &crate::fixture::Game, sav
         }
     }
     let how = match g.sys {
+        "nds" => tr("No-Intro, po kodzie gry lub nazwie"),
         "ps1" => tr("Redump, po numerze płyty"),
         _ => tr("No-Intro, po sumie CRC"),
     };

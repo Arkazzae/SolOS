@@ -6,7 +6,7 @@
      id        the console's folder on the card and its key in every table
      folders   the folder names sold accepts for it (the first is the one it makes); exts: its games'
                file extensions as sold reads them, by the end of the name (.p8.png is one, .png is not), its own first;
-               a cartridge's game may also be in a .zip, .rar or .7z
+               cartridges other than Nintendo DS can also be in a .zip, .rar or .7z
      name      the official name, said small; short: its badge where a name is long (a table, a chip's alt)
      epic      the name said big on the TV, with its tagline (Polish here; en.js has them in English)
      hue       the console's colour: a colour of content, not of the brand (docs/brand/02-system.md), so it
@@ -28,7 +28,7 @@
                wide, the shape of the console's boxes (288 portrait, 216 square, 152 landscape; PICO-8's
                cartridge label 276)
      status    active: the host runs its games. development: a core exists, no game plays yet, so the
-               console is shown nowhere and has no folder (sold's IN_DEVELOPMENT). planned: a core is
+               console is shown nowhere and has no folder. planned: a core is
                early or only its art is made; no identity is decided (no hue, epic or tagline), so
                 nothing lists it yet beyond its name.
      partial   only part of its games run on the Zero 2 W. tables: its games are in libretro's tables, so
@@ -51,14 +51,14 @@ const CONSOLES = [
     epic: 'Kieszonkowy Tytan', tagline: '32 bity w dłoni.', hue: '#4f5e9f', mark: [79, 24], res: [240, 160], tile: 216, status: 'active' },
   { id: 'gg', folders: ['gg', 'gamegear', 'game-gear'], exts: ['gg'], name: 'Game Gear', short: 'GG',
     epic: 'Kieszonkowy Rywal', tagline: 'Kolorowy ekran, zanim to było normą.', hue: '#3a7627', mark: [78, 26], res: [160, 144], tile: 216, status: 'active' },
+  { id: 'nds', folders: ['nds'], exts: ['nds', 'srl'], name: 'Nintendo DS', short: 'DS',
+    epic: 'Podwójny Ekran', tagline: 'Dwa ekrany, rysik i dotyk.', hue: '#844b80', mark: [61, 26], res: [256, 384], tile: 216, status: 'active', partial: true },
   { id: 'ps1', folders: ['ps1', 'psx', 'playstation'], exts: ['chd', 'cue', 'pbp', 'm3u', 'iso', 'img', 'mdf'], name: 'PlayStation', short: 'PS1',
     epic: 'Rewolucja na Płycie', tagline: 'Trzeci wymiar na srebrnym krążku.', hue: '#576476', mark: [33, 26], res: [320, 240], tile: 216, status: 'active' },
   { id: 'n64', folders: ['n64'], exts: ['z64', 'n64', 'v64', 'u64'], name: 'Nintendo 64', short: 'N64',
     epic: 'Potęga 64 Bitów', tagline: 'Cztery pady, jeden kanapowy turniej.', hue: '#2f7442', mark: [29, 26], res: [320, 240], tile: 152, status: 'active', partial: true },
   { id: 'pico8', folders: ['pico8', 'pico-8', 'p8'], exts: ['p8.png', 'p8'], name: 'PICO-8', short: 'P8',
     epic: 'Fantazyjna Konsola', tagline: '128 na 128 pikseli i szesnaście kolorów.', hue: '#8f4869', mark: [78, 14], res: [128, 128], tile: 276, status: 'active', tables: false },
-  { id: 'nds', folders: ['nds'], exts: ['nds'], name: 'Nintendo DS', short: 'DS',
-    epic: 'Podwójny Ekran', tagline: 'Dwa ekrany, rysik i dotyk.', hue: '#844b80', mark: [61, 26], res: [256, 384], tile: 216, status: 'development' },
   // Cores that are early, with art made elsewhere but no identity decided: nothing here
   // but the name, and the panel lists none of them.
   { id: 'psp', name: 'PSP', short: 'PSP', mark: [82, 14], status: 'planned' },

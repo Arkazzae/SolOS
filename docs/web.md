@@ -6,11 +6,11 @@ browser in Svelte. The player adds their own game files. The library and persona
 Two-player NES rooms exchange controller input and temporary machine states through a Rust relay. The app is self-hostable
 ([web/README.md](../web/README.md)).
 
-The browser plays NES, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance and
-PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
+The browser plays NES, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance,
+[Nintendo DS](nds.md) and PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
 Both Sega diagnostics were also imported through the file picker and played after an offline reload
 in Chromium. Holding Z turned each picture green, and Quick Resume kept that frame at the console’s
-native resolution. Native and WebAssembly comparison results for all eight systems are listed below.
+native resolution. Native and WebAssembly comparison results for all nine systems are listed below.
 
 The browser tests pass in headless Chromium. Screens were checked at 1440×900 and 390×844.
 The built page, served by `vite preview`, was driven by the keyboard through a first run, a dropped
@@ -120,6 +120,10 @@ same button presses and the same fixed clock. It compares a hash of every frame'
 size of the save state at the end. The wasm build must match the native one bit for bit, the same rule the ARM
 builds follow. With no arguments it runs the fetched test ROMs present on disk, generates diagnostic
 cartridges for Mega Drive, Master System and Game Gear, and runs PICO-8's `examples/carts/orbit.p8`.
+
+The DS check matched video and stereo audio across 600 frames each for Scribblenauts
+Collection and Pokémon Black Version 2. A two-colour test card exercises both screens,
+the stylus, a slot save and Quick Resume in Chrome.
 
 Measured 2026-11-23, 600 frames each:
 

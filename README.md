@@ -35,7 +35,7 @@ Each emulator core is a pure, I/O-free library crate. Give it a game and control
   <img src="docs/assets/consoles.png" alt="Eight consoles running in Sol OS for the browser" width="100%" />
 </p>
 
-`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, and PICO-8 cores compiled to WebAssembly.
+`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, and PICO-8 cores compiled to WebAssembly.
 
 - **Your library stays yours.** Games, cartridge saves, Quick Resume states, and player profiles live locally in your browser's IndexedDB storage. No accounts, no cloud lock-in.
 - **Works offline as an app.** Installs as a PWA and keeps playing without a network connection.
@@ -63,6 +63,7 @@ Every system lives in `cores/` as an independent library crate:
 |---|---|---|---|
 | **Game Boy / GBC** | `cores/gb` | Single core switching by cartridge header; MBC1, MBC2, MBC3 (+RTC), MBC5; passes Blargg, Mooneye DMG acceptance, `dmg-acid2`, and `cgb-acid2`; no boot ROM needed | [docs/gb.md](docs/gb.md) |
 | **Game Boy Advance** | `cores/gba` | ARM7TDMI with cartridge prefetch, all PPU modes (affine, windows, blending, mosaic), DMA, timers, FIFO audio, SRAM/Flash/EEPROM, RTC and rumble; built-in BIOS; passes jsmolka, FuzzARM, ARMWrestler, and 26 Tonc demos | [docs/gba.md](docs/gba.md) |
+| **Nintendo DS** | `cores/nds` | Dual ARM CPUs with ARMv7 and AArch64 recompilers, stacked screens, stylus input, 2D and 3D graphics, stereo sound, cartridge saves and Quick Resume on console and in the browser | [docs/nds.md](docs/nds.md) |
 | **Mega Drive / Genesis** | `cores/md` | 68000 and Z80 verified against SingleStepTests (821,967 68000 and 1,604,000 Z80 cases), VDP Mode 5, PSG, YM2612 (approximate FM), SRAM, 6-button pads; plays Sonic 1/2/3&K and Streets of Rage 3 | [docs/md.md](docs/md.md) |
 | **Master System / Game Gear** | `cores/sms` | Shared Z80, Mode 4 video, PSG sound with Game Gear stereo, Sega and Codemasters mappers, cartridge RAM, save states, and offline cartridge recognition in `web/` | [docs/sms.md](docs/sms.md) |
 | **NES** | `cores/nes` | Cycle-exact CPU, PPU, and APU; NROM, MMC1, UxROM, CNROM, MMC3, AxROM; passes `nestest` and 70+ Blargg ROMs; supports 2-player online rooms in the browser | [docs/nes.md](docs/nes.md) |

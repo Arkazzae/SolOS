@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 832] = [
+pub static EN: [(&str, &str); 836] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -101,6 +101,7 @@ pub static EN: [(&str, &str); 832] = [
     ("Dopóki dysk jest w komputerze, konsola nie widzi gier.", "While the drive is on the computer, the console does not see the games."),
     ("Drugi jest kopią w zapisach gry", "The other is a copy in the game’s saves"),
     ("Drugi koniec do komputera. Pojawi się dysk SOL.", "The other end into the computer. The SOL drive shows up."),
+    ("Dwa ekrany, rysik i dotyk.", "Two screens, a stylus and touch controls."),
     ("Dwa przyciski", "Two buttons"),
     ("Dwa różne zapisy", "Two different saves"),
     ("Dysk SOL jest w komputerze", "The SOL drive is on the computer"),
@@ -327,6 +328,7 @@ pub static EN: [(&str, &str); 832] = [
     ("Nieustawiony", "Not set"),
     ("Niezalogowano", "Not signed in"),
     ("Nigdy", "Never"),
+    ("No-Intro, po kodzie gry lub nazwie", "No-Intro, by game code or name"),
     ("No-Intro, po sumie CRC", "No-Intro, by CRC"),
     ("Nowo dodana", "Newly added"),
     ("Obraz", "Picture"),
@@ -406,11 +408,13 @@ pub static EN: [(&str, &str); 832] = [
     ("Podkręcić procesor do {0}?", "Overclock the processor to {0}?"),
     ("Podkręcony", "Overclocked"),
     ("Podkręcony procesor przyspiesza gry, którym brakuje mocy, nawet o 30 %. Grzeje się wtedy mocniej, więc potrzebuje radiatora, najlepiej z wentylatorem. Zanim zostanie, konsola sprawdza go przez minutę na próbę.", "An overclocked processor speeds up games that lack power by up to 30 %. It runs hotter then, so it needs a heatsink, best with a fan. Before it stays, the console tries it out for a minute."),
+    ("Podwójny Ekran", "Dual Screen"),
     ("Podłącz kabel USB", "Plug in the USB cable"),
     ("Pokaż jak", "Show how"),
     ("Polski", "Polski"),
     ("Pomarańczowy", "Orange"),
     ("Poniżej 15 % pierścienie pulsują na pomarańczowo, nawet gdy światło jest wyłączone.", "Below 15 % the rings pulse orange, even with the lights off."),
+    ("Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu.", "Move the stylus with the sticks or hold LT and use the D-pad. Press RT to touch the screen."),
     ("Potrzeba co najmniej dwóch padów", "Needs at least two pads"),
     ("Potęga 64 Bitów", "The Power of 64 Bits"),
     ("Powiadomienia", "Notifications"),

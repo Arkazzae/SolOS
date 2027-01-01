@@ -16,6 +16,8 @@ const KEYS: Readonly<Record<string, number>> = {
   KeyS: Pad.north,
   KeyQ: Pad.l1,
   KeyW: Pad.r1,
+  Digit1: Pad.l2,
+  Digit3: Pad.r2,
   Enter: Pad.start,
   ShiftLeft: Pad.select,
   ShiftRight: Pad.select,
@@ -24,10 +26,10 @@ const KEYS: Readonly<Record<string, number>> = {
 /** The key a player presses for a pad's button in a game, as a key cap says it. */
 export function keyFor(bit: number): string {
   const code = Object.keys(KEYS).find((key) => KEYS[key] === bit);
-  return code ? code.replace(/^Key/, '').replace(/(Left|Right)$/, '') : '';
+  return code ? code.replace(/^(Key|Digit)/, '').replace(/(Left|Right)$/, '') : '';
 }
 
-/** Fast forward while held: Tab, or a pad's RT, which none of the page's consoles has. */
+/** Fast forward while held: Tab, or a pad's RT outside DS games. */
 const FAST_KEY = 'Tab';
 /** How far a stick goes before it is a direction. */
 const STICK = 0.5;
@@ -47,7 +49,7 @@ function padBits(pad: Gamepad): number {
 }
 
 export interface Poll {
-  /** Each player's buttons held, without fast forward's RT; the keyboard in the first when it plays. */
+  /** Each player's buttons held, including RT only on the DS; the keyboard in the first when it plays. */
   pads: number[];
   /** Fast forward held: Tab, or RT on any pad. */
   fast: boolean;
@@ -62,6 +64,8 @@ export interface Poll {
 export class Input {
   /** Whether the keyboard plays: only while a game runs, never while a menu has it. */
   private playing = false;
+  /** On the DS RT presses the stylus instead of fast forwarding. */
+  stylus = false;
   private keys = 0;
   private fastKey = false;
   private before = 0;
@@ -94,7 +98,7 @@ export class Input {
       this.fastKey = true;
     } else {
       const bit = KEYS[event.code];
-      if (bit === undefined) return;
+      if (bit === undefined || (!this.stylus && (bit === Pad.l2 || bit === Pad.r2))) return;
       this.keys |= bit;
     }
     // Not to the page: not Tab to the next button, nor Enter to a focused one.
@@ -113,9 +117,10 @@ export class Input {
     const any = held.reduce((all, bits) => all | bits, 0);
     const pressed = any & ~this.before;
     this.before = any;
-    const players = [0, 1, 2, 3].map((i) => (held[i] ?? 0) & ~Pad.r2);
+    const mask = this.stylus ? -1 : ~Pad.r2;
+    const players = [0, 1, 2, 3].map((i) => (held[i] ?? 0) & mask);
     if (this.playing) players[0]! |= this.keys;
-    const fast = (this.playing && this.fastKey) || (any & Pad.r2) !== 0;
+    const fast = (this.playing && this.fastKey) || (!this.stylus && (any & Pad.r2) !== 0);
     return { pads: players, fast, pressed, held: any, connected: pads.length };
   }
 }

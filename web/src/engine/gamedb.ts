@@ -1,4 +1,4 @@
-// Offline cartridge metadata. Each console has its own CRC-32 namespace.
+// Offline cartridge metadata. Sega cartridges use CRC-32. DS cards have a game code in the header.
 import gg from '../data/gamedb/gg.json';
 import sms from '../data/gamedb/sms.json';
 import type { SystemId } from './systems.ts';
@@ -40,4 +40,29 @@ export function cartridgeCrc(system: 'sms' | 'gg', rom: Uint8Array): string {
     return crc32(rom.subarray(512));
   }
   return full;
+}
+
+// Load the native catalogue only when importing a DS game. Trimmed images
+// keep the same serial. Unrelated games can share a homebrew or copier code.
+let dsTable: Promise<Map<string, CatalogEntry | null>> | undefined;
+
+export async function dsEntry(rom: Uint8Array): Promise<CatalogEntry | undefined> {
+  const serial = String.fromCharCode(...rom.subarray(12, 16));
+  if (!/^[A-Z0-9]{4}$/.test(serial)) return;
+  dsTable ??= import('../../../sold/gamedb/nds.tsv?raw').then(({ default: text }) => {
+    const table = new Map<string, CatalogEntry | null>();
+    for (const line of text.split('\n')) {
+      const [title, , code, year, studio] = line.split('\t');
+      if (!title || !code || !/^[A-Z0-9]{4}$/.test(code)) continue;
+      const previous = table.get(code);
+      if (previous === null) continue;
+      if (previous) {
+        if (previous.title.split(' (')[0] !== title.split(' (')[0]) table.set(code, null);
+        continue;
+      }
+      table.set(code, { title, year: year ? Number(year) : undefined, studio: studio || undefined });
+    }
+    return table;
+  });
+  return (await dsTable).get(serial) ?? undefined;
 }

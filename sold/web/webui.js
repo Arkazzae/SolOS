@@ -288,7 +288,7 @@ function dropZone(compact = false) {
   const big = phone.matches ? (compact ? T('Wybierz więcej plików') : T('Wybierz pliki z telefonu')) : compact ? T('Upuść więcej plików albo kliknij') : T('Przeciągnij gry tutaj');
   return `<label class="drop${compact ? ' is-compact' : ''}" for="files" data-drop>${ICON.upload}<b>${big}</b>
     <p>${phone.matches ? '' : T('albo kliknij, żeby wybrać pliki. ')}${T('Konsola rozpozna każdą grę i odłoży ją do folderu jej konsoli.')}</p>
-    <small>${T('ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), kartridże PICO-8 (.p8.png). Bez BIOS-ów: Sol ich nie potrzebuje.')}</small></label>`;
+    <small>${T('ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Bez BIOS-ów: Sol ich nie potrzebuje.')}</small></label>`;
 }
 // Only the queue's own rows change while a file goes, so a choice in progress elsewhere on the page stays.
 function drawProgress(f) {
@@ -395,6 +395,7 @@ function gameHead(g) {
   const flags = [g.qr && `<span class="flag">${ICON.pause}Quick Resume</span>`, g.isNew && `<span class="new-tag">${T('Nowa')}</span>`].filter(Boolean).join('');
   const meta = [sysOf(g.sys).name, g.y, g.dev].filter(Boolean).join(' · ');
   return `<div class="g-head">${cover(g)}<div class="g-title"><h1>${esc(g.t)}</h1><p class="g-meta">${esc(meta)}</p>
+    ${g.sys === 'nds' ? `<p class="g-meta">${T('Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu.')}</p>` : ''}
     ${flags ? `<div class="g-flags">${flags}</div>` : ''}
     <div class="g-actions"><button class="btn btn-s" data-fav="${g.id}" aria-pressed="${!!g.fav}">${g.fav ? ICON.star : ICON.starLine}${T('Galeria Sław')}</button>
       <button class="btn btn-s" data-hide="${g.id}" aria-pressed="${!!g.hidden}">${ICON.eyeOff}${g.hidden ? T('Ukryta na konsoli') : T('Ukryj na konsoli')}</button></div></div></div>`;
@@ -478,7 +479,7 @@ function factsHtml(g) {
           <span>${T('PNG albo WebP. Upuść obraz na tę grę albo wybierz plik. Konsola nie nadpisze własnej okładki przy pobieraniu.')}</span>
           <div class="row-btns"><button class="btn btn-s" type="button" data-art-pick="${g.id}">${ICON.upload}${g.cover ? T('Zmień') : T('Wgraj')}</button>${g.own ? `<button class="btn btn-s btn-ghost" type="button" data-art-off="${g.id}">${ICON.restart}${T('Usuń własną')}</button>` : ''}</div></div></div></div>
       <dl class="facts"><dt>${T('Plik')}</dt><dd>${esc(g.file)}</dd><dt>${T('Folder')}</dt><dd>${esc(g.dir)}/</dd><dt>${T('Rozmiar')}</dt><dd>${size(g.kb)}</dd>
-        <dt>${T('Rozpoznanie')}</dt><dd>${T(HOW_SAYS[g.how])}${g.how === 'none' || g.how === 'name' ? ` · <a href="${href('dane')}">${T('sprawdź w Danych gier')}</a>` : ''}</dd>
+        <dt>${T('Rozpoznanie')}</dt><dd>${T(g.sys === 'nds' && g.how === 'name' ? 'po kodzie gry lub nazwie (No-Intro)' : HOW_SAYS[g.how])}${g.how === 'none' || g.how === 'name' ? ` · <a href="${href('dane')}">${T('sprawdź w Danych gier')}</a>` : ''}</dd>
         <dt>${T('Dane')}</dt><dd>${data}</dd></dl></div></form>`;
 }
 
@@ -968,7 +969,7 @@ const folderTakes = (folder, name) => {
   const s = consoleFolder(folder);
   if (!s) return false;
   const low = name.toLowerCase();
-  return isArchive(name) ? s.id !== 'ps1' : s.exts.some(x => low.endsWith(`.${x}`)) || (s.id === 'ps1' && low.endsWith('.bin'));
+  return isArchive(name) ? !['nds', 'ps1'].includes(s.id) : s.exts.some(x => low.endsWith(`.${x}`)) || (s.id === 'ps1' && low.endsWith('.bin'));
 };
 const fsGame = (root, rest, name) => (root === 'karta' && rest.length === 1 && consoleFolder(rest[0]) ? ALL.find(g => g.dir === rest[0] && (g.file === name || g.file.startsWith(`${name}/`))) ?? null : null);
 const whenOf = t => { if (t < 1600000000) return ''; const d = new Date(t * 1000); return `${new Intl.DateTimeFormat(LANG, { day: 'numeric', month: 'short' }).format(d)}${d.toDateString() === new Date().toDateString() ? `, ${hhmm(d)}` : ''}`; };

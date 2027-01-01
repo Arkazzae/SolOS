@@ -1,0 +1,10 @@
+[package]
+name = "nds"
+version = "0.1.0"
+edition = "2024"
+description = "Nintendo DS emulation core for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+savestate = { path = "../../shared/savestate" }

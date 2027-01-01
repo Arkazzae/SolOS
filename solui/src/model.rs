@@ -45,7 +45,7 @@ const fn system(
 }
 
 /// The consoles the game host runs (host/src/core.rs CONSOLES), in their order.
-pub static SYSTEMS: [System; 11] = [
+pub static SYSTEMS: [System; 12] = [
     system("nes", "NES", "NES", "Ośmiobitowy Pionier", "Tu wszystko się zaczęło.", 0x964944, (256, 240), 288.0),
     system("snes", "SNES", "SNES", "Król 16 Bitów", "Złota era kartridży.", 0x715293, (256, 224), 152.0),
     system("md", "Mega Drive", "MD", "Błękitna Błyskawica", "Szybkość ponad wszystko.", 0x116b98, (320, 224), 288.0),
@@ -54,6 +54,10 @@ pub static SYSTEMS: [System; 11] = [
     system("gbc", "Game Boy Color", "GBC", "Kieszonkowa Tęcza", "Kolor trafił do kieszeni.", 0x047270, (160, 144), 216.0),
     system("gba", "Game Boy Advance", "GBA", "Kieszonkowy Tytan", "32 bity w dłoni.", 0x4f5e9f, (240, 160), 216.0),
     system("gg", "Game Gear", "GG", "Kieszonkowy Rywal", "Kolorowy ekran, zanim to było normą.", 0x3a7627, (160, 144), 216.0),
+    System {
+        partial: true,
+        ..system("nds", "Nintendo DS", "DS", "Podwójny Ekran", "Dwa ekrany, rysik i dotyk.", 0x844b80, (256, 384), 216.0)
+    },
     system("ps1", "PlayStation", "PS1", "Rewolucja na Płycie", "Trzeci wymiar na srebrnym krążku.", 0x576476, (320, 240), 216.0),
     System {
         partial: true,
@@ -64,13 +68,6 @@ pub static SYSTEMS: [System; 11] = [
         tables: false,
         ..system("pico8", "PICO-8", "P8", "Fantazyjna Konsola", "128 na 128 pikseli i szesnaście kolorów.", 0x8f4869, (128, 128), 276.0)
     },
-];
-
-/// The consoles whose cores in the game host do not run games yet
-/// (IN_DEVELOPMENT in makieta.js, sold's games::IN_DEVELOPMENT): shown
-/// nowhere. One moves to SYSTEMS when its games play.
-pub static IN_DEVELOPMENT: [System; 1] = [
-    system("nds", "Nintendo DS", "DS", "Podwójny Ekran", "Dwa ekrany, rysik i dotyk.", 0x844b80, (256, 384), 216.0),
 ];
 
 pub fn system_by_id(id: &str) -> &'static System {
@@ -536,10 +533,9 @@ pub static FAVS: [(&str, &str); 5] = [
 /// N64 runs only part of the library on a Zero 2 W; these two are the heavy ones.
 pub static SLOW: [(&str, &str); 2] = [("GoldenEye 007", "n64"), ("The Legend of Zelda: Ocarina of Time", "n64")];
 
-/// A game marked slow on this machine, and what its mark says: on the TV's Zero 2 W the heavy N64
-/// ones (SLOW). A handheld has twice its speed, and its own measured scenes in docs/ui.md.
+/// DS titles can slow down on either device. The listed N64 titles only get a warning on the TV.
 pub fn slow_game(handheld: bool, sys: &str, title: &str) -> Option<&'static str> {
-    (!handheld && SLOW.contains(&(title, sys))).then(|| tr("Może zwalniać na tej konsoli"))
+    (sys == "nds" || (!handheld && SLOW.contains(&(title, sys)))).then(|| tr("Może zwalniać na tej konsoli"))
 }
 
 /// A game in a library list: by its system and title, and the fixture's.
@@ -1951,7 +1947,7 @@ impl Default for Kb {
 /// read whole (gb::Gb::work_ram, cart_ram) where RetroAchievements places them, not as the game banked them;
 /// the Nintendo 64 with its RDRAM as a little-endian host sees it (host core.rs, n64_rdram); the PlayStation
 /// with its RAM and scratchpad, its disc hashed through its file system (cheevos::disc).
-pub const RA_CONSOLES: [&str; 7] = ["nes", "snes", "gb", "gbc", "gba", "n64", "ps1"];
+pub const RA_CONSOLES: [&str; 8] = ["nes", "snes", "gb", "gbc", "gba", "nds", "n64", "ps1"];
 
 /// The RetroAchievements login with the pad: not typing (the screen's QR to the web panel), the
 /// name, the password, logging in.
@@ -3351,7 +3347,7 @@ mod tests {
     #[test]
     fn marks_are_their_files_halved() {
         let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/marks");
-        for sys in SYSTEMS.iter().chain(&IN_DEVELOPMENT) {
+        for sys in &SYSTEMS {
             let file = std::fs::File::open(format!("{dir}/{}.webp", sys.id)).unwrap();
             let decoder = image_webp::WebPDecoder::new(std::io::BufReader::new(file)).unwrap();
             let (w, h) = mark(sys.id);

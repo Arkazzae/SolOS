@@ -792,6 +792,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "nds"
+version = "0.1.0"
+dependencies = [
+ "savestate",
+]
+
+[[package]]
 name = "nes"
 version = "0.1.0"
 dependencies = [
@@ -1246,6 +1253,7 @@ dependencies = [
  "libc",
  "md",
  "n64",
+ "nds",
  "nes",
  "pce",
  "pico8",
@@ -1283,6 +1291,7 @@ dependencies = [
  "gb",
  "gba",
  "md",
+ "nds",
  "nes",
  "pico8",
  "sms",

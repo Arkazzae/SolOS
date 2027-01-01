@@ -5,6 +5,9 @@
    messages by how they start, as some end in a file's name or an error. */
 
 const EN_WEB = {
+  'Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu.': 'Move the stylus with the sticks or hold LT and use the D-pad. Press RT to touch the screen.',
+  'Wgraj rozpakowany plik Nintendo DS (.nds lub .srl).': 'Upload an unpacked Nintendo DS file (.nds or .srl).',
+  'po kodzie gry lub nazwie (No-Intro)': 'by game code or name (No-Intro)',
   // Views and the side.
   'Biblioteka': 'Library',
   'Wgraj': 'Upload',
@@ -199,7 +202,7 @@ const EN_WEB = {
   'Przeciągnij gry tutaj': 'Drag games here',
   'albo kliknij, żeby wybrać pliki. ': 'or click to choose files. ',
   'Konsola rozpozna każdą grę i odłoży ją do folderu jej konsoli.': 'The console recognises each game and puts it in its console\'s folder.',
-  'ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), kartridże PICO-8 (.p8.png). Bez BIOS-ów: Sol ich nie potrzebuje.': 'ROMs, also in .zip, .rar and .7z archives, PlayStation disc images (.chd, .cue with .bin, .iso, .img, .pbp), PICO-8 cartridges (.p8.png). No BIOS files: Sol does not need them.',
+  'ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Bez BIOS-ów: Sol ich nie potrzebuje.': 'ROMs, also in .zip, .rar and .7z archives, PlayStation disc images (.chd, .cue with .bin, .iso, .img, .pbp), PICO-8 cartridges (.p8.png). Upload Nintendo DS games (.nds, .srl) unpacked. No BIOS files: Sol does not need them.',
   '{0} czeka w unsorted/': '{0} is waiting in unsorted/',
   'Konsola nie poznała pliku po rozszerzeniu. Wybierz konsolę, a plik trafi do jej folderu.': 'The console did not know the file by its extension. Choose a console and the file goes to its folder.',
   'Konsola dla {0}': 'Console for {0}',

@@ -18,7 +18,7 @@ export type ToWorker =
   | { kind: 'open'; id: number; system: string; rom: Uint8Array; sram: Uint8Array | null; state: Uint8Array | null }
   /** Frames to run. With a budget (ms, fast forward), a frame after the first runs only while one as
    * long as the last still ends within it, and only the last frame's sound is sent. */
-  | { kind: 'run'; frames: number; pads: number[]; speed: number; budget: number }
+  | { kind: 'run'; frames: number; pads: number[]; speed: number; budget: number; touch?: [number, number] }
   | ({ kind: 'net-frames' } & NetStep)
   | { kind: 'net-reset'; frame: number }
   | { kind: 'snapshot'; id: number; frame: number; rewind: boolean }

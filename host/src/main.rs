@@ -294,7 +294,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         };
     }
-    loop {
+    'play: loop {
         let pressed = input.wait(Some(Duration::ZERO)).to_vec();
         let mut guide = pressed.contains(&Action::Guide);
         let power = handheld.is_some() && pressed.contains(&Action::Power);
@@ -497,6 +497,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             while ran < due && (ran == 0 || pace::fits(Instant::now(), one_frame, by)) {
                 let started = Instant::now();
                 core.run_frame_players(pads);
+                if let Some(error) = core.fault() {
+                    failed = Some(error.into());
+                    break 'play;
+                }
                 // After every emulated frame, fast forward's too, and in the frame's time.
                 if let Some(cheevos) = &mut cheevos {
                     cheevos.frame(core.as_ref(), &mut unlocks);

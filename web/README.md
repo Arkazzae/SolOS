@@ -5,7 +5,7 @@ driven by a pad or the keyboard. Players add their own game files; games, saves 
 browser. Two-player NES rooms relay pad input and temporary emulator snapshots. Once loaded, the page works offline and can be installed as an app.
 
 Consoles: NES (`.nes`), Mega Drive (`.md`, `.gen`, `.smd`, `.bin`), Master System (`.sms`), Game Gear (`.gg`),
-Game Boy (`.gb`, `.sgb`), Game Boy Color (`.gbc`, `.cgb`), Game Boy Advance (`.gba`) and PICO-8 (`.p8`, `.p8.png`).
+Game Boy (`.gb`, `.sgb`), Game Boy Color (`.gbc`, `.cgb`), Game Boy Advance (`.gba`), Nintendo DS (`.nds`, `.srl`) and PICO-8 (`.p8`, `.p8.png`).
 No BIOS is needed.
 
 Single-player runs from any static host. For online play, use Docker Compose or the Cloudflare demo Worker.
@@ -123,7 +123,7 @@ time Sol is opened; a game being played is never reloaded.
 - **Saves to and from other emulators.** A game's page (Menu, or `I`) downloads its cartridge save as a `.sav`
   and takes one back.
 - **Recognised cartridges.** Master System and Game Gear files are matched by checksum, even after a
-  rename. A recognised game shows its catalogue title in the library. Open its details to see the
+  rename. Nintendo DS uses the game code in the card header. A recognised game shows its catalogue title in the library. Open its details to see the
   release year, developer and player count when available. Other games keep their filename-based title.
   Recognition works offline and also applies to cartridges already in your library.
 - **Profiles.** Each person has their own saves, Quick Resume and favourites; the games are shared.
@@ -136,6 +136,10 @@ built from this repository. Add both files, open one and hold Z to change the sc
 The menus follow a pad (A chooses, B goes back, LB/RB change section) and the keyboard stands in for it. In a
 game the keyboard is the first player's pad, its buttons where they sit on the console's own pad (Settings ›
 Pads and keyboard lists them for every console):
+
+On [Nintendo DS](../docs/nds.md) press or drag on the lower screen with a mouse, pen or finger.
+Hold LT and use the D-pad to move the stylus, then press RT to touch. On the keyboard use
+1 with the arrows to move and 3 to touch. Tab fast-forwards.
 
 | Key | In the menus | In a game |
 |---|---|---|

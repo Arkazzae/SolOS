@@ -16,6 +16,7 @@ cheevos = { path = "../cheevos" }
 nes = { path = "../cores/nes" }
 gb = { path = "../cores/gb" }
 gba = { path = "../cores/gba" }
+nds = { path = "../cores/nds" }
 snes = { path = "../cores/snes" }
 psx = { path = "../cores/psx" }
 disc = { path = "../shared/disc" }

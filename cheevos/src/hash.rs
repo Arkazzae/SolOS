@@ -5,6 +5,7 @@
 //! - NES: the file without its iNES (or a disk's fwNES FDS) header of 16 bytes;
 //! - SNES: the file without a copier's header of 512 bytes, which a size of 8 KB × n + 512 tells;
 //! - Game Boy, Game Boy Color, Game Boy Advance: the whole file;
+//! - Nintendo DS: the card header, both programs and the icon block.
 //! - N64: the cartridge in its own byte order (.z64) whatever the file's (.v64 swaps each 16-bit half,
 //!   .n64 each 32-bit word), told by the first byte; a 64DD disk (.ndd) as it is.
 //!
@@ -13,7 +14,7 @@
 //! At most 64 MB of a file are hashed, as rcheevos does.
 
 use std::fs::File;
-use std::io::{self, Read};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use crate::md5::Md5;
@@ -44,7 +45,7 @@ fn rule(sys: &str) -> Option<Rule> {
 
 /// Whether RetroAchievements' hash of a console's games is known here.
 pub fn hashes(sys: &str) -> bool {
-    rule(sys).is_some() || sys == "ps1"
+    rule(sys).is_some() || matches!(sys, "ps1" | "nds")
 }
 
 /// A game file's hash, None for a console with none or for a file that is not one of its
@@ -53,6 +54,9 @@ pub fn file(sys: &str, path: &Path) -> io::Result<Option<String>> {
     // The PlayStation's is of its program on the disc, found through the disc's file system.
     if sys == "ps1" {
         return Ok(crate::disc::file(path));
+    }
+    if sys == "nds" {
+        return nds(&mut File::open(path)?);
     }
     let Some(rule) = rule(sys) else { return Ok(None) };
     // A cartridge in an archive: what is hashed is the game, not the archive.
@@ -92,8 +96,52 @@ pub fn file(sys: &str, path: &Path) -> io::Result<Option<String>> {
     Ok(Some(md5.hex()))
 }
 
+/// The Nintendo DS card identity used by rc_hash_nintendo_ds. Read the
+/// two executable ranges in CPU order even when their offsets are reversed.
+/// A truncated program is invalid. Short icon blocks are padded with zeroes.
+fn nds(reader: &mut (impl Read + Seek)) -> io::Result<Option<String>> {
+    let mut header = [0; 512];
+    if fill(reader, &mut header)? != header.len() {
+        return Ok(None);
+    }
+    let mut base = 0u64;
+    if header[..4] == [0x2e, 0, 0, 0xea] && header[0xb0..0xb4] == [0x44, 0x46, 0x96, 0] {
+        base = 512;
+        if fill(reader, &mut header)? != header.len() {
+            return Ok(None);
+        }
+    }
+    let field = |at| u64::from(u32::from_le_bytes(header[at..at + 4].try_into().unwrap()));
+    if field(0x2c) + field(0x3c) > 16 << 20 {
+        return Ok(None);
+    }
+    let mut md5 = Md5::new();
+    md5.update(&header[..0x160]);
+    let mut block = [0; 8192];
+    for at in [0x20, 0x30] {
+        reader.seek(SeekFrom::Start(base + field(at)))?;
+        let mut left = field(at + 12);
+        while left > 0 {
+            let n = left.min(block.len() as u64) as usize;
+            if fill(reader, &mut block[..n])? != n {
+                return Ok(None);
+            }
+            md5.update(&block[..n]);
+            left -= n as u64;
+        }
+    }
+    reader.seek(SeekFrom::Start(base + field(0x68)))?;
+    let mut icon = [0; 0xa00];
+    fill(reader, &mut icon)?;
+    md5.update(&icon);
+    Ok(Some(md5.hex()))
+}
+
 /// A whole dump's hash from its bytes, as file() hashes it.
 pub fn bytes(sys: &str, data: &[u8]) -> Option<String> {
+    if sys == "nds" {
+        return nds(&mut io::Cursor::new(data)).ok().flatten();
+    }
     let rule = rule(sys)?;
     let order = order(rule, data)?;
     let data = &data[..data.len().min(MOST as usize)];
@@ -147,7 +195,7 @@ fn swap(order: Order, bytes: &mut [u8]) {
 }
 
 /// Reads until buf is full or the file ends.
-fn fill(file: &mut File, buf: &mut [u8]) -> io::Result<usize> {
+fn fill(file: &mut impl Read, buf: &mut [u8]) -> io::Result<usize> {
     let mut got = 0;
     while got < buf.len() {
         match file.read(&mut buf[got..])? {
@@ -275,6 +323,31 @@ pub(crate) mod tests {
         assert_eq!(through_file("n64", "v64", &v64), Some(want.clone()));
         assert_eq!(through_file("n64", "n64", &n64), Some(want));
         assert_eq!(bytes("n64", &[0x12; 64]), None);
+    }
+
+    #[test]
+    fn ds_hash_uses_both_programs_and_pads_the_icon_block() {
+        let mut card = vec![0; 0x501];
+        for (at, word) in [(0x20, 0x400u32), (0x2c, 4), (0x30, 0x200), (0x3c, 4), (0x68, 0x500)] {
+            card[at..at + 4].copy_from_slice(&word.to_le_bytes());
+        }
+        card[0x200..0x204].copy_from_slice(b"arm7");
+        card[0x400..0x404].copy_from_slice(b"arm9");
+        card[0x500] = 9;
+        let mut identity = card[..0x160].to_vec();
+        identity.extend_from_slice(b"arm9arm7");
+        identity.push(9);
+        identity.extend([0; 0x9ff]);
+        let want = crate::md5::hex(&identity);
+        check("nds", &card, &want);
+        let mut wrapped = vec![0; 512];
+        wrapped[..4].copy_from_slice(&[0x2e, 0, 0, 0xea]);
+        wrapped[0xb0..0xb4].copy_from_slice(&[0x44, 0x46, 0x96, 0]);
+        wrapped.extend_from_slice(&card);
+        check("nds", &wrapped, &want);
+        assert!(bytes("nds", &card[..0x402]).is_none());
+        card[0x2c..0x30].fill(0xff);
+        assert!(bytes("nds", &card).is_none());
     }
 
     #[test]

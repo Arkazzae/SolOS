@@ -38,6 +38,7 @@ SYSTEMS = {
     'gb': 'Nintendo - Game Boy',
     'gbc': 'Nintendo - Game Boy Color',
     'gba': 'Nintendo - Game Boy Advance',
+    'nds': 'Nintendo - Nintendo DS',
     'ps1': 'Sony - PlayStation',
     'n64': 'Nintendo - Nintendo 64',
 }
@@ -172,6 +173,9 @@ def cartridges(cache, system):
             continue
         row = rows.setdefault(names[0], {'name': names[0], 'crc': [], 'serial': [], 'later': left == 'later'})
         row['crc'] += [c for c in crcs if c not in row['crc']]
+        if system == SYSTEMS['nds']:
+            codes = [s for s in serials if re.fullmatch(r'[A-Z0-9]{4}', s)]
+            row['serial'] = list(dict.fromkeys(row['serial'] + codes))
     by_crc, by_name = {}, {}
     for folder in META:
         for names, fields, crcs, _, _ in blocks(dat(cache, folder, system)):

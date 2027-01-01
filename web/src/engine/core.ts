@@ -9,8 +9,11 @@ interface Exports {
   out(): number;
   out_len(): number;
   open(sys: number, sysLen: number, rom: number, romLen: number): number;
+  open_nds(rom: number, romLen: number): number;
   close(): void;
   run_frame(pad1: number, pad2: number, pad3: number, pad4: number): void;
+  stylus(x: number, y: number): void;
+  fault(): number;
   width(): number;
   height(): number;
   pixel_aspect(): number;
@@ -54,6 +57,7 @@ const encode = new TextEncoder();
 
 export class Machine {
   private readonly x: Exports;
+  private ds = false;
 
   private constructor(x: Exports) {
     this.x = x;
@@ -80,17 +84,33 @@ export class Machine {
 
   /** Powers on a game on a console (systems.ts's ids); throws why not. */
   open(system: string, rom: Uint8Array): void {
-    const result = this.pass(encode.encode(system), (s, sLen) => this.pass(rom, (r, rLen) => this.x.open(s, sLen, r, rLen)));
+    let result: number;
+    if (system === 'nds') {
+      // DS cards can be 512 MiB. open_nds takes ownership of this allocation even on failure.
+      const ptr = this.x.alloc(rom.length);
+      new Uint8Array(this.x.memory.buffer, ptr, rom.length).set(rom);
+      result = this.x.open_nds(ptr, rom.length);
+    } else {
+      result = this.pass(encode.encode(system), (s, sLen) => this.pass(rom, (r, rLen) => this.x.open(s, sLen, r, rLen)));
+    }
     if (result !== 0) throw new Error(this.outText());
+    this.ds = system === 'nds';
   }
 
   close(): void {
     this.x.close();
+    this.ds = false;
+  }
+
+  /** Coordinates on the DS lower screen, or (-1, -1) to lift the pen. */
+  stylus(x: number, y: number): void {
+    if (this.ds) this.x.stylus(x, y);
   }
 
   /** Runs a frame with each player's buttons held (bits of Pad). */
   runFrame(pads: readonly number[]): void {
     this.x.run_frame(pads[0] ?? 0, pads[1] ?? 0, pads[2] ?? 0, pads[3] ?? 0);
+    if (this.ds && this.x.fault()) throw new Error(this.outText());
   }
 
   get width(): number {
@@ -148,6 +168,7 @@ export class Machine {
 
   loadSram(data: Uint8Array): void {
     this.pass(data, (p, len) => this.x.load_sram(p, len));
+    if (this.ds && this.x.fault()) throw new Error(this.outText());
   }
 
   /** The time for a cartridge's clock: seconds since 1970 in UTC, and the player's time zone's offset

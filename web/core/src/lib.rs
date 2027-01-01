@@ -135,10 +135,28 @@ pub extern "C" fn out_len() -> usize {
 /// The pointers must point at the lengths given, from alloc.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub unsafe extern "C" fn open(sys: *const u8, sys_len: usize, rom: *const u8, rom_len: usize) -> i32 {
+    power_on(|| {
+        let sys = String::from_utf8_lossy(unsafe { bytes(sys, sys_len) });
+        cores::open(&sys, unsafe { bytes(rom, rom_len) })
+    })
+}
+
+/// A DS cartridge can be 512 MiB. Transfer its buffer to the emulator
+/// instead of copying the whole image a second time in wasm memory.
+///
+/// # Safety
+/// Pass the live pointer returned by alloc(len), exactly once. This call
+/// consumes the allocation even on error. Do not call free on it.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub unsafe extern "C" fn open_nds(ptr: *mut u8, len: usize) -> i32 {
+    let rom = unsafe { Vec::from_raw_parts(ptr, len, len) };
+    power_on(|| Ok(Box::new(cores::nds::Nds::new(rom)?)))
+}
+
+fn power_on(open: impl FnOnce() -> Result<Box<dyn Core>, String>) -> i32 {
     static HOOK: std::sync::Once = std::sync::Once::new();
     HOOK.call_once(|| std::panic::set_hook(Box::new(|info| log(&format!("solweb: {info}")))));
-    let sys = String::from_utf8_lossy(unsafe { bytes(sys, sys_len) }).into_owned();
-    let opened = cores::open(&sys, unsafe { bytes(rom, rom_len) });
+    let opened = open();
     MACHINE.with_borrow_mut(|machine| match opened {
         Ok(core) => {
             let (width, height) = core.size();
@@ -164,6 +182,21 @@ pub extern "C" fn close() {
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn run_frame(pad1: u32, pad2: u32, pad3: u32, pad4: u32) {
     with(|m| m.core.run_frame([pad1, pad2, pad3, pad4]))
+}
+
+/// A touch in the DS's lower screen (256 × 192). An out-of-bounds
+/// position, including (-1, -1), lifts the stylus.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn stylus(x: i32, y: i32) {
+    let inside = (0..nds::WIDTH as i32).contains(&x) && (0..nds::HEIGHT as i32).contains(&y);
+    with(|m| m.core.stylus(inside.then_some((x as u16, y as u16))));
+}
+
+/// Zero while the machine is healthy, otherwise the length of the UTF-8
+/// error at out. The page can stop before overwriting a working snapshot.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn fault() -> usize {
+    with(|m| m.core.fault().map_or(0, |error| put_out(error.as_bytes())))
 }
 
 /// The picture's width and height now, in the console's pixels.

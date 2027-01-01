@@ -5,6 +5,7 @@
 mod gb;
 mod gba;
 mod md;
+pub(super) mod nds;
 mod nes;
 mod pico8;
 mod sms;
@@ -32,6 +33,12 @@ pub trait Core {
     /// Runs a frame with each player's buttons held (bits of crate::pad): a
     /// console with one pad takes the first player's.
     fn run_frame(&mut self, pads: [u32; 4]);
+    /// Touch coordinates relative to the DS's lower screen, or a release.
+    fn stylus(&mut self, _at: Option<(u16, u16)>) {}
+    /// The guest stopped, or the cartridge could not accept its save.
+    fn fault(&self) -> Option<String> {
+        None
+    }
     /// The last frame as RGBA, row after row, into a buffer of the size's.
     fn picture(&self, out: &mut [u8]);
     /// The last frame's sound, and whether it is stereo (left and right in
@@ -58,6 +65,7 @@ pub trait Core {
 /// console it is for, whichever shelf the page put it on.
 pub fn open(sys: &str, rom: &[u8]) -> Result<Box<dyn Core>, String> {
     Ok(match sys {
+        "nds" => Box::new(nds::Nds::new(rom.to_vec())?),
         "nes" => Box::new(nes::Nes::new(rom)?),
         "gb" | "gbc" => Box::new(gb::Gb::new(rom)?),
         "gba" => Box::new(gba::Gba::new(rom)?),
@@ -128,7 +136,7 @@ mod tests {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "gb", "gbc", "gba", "md", "pico8"] {
+        for sys in ["nes", "gb", "gbc", "gba", "nds", "md", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

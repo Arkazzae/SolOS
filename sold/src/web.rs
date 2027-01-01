@@ -114,6 +114,7 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/gb.webp", "image/webp", include_bytes!("../web/img/gb.webp")),
     ("/img/gbc.webp", "image/webp", include_bytes!("../web/img/gbc.webp")),
     ("/img/gba.webp", "image/webp", include_bytes!("../web/img/gba.webp")),
+    ("/img/nds.webp", "image/webp", include_bytes!("../web/img/nds.webp")),
     ("/img/ps1.webp", "image/webp", include_bytes!("../web/img/ps1.webp")),
     ("/img/n64.webp", "image/webp", include_bytes!("../web/img/n64.webp")),
     ("/img/pico8.webp", "image/webp", include_bytes!("../web/img/pico8.webp")),
@@ -562,6 +563,19 @@ const BIOS: &str = "To BIOS, a Sol go nie potrzebuje: plik nie trafił na kartę
 /// compressed archive cannot give (sold/web/panel.js has these words).
 const ARCHIVED_DISC: &str = "Płyty w archiwum konsola nie odczyta: rozpakuj ją i wgraj .chd albo .cue z .bin.";
 
+/// A large DS card is mapped from its file and must be unpacked.
+const NDS_FILES: &str = "Wgraj rozpakowany plik Nintendo DS (.nds lub .srl).";
+
+fn check_destination(sys: &str, file: &str) -> Result<(), (u16, String)> {
+    if sys == "nds" && !crate::games::is_game(&["nds", "srl"], file) {
+        return Err((415, NDS_FILES.into()));
+    }
+    if archive::is_archive(file) && archive::extensions(sys).is_none() {
+        return Err((415, ARCHIVED_DISC.into()));
+    }
+    Ok(())
+}
+
 fn place(games: &Path, file: &str) -> Place {
     if is_bios(file) {
         return Place::Bios;
@@ -613,6 +627,10 @@ fn place_archive(games: &Path, file: &str) -> Result<Place, (u16, String)> {
         fs::create_dir_all(&dir).and_then(|_| fs::rename(&path, dir.join(file))).map_err(|e| (500, e.to_string()))?;
         follow_parts(parts, &dir);
         return Ok(Place::Console(sys, "archiwum"));
+    }
+    if holds(&["nds", "srl"]) {
+        let _ = fs::remove_file(&path);
+        return Err((415, NDS_FILES.into()));
     }
     if holds(&["cue", "chd", "pbp", "iso", "img", "m3u"]) {
         let _ = fs::remove_file(&path);
@@ -1102,9 +1120,7 @@ fn upload(web: &Web, req: &Request, stream: &mut TcpStream) -> Answer {
     let place = match req.query.get("sys").filter(|s| !s.is_empty()) {
         Some(sys) => {
             let &(sys, ..) = CONSOLES.iter().find(|(s, ..)| s == sys).ok_or_else(|| bad("Nie ma takiej konsoli"))?;
-            if archive::is_archive(file) && archive::extensions(sys).is_none() {
-                return Err((415, ARCHIVED_DISC.into()));
-            }
+            check_destination(sys, file)?;
             Place::Console(sys, "wyborze")
         }
         None => place(&web.games, file),
@@ -1197,9 +1213,7 @@ fn moved(web: &Web, form: &BTreeMap<String, String>) -> Answer {
     let file = form.get("file").and_then(|f| safe(f)).ok_or((400, "Zła nazwa pliku".into()))?;
     let sys = form.get("sys").and_then(|s| CONSOLES.iter().find(|(id, ..)| id == s)).map(|&(id, ..)| id);
     let sys = sys.ok_or((400, "Nie ma takiej konsoli".into()))?;
-    if archive::is_archive(file) && archive::extensions(sys).is_none() {
-        return Err((415, ARCHIVED_DISC.into()));
-    }
+    check_destination(sys, file)?;
     let dir = web.games.join(folder(&web.games, sys).unwrap_or_default());
     let from = web.games.join(UNSORTED).join(file);
     let parts = archive::later_volumes(&from);
@@ -1714,6 +1728,16 @@ mod tests {
         assert_eq!(place_archive(&games, "Streets.zip").unwrap(), Place::Console("md", "archiwum"));
         assert_eq!(place(&games, "Sonic.md"), Place::Console("md", "rozszerzeniu"));
         assert_eq!(place(&games, "Sonic.bin"), Place::Unsorted);
+        for file in ["Game.NDS", "Game.srl"] {
+            assert_eq!(place(&games, file), Place::Console("nds", "rozszerzeniu"));
+            assert!(check_destination("nds", file).is_ok());
+            put("Cards.zip", archive::zip(&[(file, b"card")], false));
+            assert_eq!(place_archive(&games, "Cards.zip").unwrap_err(), (415, NDS_FILES.to_owned()));
+            assert!(!games.join(UNSORTED).join("Cards.zip").exists());
+        }
+        for file in ["Game.zip", "Game.7z", "Game.dsi", "Game.sav"] {
+            assert_eq!(check_destination("nds", file), Err((415, NDS_FILES.to_owned())));
+        }
         put("Crash.zip", archive::zip(&[("Crash.cue", b"FILE"), ("Crash.bin", b"disc")], false));
         assert_eq!(place_archive(&games, "Crash.zip").unwrap_err(), (415, ARCHIVED_DISC.to_owned()));
         assert!(!games.join(UNSORTED).join("Crash.zip").exists());

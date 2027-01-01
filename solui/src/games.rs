@@ -17,7 +17,7 @@ use crate::model::{self, Catalog, SYSTEMS};
 
 /// Each console's folder (the setup's tree, first) and the other names
 /// people give it: the emulators' Pi has psx.
-const FOLDERS: [(&str, &[&str]); 11] = [
+const FOLDERS: [(&str, &[&str]); 12] = [
     ("nes", &["nes", "famicom"]),
     ("snes", &["snes", "sfc", "superfamicom"]),
     ("md", &["md", "megadrive", "genesis"]),
@@ -26,6 +26,7 @@ const FOLDERS: [(&str, &[&str]); 11] = [
     ("gbc", &["gbc", "gameboycolor"]),
     ("gba", &["gba", "gameboyadvance"]),
     ("gg", &["gg", "gamegear", "game-gear"]),
+    ("nds", &["nds"]),
     ("ps1", &["ps1", "psx", "playstation"]),
     ("n64", &["n64"]),
     ("pico8", &["pico8", "pico-8", "p8"]),
@@ -52,7 +53,7 @@ pub fn card_folders() -> (Vec<String>, bool) {
 /// The files a console's games come in, its own first; a disc's .bin tracks
 /// are not games, its .cue is. A cartridge's game may also be in an archive
 /// (is_archive).
-const EXTENSIONS: [(&str, &[&str]); 11] = [
+const EXTENSIONS: [(&str, &[&str]); 12] = [
     ("nes", &["nes"]),
     ("snes", &["sfc", "smc", "swc", "fig"]),
     ("md", &["md", "gen", "smd", "bin"]),
@@ -61,6 +62,7 @@ const EXTENSIONS: [(&str, &[&str]); 11] = [
     ("gbc", &["gbc", "cgb", "gb"]),
     ("gba", &["gba", "agb"]),
     ("gg", &["gg"]),
+    ("nds", &["nds", "srl"]),
     ("ps1", &["chd", "cue", "pbp", "m3u", "iso", "img", "mdf"]),
     ("n64", &["z64", "n64", "v64", "u64"]),
     // A cartridge has two extensions: Celeste.p8.png (a plain .png is none).
@@ -113,11 +115,6 @@ fn lone_bin(file: &str, named: &[String]) -> bool {
 fn last_part(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
-
-/// The consoles whose cores in the game host do not run games yet, with
-/// their folders and files as sold's games::IN_DEVELOPMENT has them: not
-/// scanned. One moves to FOLDERS and EXTENSIONS when its games play.
-pub const IN_DEVELOPMENT: [(&str, &[&str], &[&str]); 1] = [("nds", &["nds"], &["nds"])];
 
 /// Start shows this many of the games added last.
 const NEW: usize = 7;
@@ -346,8 +343,8 @@ fn scan_after(dir: &Path, before: &Catalog) -> Catalog {
             let Some((stem, _)) = file.rsplit_once('.') else {
                 continue;
             };
-            // Discs are read sector by sector, which an archive cannot give.
-            let archived = sys != "ps1" && is_archive(&file);
+            // Discs and large DS cards are read directly from the file.
+            let archived = !matches!(sys, "ps1" | "nds") && is_archive(&file);
             let lone = sys == "ps1" && lone_bin(&file, &named);
             if (is_game(extensions, &file) || archived || lone) && !hidden.contains(&(sys, stem)) {
                 // The title from the name the tables know it by, else from the file's
@@ -611,16 +608,11 @@ mod tests {
     // A scan replaces KNOWN; keep each scan and its assertions together.
     static SCANNING: Mutex<()> = Mutex::new(());
 
-    /// The consoles in development are neither scanned nor shown, and both
-    /// lists name the same ones.
     #[test]
-    fn consoles_in_development_stay_out() {
-        for (sys, dirs, _) in IN_DEVELOPMENT {
-            assert!(FOLDERS.iter().all(|(id, names)| *id != sys && dirs.iter().all(|d| !names.contains(d))));
-            assert!(model::SYSTEMS.iter().all(|s| s.id != sys));
-        }
-        let ids: Vec<&str> = model::IN_DEVELOPMENT.iter().map(|s| s.id).collect();
-        assert_eq!(ids, IN_DEVELOPMENT.map(|(sys, _, _)| sys));
+    fn all_systems_have_folders_and_extensions_in_display_order() {
+        let ids = SYSTEMS.each_ref().map(|s| s.id);
+        assert_eq!(ids, FOLDERS.map(|(sys, _)| sys));
+        assert_eq!(ids, EXTENSIONS.map(|(sys, _)| sys));
     }
 
     /// The games played come from the game host's saves, the last first:

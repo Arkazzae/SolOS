@@ -15,7 +15,7 @@
 // Every write is one transaction, and a promise settles only when it has committed or aborted: a
 // request's success comes before the commit, and only the commit means the data is kept.
 
-import { catalogEntry, cartridgeCrc, hasCatalog, type CatalogEntry } from './gamedb.ts';
+import { catalogEntry, cartridgeCrc, dsEntry, hasCatalog, type CatalogEntry } from './gamedb.ts';
 import type { Saved } from './protocol.ts';
 import { detect, extension, isSystem, nameOf, titleParts, type SystemId } from './systems.ts';
 
@@ -29,6 +29,7 @@ export interface Title {
   added: number;
   /** Cartridge checksum for the offline catalogue. The SHA-1 id always covers the entire file. */
   crc?: string;
+  ds?: CatalogEntry;
   /** Its own picture, where its file has one: a PICO-8 cartridge saved as a PNG is its label. */
   cover?: Blob | null;
 }
@@ -139,7 +140,7 @@ function progressOf({ played, shot, resume, slot, fav }: Game): Progress {
 }
 
 function merge(title: Title, progress: Progress | undefined): Game {
-  const metadata = catalogEntry(title.system, title.crc);
+  const metadata = title.ds ?? catalogEntry(title.system, title.crc);
   const game = { cover: null, ...title, ...NO_PROGRESS, ...progress };
   return metadata ? { ...game, ...titleParts(metadata.title), metadata } : game;
 }
@@ -218,9 +219,11 @@ export async function add(file: File): Promise<{ game: Game; added: boolean }> {
   if (known) return { game: known, added: false };
   const cover = extension(file.name) === 'p8.png' ? new Blob([rom], { type: 'image/png' }) : null;
   const title: Title = { id, ...nameOf(file.name), system, size: rom.length, added: Date.now(), cover };
+  if (system === 'nds') title.ds = await dsEntry(rom);
   if (hasCatalog(system)) title.crc = cartridgeCrc(system, rom);
   await write(['roms', 'games'], (tx) => {
-    tx.objectStore('roms').put(rom, id);
+    // DS cards can exceed the serialized value limit. IndexedDB stores Blob data separately.
+    tx.objectStore('roms').put(system === 'nds' ? file.slice() : rom, id);
     tx.objectStore('games').put(title);
   });
   return { game: merge(title, undefined), added: true };
@@ -251,7 +254,10 @@ export async function checkpoint(record: Game, saved: Saved, stateStore: 'resume
   });
 }
 
-export const rom = (id: string) => get<Uint8Array>('roms', id);
+export async function rom(id: string): Promise<Uint8Array | undefined> {
+  const value = await get<Uint8Array | Blob>('roms', id);
+  return value instanceof Blob ? new Uint8Array(await value.arrayBuffer()) : value;
+}
 export const sram = (id: string) => get<Uint8Array>('saves', own(id));
 export const putSram = (id: string, data: Uint8Array) => put('saves', data, own(id));
 export const resumeState = (id: string) => get<Uint8Array>('resume', own(id));

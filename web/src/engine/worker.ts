@@ -221,6 +221,7 @@ scope.onmessage = ({ data: message }) => {
           scope.postMessage({ kind: 'ran', frames: message.fresh });
           return;
         case 'run':
+          if (message.touch) machine?.stylus(...message.touch);
           scope.postMessage({ kind: 'ran', frames: run(message.frames, message.pads, message.speed, message.budget) });
           return;
         default:

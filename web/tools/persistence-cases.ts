@@ -1,6 +1,8 @@
 // The cases tools/browser-test.ts runs in a real browser: real IndexedDB transactions, the page's own
 // worker and module, and a tiny homebrew NES cartridge made here, which writes its battery RAM.
 
+import { Pad } from '../src/engine/core.ts';
+import { touchPoint } from '../src/engine/stylus.ts';
 import { Input } from '../src/engine/input.ts';
 import type { FromWorker, Saved, ToWorker } from '../src/engine/protocol.ts';
 import { Session, type SessionEvents } from '../src/engine/session.ts';
@@ -45,12 +47,12 @@ async function until(test: () => boolean | Promise<boolean>, why: string, ms = 3
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
-/** Gives a session animation frames for a while, no button held, as the page's loop does. */
-async function drive(session: Session, ms: number): Promise<void> {
-  const idle = { pads: [0, 0, 0, 0], fast: false, pressed: 0, held: 0, connected: 0 };
+/** Gives a session animation frames for a while, as the page's loop does. */
+async function drive(session: Session, ms: number, pad = 0): Promise<void> {
+  const poll = { pads: [pad, 0, 0, 0], fast: false, pressed: 0, held: 0, connected: 0 };
   const end = performance.now() + ms;
   while (performance.now() < end) {
-    session.frame(performance.now(), idle);
+    session.frame(performance.now(), poll);
     await wait(16);
   }
 }
@@ -99,7 +101,7 @@ async function openSession(game: store.Game, speaker: Speaker) {
     failed: (error) => void said.failed.push(error),
   };
   const session = await Session.open(canvas, game, speaker, new Input(new EventTarget()), { shader: 'clean', quickResume: true }, events);
-  return { session, said, done: () => canvas.remove() };
+  return { session, said, canvas, done: () => canvas.remove() };
 }
 
 async function atomicAdd(): Promise<void> {
@@ -163,6 +165,73 @@ async function segaCartridges(): Promise<void> {
     }
   }
   check(detect('empty.sms', new Uint8Array()) === null, 'an empty cartridge was accepted');
+}
+
+// The host's two-colour DS cartridge. ARM9 sets red and blue backdrops, then both CPUs halt.
+async function dsCartridge(): Promise<void> {
+  const rom = new Uint8Array(0x408);
+  rom.set(new TextEncoder().encode('SOL NDS TESTAMCE'));
+  const data = new DataView(rom.buffer);
+  const write = (at: number, words: number[]) => words.forEach((v, i) => data.setUint32(at + i * 4, v, true));
+  const arm9 = [0xe3a00301, 0xe3a01801, 0xe5801000, 0xe2800a01, 0xe5801000, 0xe3a00405,
+    0xe3a0101f, 0xe5801000, 0xe3a01b1f, 0xe5801400, 0xef060000, 0xeafffffe];
+  write(0x20, [0x200, 0x02000000, 0x02000000, arm9.length * 4]);
+  write(0x30, [0x400, 0x03800000, 0x03800000, 8]);
+  write(0x200, arm9);
+  write(0x400, [0xef060000, 0xeafffffe]);
+  check(detect('pair.NDS', rom) === 'nds', 'DS extension not recognised');
+  check(touchPoint(400, 100, 800, 384) === null, 'the top screen took a touch');
+  check(touchPoint(128, 200, 800, 384) === null, 'a black bar took a touch');
+  check(touchPoint(128, 480, 256, 768)?.join() === '128,96', 'letterboxed touch missed its target');
+  const { game } = await store.add(new File([rom], 'pair.srl'));
+  check(game.system === 'nds', 'SRL selected the wrong console');
+  check(game.name === 'Mario Kart DS' && game.metadata?.year === 2005, 'DS card serial was not recognised');
+  const speaker = await Speaker.start();
+  try {
+    const { session, canvas, said, done } = await openSession(game, speaker);
+    try {
+      await drive(session, 150);
+      session.pause();
+      check(await bounded(session.saveSlot()), 'DS slot save failed');
+      check(await bounded(session.loadSlot()), 'DS slot restore failed');
+      session.resume();
+      // A quick tap between frames. Synthetic events have no real pointer to capture.
+      canvas.style.cssText = 'width: 800px; height: 384px';
+      canvas.setPointerCapture = () => {};
+      const box = canvas.getBoundingClientRect();
+      for (const type of ['pointerdown', 'pointerup']) {
+        canvas.dispatchEvent(new PointerEvent(type, { pointerId: 7, clientX: box.left + 336, clientY: box.top + 240 }));
+      }
+      await drive(session, 150);
+      await drive(session, 150, Pad.r2); // Show the pad cursor at the last tap.
+      check(!said.failed.length && await session.leave(), 'DS failed to run or save');
+    } finally {
+      session.stop();
+      done();
+    }
+    const saved = await store.game(game.id);
+    check(saved?.resume && saved.shot, 'DS Quick Resume picture missing');
+    const shot = await createImageBitmap(saved.shot);
+    check(shot.width === 256 && shot.height === 384, 'DS screens not stacked');
+    const context = new OffscreenCanvas(256, 384).getContext('2d')!;
+    context.drawImage(shot, 0, 0);
+    shot.close();
+    const pixel = (x: number, y: number) => context.getImageData(x, y, 1, 1).data.join();
+    check(pixel(128, 96) === '255,0,0,255', 'DS top screen was not red');
+    check(pixel(128, 288) === '0,0,255,255', 'DS bottom screen was not blue');
+    check(pixel(64, 240) === '255,255,255,255', 'DS cursor did not follow the tap');
+    const next = await openSession(saved, speaker);
+    try {
+      check(next.session.resumed, 'DS did not resume');
+      check(await next.session.leave(), 'the resumed DS could not save');
+    } finally {
+      next.session.stop();
+      next.done();
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
 }
 
 async function openRetry(): Promise<void> {
@@ -490,6 +559,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['transaction abort rejects and allows retry', abortedWrite],
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],
+    ['Nintendo DS import, two screens, touch, slot and resume', dsCartridge],
     ['worker retains uncommitted SRAM', uncommittedWorkerSave],
     ['manual save retries failed cartridge persistence', manualRetry],
     ['failed exit retains the game and saves on retry', failedExit],

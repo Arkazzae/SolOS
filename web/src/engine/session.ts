@@ -16,6 +16,7 @@
 import { Pad } from './core.ts';
 import type { Input, Poll } from './input.ts';
 import { Pace } from './pace.ts';
+import { Stylus } from './stylus.ts';
 import type { Opened, Saved } from './protocol.ts';
 import type { Room } from './room.svelte.ts';
 import { Remote } from './remote.ts';
@@ -86,6 +87,7 @@ export class Session {
   private readonly remote: Remote;
   private readonly speaker: Speaker;
   private readonly input: Input;
+  private stylus?: Stylus;
   private readonly events: SessionEvents;
   private readonly quickResume: boolean;
   private readonly room: Room | null;
@@ -199,6 +201,10 @@ export class Session {
     };
     if (!session.room) every(SRAM_EVERY, () => void session.keep(false));
     if (!session.room && session.quickResume) every(RESUME_EVERY, () => void session.keep(true));
+    if (game.system === 'nds') {
+      session.stylus = new Stylus(canvas);
+      input.stylus = true;
+    }
     input.keyboard = true;
     return session;
   }
@@ -239,7 +245,7 @@ export class Session {
         this.busy = true;
         this.runStart = performance.now();
         const budget = fast > 0 ? (FAST_BUDGET * 1000) / (this.pace.refresh || 60) : 0;
-        this.remote.post({ kind: 'run', frames, pads, speed: this.pace.speed, budget });
+        this.remote.post({ kind: 'run', frames, pads, speed: this.pace.speed, budget, touch: this.stylus?.sample() });
       } else if (this.busy) {
         // The machine is still on the last run: what is due waits.
         this.pace.defer(frames);
@@ -252,6 +258,7 @@ export class Session {
   pause(): void {
     if (this.paused || this.closed) return;
     this.paused = true;
+    this.stylus?.clear();
     this.room?.setReady(false);
     this.input.keyboard = false;
     this.update({ fast: 0 });
@@ -262,6 +269,7 @@ export class Session {
   resume(): void {
     if (!this.paused || this.closed || this.status.failed) return;
     this.paused = false;
+    this.stylus?.clear();
     this.room?.setReady(!document.hidden);
     this.maskNext = true;
     this.input.keyboard = true;
@@ -323,6 +331,8 @@ export class Session {
   stop(): void {
     if (this.closed) return;
     this.closed = true;
+    this.stylus?.stop();
+    this.input.stylus = false;
     this.room?.close();
     this.input.keyboard = false;
     for (const off of this.cleanup) off();

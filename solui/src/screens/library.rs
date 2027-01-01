@@ -188,6 +188,9 @@ fn hero(t: &mut Tree, s: &State, e: &Entry) {
         let title = if s.handheld { h_l() } else { h_xl() };
         t.text("h-xl", merge(title, text().mt(S2)), tr(e.epic));
         let why = match e.system {
+            Some(sys) if sys.id == "nds" => {
+                Some(tr("Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu."))
+            }
             Some(sys) if sys.partial && !s.handheld => {
                 Some(tr("Ta konsola uciągnie tylko część gier N64. Gry, które zwalniają, mają oznaczenie w przeglądarce gier."))
             }

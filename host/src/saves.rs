@@ -352,6 +352,12 @@ impl Saves {
     /// Preserve game progress without ending the player's session merely for opening a menu.
     pub fn checkpoint(&mut self, core: &dyn Core, frame: &Frame, keep: bool) {
         let played = self.played();
+        // Resuming a faulted CPU would immediately trigger the same error.
+        if keep && core.fault().is_some() {
+            self.write_sram(core);
+            self.keep_time(played);
+            return;
+        }
         let sram = core.sram();
         // The record goes last, once the state and the save it carries are both on the card: it
         // names the save the state was taken with. A failed write leaves the record before, and

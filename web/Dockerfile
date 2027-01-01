@@ -11,6 +11,11 @@
 FROM rust:1.96.0-slim AS sources
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
+# Cargo loads the manifests of all workspace members, including the native console.
+COPY cheevos cheevos
+COPY host host
+COPY solui solui
+COPY sold sold
 COPY cores cores
 COPY shared shared
 COPY web/core web/core
@@ -37,6 +42,7 @@ WORKDIR /src/web
 COPY web/package.json web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
+COPY sold/gamedb/nds.tsv /src/sold/gamedb/nds.tsv
 COPY --from=core /src/target/wasm32-unknown-unknown/release/*.wasm /src/target/wasm32-unknown-unknown/release/
 ARG SOL_BASE=/
 ARG SOL_COMMIT=

@@ -29,7 +29,7 @@ pub fn mounted_root() -> Result<PathBuf, String> {
 /// A PICO-8 cartridge has two extensions, .p8.png (a plain .png is none). A
 /// console's own extension is first: the Game Boys read each other's files,
 /// and an upload goes to the console it is the first of (web.rs).
-pub const CONSOLES: [(&str, &[&str], &[&str]); 11] = [
+pub const CONSOLES: [(&str, &[&str], &[&str]); 12] = [
     ("nes", &["nes", "famicom"], &["nes"]),
     ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig"]),
     ("md", &["md", "megadrive", "genesis"], &["md", "gen", "smd", "bin"]),
@@ -38,6 +38,7 @@ pub const CONSOLES: [(&str, &[&str], &[&str]); 11] = [
     ("gbc", &["gbc", "gameboycolor"], &["gbc", "cgb", "gb"]),
     ("gba", &["gba", "gameboyadvance"], &["gba", "agb"]),
     ("gg", &["gg", "gamegear", "game-gear"], &["gg"]),
+    ("nds", &["nds"], &["nds", "srl"]),
     ("ps1", &["ps1", "psx", "playstation"], &["chd", "cue", "pbp", "m3u", "iso", "img", "mdf"]),
     ("n64", &["n64"], &["z64", "n64", "v64", "u64"]),
     ("pico8", &["pico8", "pico-8", "p8"], &["p8.png", "p8"]),
@@ -70,13 +71,6 @@ fn lone_bin(file: &str, named: &[String]) -> bool {
     let track = file.to_lowercase().contains("(track ") || named.iter().any(|t| t.eq_ignore_ascii_case(file));
     extension(file) == "bin" && !track
 }
-
-/// The consoles the game host has cores for that do not run games yet: no
-/// folder on the card, no platform in the frontend. Their tables
-/// (sold/gamedb) and art are ready; one comes to CONSOLES (and NAMES) when
-/// its games play.
-#[allow(dead_code)]
-pub const IN_DEVELOPMENT: [(&str, &[&str], &[&str]); 1] = [("nds", &["nds"], &["nds"])];
 
 /// The consoles' names in the card's guide (prepare).
 const NAMES: [(&str, &str); 12] = [
@@ -148,7 +142,7 @@ fn guide_pl(games: &Path) -> String {
          wtedy, gdy w jej folderze jest choć jedna gra.\n\n\
          {rows}\n\
          Gry z kartridży mogą leżeć też w archiwach .zip, .rar i .7z, po jednej\n\
-         grze w archiwum. Płyty PlayStation muszą być rozpakowane.\n\n\
+         grze w archiwum. Gry Nintendo DS i płyty PlayStation muszą być rozpakowane.\n\n\
          Płyty PlayStation .cue leżą razem ze swoimi plikami .bin. Gra na kilku\n\
          płytach dostaje własny folder w {ps1}, z płytami i plikiem .m3u, który je\n\
          wymienia, np. {ps1}/Final Fantasy VII/Final Fantasy VII (Europe).m3u.\n\n\
@@ -173,7 +167,7 @@ fn guide_en(games: &Path) -> String {
          once its folder has at least one game.\n\n\
          {rows}\n\
          Cartridge games may also be in .zip, .rar and .7z archives, one game to\n\
-         an archive. PlayStation discs must be unpacked.\n\n\
+         an archive. Unpack Nintendo DS games and PlayStation discs.\n\n\
          PlayStation .cue discs sit next to their .bin files. A game on several\n\
          discs gets a folder of its own in {ps1}, with the discs and an .m3u file\n\
          listing them, e.g. {ps1}/Final Fantasy VII/Final Fantasy VII (Europe).m3u.\n\n\
@@ -332,8 +326,7 @@ pub fn safe(name: &str) -> Option<&str> {
 mod tests {
     use super::*;
 
-    /// The card gets a folder for each active console only, and a console
-    /// in development's own folder there is nobody's.
+    /// The card gets a folder for each active console.
     #[test]
     fn the_card_has_folders_for_the_active_consoles_only() {
         let games = crate::data::scratch("games-prepare");
@@ -344,8 +337,9 @@ mod tests {
         let dirs = fs::read_dir(&games).unwrap().flatten().filter(|e| e.path().is_dir());
         let mut dirs: Vec<String> = dirs.map(|e| e.file_name().into_string().unwrap()).collect();
         dirs.sort();
-        assert_eq!(dirs, ["gb", "gba", "gbc", "gg", "megadrive", "n64", "nes", "pico8", "psx", "sms", "snes"]);
+        assert_eq!(dirs, ["gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pico8", "psx", "sms", "snes"]);
         let guide = fs::read_to_string(games.join(GUIDE)).unwrap();
+        assert!(guide.contains("\n  nds       Nintendo DS           .nds .srl\n"), "{guide}");
         // The Mega Drive's folder is the one the card has, megadrive, and the column grows to hold it.
         assert!(guide.contains("\n  psx       PlayStation") && guide.contains("\n  megadrive Mega Drive i Genesis"), "{guide}");
         // In English: the English guide, and the Polish one gone, unchanged as it was.
@@ -359,10 +353,20 @@ mod tests {
         // The Mega Drive is active: the game in its folder, under the name the card has, is found.
         let found: Vec<String> = scan(&games).0.into_iter().map(|g| format!("{}/{}", g.sys, g.file)).collect();
         assert_eq!(found, ["md/Sonic The Hedgehog (USA, Europe).md"]);
-        for (sys, dirs, _) in IN_DEVELOPMENT {
-            assert!(dirs.iter().all(|d| console_of(d).is_none()));
-            assert!(NAMES.iter().any(|(s, _)| *s == sys));
+        fs::remove_dir_all(&games).unwrap();
+    }
+
+    #[test]
+    fn nds_scans_unpacked_cards_only() {
+        let games = crate::data::scratch("nds-scan");
+        let dir = games.join("NDS");
+        fs::create_dir_all(&dir).unwrap();
+        for file in ["A.NDS", "B.srl", "C.zip", "D.rar", "E.7z", "F.sav"] {
+            fs::write(dir.join(file), b"").unwrap();
         }
+        let (found, _) = scan(&games);
+        assert!(found.iter().all(|g| g.sys == "nds"));
+        assert_eq!(found.iter().map(|g| g.file.as_str()).collect::<Vec<_>>(), ["A.NDS", "B.srl"]);
         fs::remove_dir_all(&games).unwrap();
     }
 
@@ -451,7 +455,7 @@ mod tests {
             }
             match archive::extensions(sys) {
                 Some(known) => assert_eq!(known, exts, "{sys}"),
-                None => assert_eq!(sys, "ps1"),
+                None => assert!(matches!(sys, "ps1" | "nds")),
             }
         }
     }

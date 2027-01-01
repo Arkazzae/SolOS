@@ -93,6 +93,13 @@ const N64: [Region; 3] = [
     r(0x400000, 0x7FFFFF, 0x80400000, SystemRam, "System RAM"),
 ];
 
+// RetroAchievements gives DTCM a fixed address independent of the ARM9's CP15 mapping.
+const NDS: [Region; 3] = [
+    r(0, 0x003FFFFF, 0x02000000, SystemRam, "System RAM"),
+    r(0x00400000, 0x00FFFFFF, 0x02400000, Unused, "DSi only"),
+    r(0x01000000, 0x01003FFF, 0x0E000000, SystemRam, "Data TCM"),
+];
+
 const PS1: [Region; 3] = [
     r(0x000000, 0x00FFFF, 0x00000000, SystemRam, "Kernel RAM"),
     r(0x010000, 0x1FFFFF, 0x00010000, SystemRam, "System RAM"),
@@ -107,6 +114,7 @@ pub fn regions(sys: &str) -> &'static [Region] {
         "gb" | "gbc" => &GBC,
         "gba" => &GBA,
         "n64" => &N64,
+        "nds" => &NDS,
         "ps1" => &PS1,
         _ => &[],
     }
@@ -122,6 +130,7 @@ pub fn id(sys: &str) -> Option<u32> {
         "gbc" => 6,
         "nes" => 7,
         "ps1" => 12,
+        "nds" => 18,
         _ => return None,
     })
 }
@@ -148,7 +157,7 @@ mod tests {
 
     #[test]
     fn regions_in_order_and_whole() {
-        for sys in ["nes", "snes", "gb", "gbc", "gba", "n64", "ps1"] {
+        for sys in ["nes", "snes", "gb", "gbc", "gba", "nds", "n64", "ps1"] {
             let regions = regions(sys);
             assert_eq!(regions[0].start, 0, "{sys}");
             for pair in regions.windows(2) {
@@ -177,6 +186,10 @@ mod tests {
         assert_eq!(regions("gb"), regions("gbc"));
         assert_eq!(real("gba", 0x008004), Some((0x02000004, SystemRam)));
         assert_eq!(real("gba", 0x048000), Some((0x0E000000, SaveRam)));
+        assert_eq!(real("nds", 0x003FFFFF), Some((0x023FFFFF, SystemRam)));
+        assert_eq!(real("nds", 0x00400000), Some((0x02400000, Unused)));
+        assert_eq!(real("nds", 0x01003FFF), Some((0x0E003FFF, SystemRam)));
+        assert_eq!(real("nds", 0x01004000), None);
         assert_eq!(real("n64", 0x200000), Some((0x80200000, SystemRam)));
         assert_eq!(real("ps1", 0x200010), Some((0x1F800010, SystemRam)));
     }

@@ -54,7 +54,10 @@ export class Remote {
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
       this.calls.set(id, { resolve: resolve as (value: unknown) => void, reject });
-      this.worker.postMessage({ ...message, id });
+      // The worker owns the DS cartridge until close. Avoid a second copy of up to 512 MiB.
+      const transfer = message.kind === 'open' && message.system === 'nds' && message.rom.buffer instanceof ArrayBuffer
+        ? [message.rom.buffer] : [];
+      this.worker.postMessage({ ...message, id }, transfer);
     });
   }
 

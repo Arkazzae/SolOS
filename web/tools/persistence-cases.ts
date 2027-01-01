@@ -219,6 +219,70 @@ async function pcEngine(): Promise<void> {
   }
 }
 
+// A cartridge with its own tiny boot program. Set up 320x240 RGBA32 and
+// leave a red pixel in RDRAM. The header selects a 32 KiB SRAM board.
+async function nintendo64(): Promise<void> {
+  const rom = new Uint8Array(4096);
+  const words = new DataView(rom.buffer);
+  for (const [magic, ext] of [[0x40123780, 'n64'], [0x37804012, 'v64'], [0x80371240, 'Z64']] as const) {
+    words.setUint32(0, magic);
+    check(detect('test.' + ext, rom) === 'n64', 'Nintendo 64 byte order rejected');
+  }
+  check(detect('wrong.n64', new Uint8Array(4096)) === null, 'invalid N64 header accepted');
+  rom.set([0x45, 0x44, 0x45, 0x30], 0x3c);
+  [
+    0x3c08a440,                       // t0 = VI base
+    0x24090003, 0xad090000,           // 32-bit pixels
+    0x24090140, 0xad090008, 0xad090024, // stride and H_VIDEO
+    0x240901e0, 0xad090028,           // V_VIDEO in half lines
+    0x24090400, 0xad090030, 0xad090034, // X_SCALE and Y_SCALE
+    0x3c08a000, 0x3c09ff00, 0xad090000, // red at the origin
+    0x1000ffff, 0,                    // wait
+  ].forEach((word, i) => words.setUint32(0x40 + i * 4, word));
+
+  const target = new EventTarget();
+  const input = new Input(target);
+  input.n64 = true;
+  input.keyboard = true;
+  for (const code of ['KeyI', 'KeyJ', 'Digit3']) target.dispatchEvent(new KeyboardEvent('keydown', { code }));
+  const poll = input.poll();
+  check(poll.sticks?.[0] === 0x50b00000 && poll.pads[0] === Pad.r2 && !poll.fast, 'N64 stick or C-right mapping');
+  input.keyboard = false;
+
+  const { game } = await store.add(new File([rom], 'diagnostic.z64'));
+  check(game.system === 'n64', 'N64 import failed');
+  const speaker = await Speaker.start();
+  try {
+    for (const resume of [false, true]) {
+      const current = await store.game(game.id);
+      check(current, 'N64 game missing');
+      const { session, said, done } = await openSession(current, speaker);
+      try {
+        check(session.resumed === resume, 'unexpected N64 resume status');
+        await drive(session, 250);
+        if (!resume) check(await session.saveSlot() && await session.loadSlot(), 'N64 slot failed');
+        await drive(session, 150);
+        check(!said.failed.length && await session.leave(), 'N64 exit failed');
+      } finally {
+        session.stop();
+        done();
+      }
+      const saved = await store.game(game.id);
+      check(saved?.resume && saved.shot, 'N64 did not keep a frame');
+      const shot = await createImageBitmap(saved.shot);
+      const context = new OffscreenCanvas(1, 1).getContext('2d')!;
+      context.drawImage(shot, 0, 0);
+      check(shot.width === 320 && shot.height === 240 && context.getImageData(0, 0, 1, 1).data[0] === 255,
+        'N64 video did not survive the save');
+      shot.close();
+      check((await store.sram(game.id))?.length === 32768, 'N64 SRAM missing');
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
+}
+
 // The host's two-colour DS cartridge. ARM9 sets red and blue backdrops, then both CPUs halt.
 async function dsCartridge(): Promise<void> {
   const rom = new Uint8Array(0x408);
@@ -694,6 +758,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['transaction abort rejects and allows retry', abortedWrite],
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],
+    ['Nintendo 64 input, byte orders, video, SRAM, slot and Quick Resume', nintendo64],
     ['PC Engine HuCard, Run, SRAM, slot and Quick Resume', pcEngine],
     ['Nintendo DS import, two screens, touch, slot and resume', dsCartridge],
     ['SNES, Super Game Boy, Sufami Turbo and Satellaview import and resume', nintendoAdapters],

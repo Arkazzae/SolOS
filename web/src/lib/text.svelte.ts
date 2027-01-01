@@ -250,6 +250,7 @@ const en = {
 
   // Keys
   move: 'Move',
+  stick: 'Control stick',
   dpad: 'D-pad',
   menuKey: 'Game menu',
   fastKey: 'Fast forward while held (RT except on DS)',
@@ -510,6 +511,7 @@ const pl: Text = {
   clearAllAskLine: 'Znikną wszystkie gry, zapisy, profile i ustawienia. Tego nie da się cofnąć.',
 
   move: 'Ruch',
+  stick: 'Gałka analogowa',
   dpad: 'Krzyżak',
   menuKey: 'Menu gry',
   fastKey: 'Przyspieszenie, póki trzymasz (RT poza DS)',

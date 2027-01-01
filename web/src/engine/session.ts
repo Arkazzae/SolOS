@@ -206,6 +206,7 @@ export class Session {
       session.stylus = new Stylus(canvas);
       input.stylus = true;
     }
+    input.n64 = game.system === 'n64';
     input.keyboard = true;
     return session;
   }
@@ -225,7 +226,8 @@ export class Session {
       this.maskNext = false;
     }
     this.masked &= held;
-    const pads = poll.pads.map((bits) => bits & ~this.masked);
+    // Mask buttons held across a menu, never individual bits of an analogue axis.
+    const pads = poll.pads.map((bits, i) => (bits & ~this.masked) | (poll.sticks?.[i] ?? 0));
     const fast = this.room ? 0 : poll.fast ? NO_LIMIT : this.menuFast;
     this.update({ fast, silent: !this.speaker.running });
     if (!this.status.failed) {
@@ -334,6 +336,7 @@ export class Session {
     this.closed = true;
     this.stylus?.stop();
     this.input.stylus = false;
+    this.input.n64 = false;
     this.room?.close();
     this.input.keyboard = false;
     for (const off of this.cleanup) off();

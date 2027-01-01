@@ -29,17 +29,25 @@ export function keyFor(bit: number): string {
   return code ? code.replace(/^(Key|Digit)/, '').replace(/(Left|Right)$/, '') : '';
 }
 
-/** Fast forward while held: Tab, or a pad's RT outside DS games. */
+/** Fast forward while held: Tab, or a pad's RT outside DS and N64 games. */
 const FAST_KEY = 'Tab';
 /** How far a stick goes before it is a direction. */
 const STICK = 0.5;
 
-/** A pad's buttons held, as bits (bit n is button n), with its left stick as the d-pad. */
-function padBits(pad: Gamepad): number {
+/** A pad's buttons held, as bits (bit n is button n), with the right stick as C buttons on N64. */
+function padBits(pad: Gamepad, n64: boolean): number {
   let bits = 0;
   pad.buttons.forEach((button, i) => {
     if (i < 17 && (button.pressed || button.value > 0.5)) bits |= 1 << i;
   });
+  if (n64) {
+    const [, , x = 0, y = 0] = pad.axes;
+    if (x < -STICK) bits |= Pad.north;
+    if (x > STICK) bits |= Pad.r2;
+    if (y < -STICK) bits |= Pad.select;
+    if (y > STICK) bits |= Pad.east;
+    return bits;
+  }
   const [x = 0, y = 0] = pad.axes;
   if (x < -STICK) bits |= Pad.left;
   if (x > STICK) bits |= Pad.right;
@@ -48,8 +56,23 @@ function padBits(pad: Gamepad): number {
   return bits;
 }
 
+const STICK_KEYS: Readonly<Record<string, number>> = {
+  KeyI: Pad.up, KeyJ: Pad.left, KeyK: Pad.down, KeyL: Pad.right,
+};
+
+/** Signed bytes in the top half of the N64 pad word. Up is positive. */
+function n64Stick(axes: readonly number[], keys: number): number {
+  const scale = (v: number) => Math.abs(v) < 0.12 ? 0 : Math.round(80 * Math.max(-1, Math.min(1, v)));
+  const axis = (positive: number, negative: number, value: number) => keys & (positive | negative)
+    ? (keys & positive ? 80 : 0) - (keys & negative ? 80 : 0) : scale(value);
+  const x = axis(Pad.right, Pad.left, axes[0] ?? 0);
+  const y = axis(Pad.up, Pad.down, -(axes[1] ?? 0));
+  return ((x & 255) << 16) | (y << 24);
+}
+
 export interface Poll {
-  /** Each player's buttons held, including RT only on the DS; the keyboard in the first when it plays. */
+  sticks?: number[];
+  /** Each player's buttons held, including RT on the DS and N64; the keyboard in the first when it plays. */
   pads: number[];
   /** Fast forward held: Tab, or RT on any pad. */
   fast: boolean;
@@ -66,6 +89,8 @@ export class Input {
   private playing = false;
   /** On the DS RT presses the stylus instead of fast forwarding. */
   stylus = false;
+  n64 = false;
+  private stickKeys = 0;
   private keys = 0;
   private fastKey = false;
   private before = 0;
@@ -89,6 +114,7 @@ export class Input {
   /** Lets go of every key, as when a menu takes the keyboard. */
   release(): void {
     this.keys = 0;
+    this.stickKeys = 0;
     this.fastKey = false;
   }
 
@@ -96,9 +122,11 @@ export class Input {
     if (!this.playing || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === FAST_KEY) {
       this.fastKey = true;
+    } else if (this.n64 && STICK_KEYS[event.code]) {
+      this.stickKeys |= STICK_KEYS[event.code]!;
     } else {
       const bit = KEYS[event.code];
-      if (bit === undefined || (!this.stylus && (bit === Pad.l2 || bit === Pad.r2))) return;
+      if (bit === undefined || (!this.stylus && !this.n64 && (bit === Pad.l2 || bit === Pad.r2))) return;
       this.keys |= bit;
     }
     // Not to the page: not Tab to the next button, nor Enter to a focused one.
@@ -107,19 +135,25 @@ export class Input {
 
   private up(event: KeyboardEvent): void {
     if (event.code === FAST_KEY) this.fastKey = false;
+    this.stickKeys &= ~(STICK_KEYS[event.code] ?? 0);
     const bit = KEYS[event.code];
     if (bit !== undefined) this.keys &= ~bit;
   }
 
   poll(): Poll {
     const pads = navigator.getGamepads().filter((pad): pad is Gamepad => pad !== null && pad.connected);
-    const held = pads.map(padBits);
+    const n64 = this.n64 && this.playing;
+    const held = pads.map((pad) => padBits(pad, n64));
     const any = held.reduce((all, bits) => all | bits, 0);
     const pressed = any & ~this.before;
     this.before = any;
-    const mask = this.stylus ? -1 : ~Pad.r2;
+    const mask = n64 ? 0xffff : this.stylus ? -1 : ~Pad.r2;
     const players = [0, 1, 2, 3].map((i) => (held[i] ?? 0) & mask);
     if (this.playing) players[0]! |= this.keys;
+    if (n64) {
+      const sticks = players.map((_, i) => n64Stick(pads[i]?.axes ?? [], i === 0 ? this.stickKeys : 0));
+      return { pads: players, sticks, fast: this.fastKey, pressed, held: any, connected: pads.length };
+    }
     const fast = (this.playing && this.fastKey) || (!this.stylus && (any & Pad.r2) !== 0);
     return { pads: players, fast, pressed, held: any, connected: pads.length };
   }

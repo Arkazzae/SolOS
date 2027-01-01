@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'pce' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'n64' | 'pce' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -68,6 +68,11 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     id: 'nds', short: 'DS', name: 'Nintendo DS', full: 'Nintendo DS', extensions: ['nds', 'srl'], players: 1,
     buttons: [...NINTENDO, [Pad.north, 'X'], [Pad.west, 'Y'], [Pad.l1, 'L'], [Pad.r1, 'R']],
   },
+  n64: {
+    id: 'n64', short: 'N64', name: 'Nintendo 64', full: 'Nintendo 64', extensions: ['z64', 'n64', 'v64', 'u64'], players: 4,
+    buttons: [[Pad.south, 'A'], [Pad.west, 'B'], [Pad.l2, 'Z'], [Pad.start, 'Start'], [Pad.l1, 'L'], [Pad.r1, 'R'],
+      [Pad.select, 'C↑'], [Pad.east, 'C↓'], [Pad.north, 'C←'], [Pad.r2, 'C→']],
+  },
   pce: {
     id: 'pce', short: 'PCE', name: 'PC Engine', full: 'PC Engine / TurboGrafx-16', extensions: ['pce'], players: 4,
     buttons: [[Pad.south, 'II'], [Pad.east, 'I'], [Pad.start, 'Run'], [Pad.select, 'Select']],
@@ -79,7 +84,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'pce', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'n64', 'pce', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
@@ -107,6 +112,12 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
   const ext = extension(name);
   if (ext === 'p8' || ext === 'p8.png') return 'pico8';
   if (ext === 'nds' || ext === 'srl') return 'nds';
+  if (SYSTEMS.n64.extensions.includes(ext)) {
+    if (rom.length < 0x1000) return null;
+    // The dump's first word distinguishes the three byte orders, even for mislabeled .n64 files.
+    const magic = new DataView(rom.buffer, rom.byteOffset, 4).getUint32(0);
+    return [0x80371240, 0x37804012, 0x40123780].includes(magic) ? 'n64' : null;
+  }
   if (ext === 'pce') {
     // HuCards may start with a 512-byte copier header. Match the core's size limits.
     const size = rom.length - (rom.length % 0x2000 === 512 ? 512 : 0);

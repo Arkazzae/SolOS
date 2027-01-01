@@ -90,7 +90,7 @@ pub struct WorkerGuard {
     make_current: MakeCurrent,
     destroy_surface: unsafe extern "C" fn(Display, *mut c_void) -> u32,
     destroy_context: unsafe extern "C" fn(Display, *mut c_void) -> u32,
-    terminate: unsafe extern "C" fn(Display) -> u32,
+    terminate: Option<unsafe extern "C" fn(Display) -> u32>,
     release_thread: unsafe extern "C" fn() -> u32,
     // Fields drop in declaration order, after the EGL teardown below.
     gbm: Option<Gbm>,
@@ -112,8 +112,8 @@ impl Drop for WorkerGuard {
             if !self.context.is_null() {
                 (self.destroy_context)(self.display, self.context);
             }
-            if !self.display.is_null() {
-                (self.terminate)(self.display);
+            if !self.display.is_null() && let Some(terminate) = self.terminate {
+                terminate(self.display);
             }
             (self.release_thread)();
         }
@@ -173,7 +173,13 @@ pub unsafe fn open_worker() -> Result<(glow::Context, WorkerGuard), String> {
     Ok((context.gl, guard))
 }
 
-pub(crate) unsafe fn open_scoped(kind: Kind) -> Result<(Context, WorkerGuard), String> {
+/// Make one EGL context current for the lifetime of the returned guard.
+///
+/// # Safety
+/// Keep the guard on this thread until the context and its resources
+/// have been dropped. Keep the display initialized for the guard's lifetime.
+/// Surfaceless contexts may share a display with the offscreen frontend.
+pub unsafe fn open_scoped(kind: Kind) -> Result<(Context, WorkerGuard), String> {
     unsafe {
         let egl_lib = library(&["libEGL.so.1", "libEGL.so"])?;
         let gles_lib = library(&["libGLESv2.so.2", "libGLESv2.so"]).ok();
@@ -195,7 +201,9 @@ pub(crate) unsafe fn open_scoped(kind: Kind) -> Result<(Context, WorkerGuard), S
             make_current,
             destroy_surface: function(egl, "eglDestroySurface")?,
             destroy_context: function(egl, "eglDestroyContext")?,
-            terminate: function(egl, "eglTerminate")?,
+            // The offscreen frontend may still own another context on the
+            // process-wide surfaceless display. Only terminate private displays.
+            terminate: if kind == Kind::Surfaceless { None } else { Some(function(egl, "eglTerminate")?) },
             release_thread: function(egl, "eglReleaseThread")?,
             gbm: None,
             _gles: gles_lib,
@@ -300,13 +308,8 @@ pub(crate) unsafe fn open_scoped(kind: Kind) -> Result<(Context, WorkerGuard), S
     }
 }
 
-// Shared surfaceless EGLDisplay. Keep one test's teardown out of another's draws.
-#[cfg(test)]
-pub(crate) static TEST_DISPLAY: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 #[test]
 fn renderer_thread_can_release_and_reopen_its_context() {
-    let _display = TEST_DISPLAY.lock().unwrap();
     // Safety: this test owns its thread. Hold an extra EGL reference while querying
     // thread state after the renderer has released its own libraries.
     unsafe {
@@ -324,5 +327,24 @@ fn renderer_thread_can_release_and_reopen_its_context() {
             drop(guard);
             assert!(current().is_null());
         }
+    }
+}
+
+#[test]
+fn closing_a_worker_preserves_the_frontends_surfaceless_display() {
+    // Safety: the test and the worker each own their thread and GL resources.
+    // Mesa returns the same process-wide EGLDisplay to both.
+    unsafe {
+        let Ok((frontend, guard)) = open_scoped(Kind::Surfaceless) else { return };
+        let query: unsafe extern "C" fn(Display, i32) -> *const c_char =
+            function(guard._egl.0, "eglQueryString").unwrap();
+        assert!(!query(guard.display, EGL_VERSION).is_null());
+        std::thread::spawn(|| {
+            let (worker, worker_guard) = open_scoped(Kind::Surfaceless).unwrap();
+            drop(worker);
+            drop(worker_guard);
+        }).join().unwrap();
+        assert!(!query(guard.display, EGL_VERSION).is_null());
+        drop(frontend);
     }
 }

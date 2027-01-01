@@ -28,6 +28,7 @@ members = [
     "shared/archive",
     "shared/netplay",
     "shared/disc",
+    "shared/egl",
     "shared/m68k",
     "shared/savestate",
     "shared/z80",

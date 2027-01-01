@@ -8,4 +8,5 @@ publish = false
 
 [dependencies]
 glow = "0.18"
+sol-egl = { path = "../../shared/egl" }
 psp = { path = "../psp" }

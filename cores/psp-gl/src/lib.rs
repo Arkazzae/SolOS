@@ -6,7 +6,7 @@
 //! (the version, the fill rate, the price of a draw call, texture upload and framebuffer
 //! readback), and `context` opens the board's OpenGL ES context for both.
 
-pub mod context;
+pub use sol_egl as context;
 pub mod fast;
 pub mod renderer;
 

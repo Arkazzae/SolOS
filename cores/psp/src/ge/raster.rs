@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 #[path = "clear_strip.rs"]
 mod clear_strip;
+#[path = "indexed_fan.rs"]
+mod indexed_fan;
 #[path = "patch.rs"]
 mod patch;
 #[path = "scene.rs"]
@@ -872,10 +874,11 @@ impl Band {
     }
 }
 
-/// Where a rasterized pixel's write goes: straight to memory (a direct draw), or to its core's
-/// band (a batch on several).
+/// Direct draws write to memory and parallel draws to each worker's band.
+/// Source collects the position, tint and UV for the indexed fan cache before blending.
 enum Target<'m> {
     Direct(&'m mut Memory),
+    Source(&'m mut Vec<(i32, i32, Color, [f32; 2])>),
     Band { memory: &'m Memory, band: &'m mut Band },
 }
 
@@ -2910,6 +2913,7 @@ impl<'a> Pipeline<'a> {
                 let start = xs.start as usize;
                 let len = xs.len() * 4;
                 let bytes = match target {
+                    Target::Source(_) => None,
                     Target::Direct(memory) => {
                         let addr = self.frame + ((y as usize * self.stride + start) * 4) as u32;
                         memory.plain_row(addr, len)
@@ -3047,6 +3051,10 @@ impl<'a> Pipeline<'a> {
                     reciprocal_w: denominator,
                 };
                 pixels += u64::from(match target {
+                    Target::Source(out) => {
+                        out.push((x, y, fragment.color, fragment.uv));
+                        true
+                    }
                     Target::Direct(memory) => self.pixel_planned(memory, x, y, fragment, None)?,
                     Target::Band { memory, band } => {
                         self.pixel_banded(memory, band, x, y, fragment)?
@@ -3402,6 +3410,7 @@ struct TexelColumns<'a> {
 /// draw many small sprites in a row, and their columns and rows only change in length between them.
 #[derive(Clone, Default)]
 pub(super) struct SpriteScratch {
+    fans: indexed_fan::Cache,
     us: Vec<f32>,
     row: Vec<u8>,
     depth_row: Vec<u8>,
@@ -4516,16 +4525,20 @@ impl Ge {
         if self.renderer_pending() {
             self.renderer_flush(memory)?;
         }
-        if primitive == 4 && pipeline.clear != 0
-            && let Some(written) = pipeline.clear_strip(memory, &vertices)?
-        {
+        let fast = match primitive {
+            4 if pipeline.clear != 0 => pipeline.clear_strip(memory, &vertices)?,
+            5 if count == 4 => scratch.fans.draw(&pipeline, memory, &vertices)?,
+            _ => None,
+        };
+        if let Some(written) = fast {
             self.sprite_scratch = scratch;
             self.advance_vertices(&layout, count);
             self.stats.draw_calls += 1;
             self.stats.primitives += (count - 2) as u64;
             self.stats.pixels += written;
             if let (Some(signature), Some(started)) = (signature, started) {
-                let entry = self.state_stats.entry(format!("fill {signature}")).or_default();
+                let kind = if primitive == 4 { "fill" } else { "indexed fan" };
+                let entry = self.state_stats.entry(format!("{kind} {signature}")).or_default();
                 *entry = (entry.0 + 1, entry.1 + written, entry.2 + started.elapsed().as_nanos() as u64);
             }
             return Ok(());
@@ -4866,6 +4879,74 @@ mod tests {
         ge.registers[0x16] = 76 | (54 << 10);
         ge.registers[0xd5] = ge.registers[0x16];
         ge
+    }
+
+    #[test]
+    fn indexed_fan_matches_triangles_after_texture_palette_and_framebuffer_changes() {
+        use crate::memory::USER_BASE;
+
+        let mut ge = rgba_screen();
+        let mut memory = Memory::new();
+        let mut cache = indexed_fan::Cache::default();
+        for (reg, value) in [
+            (0x21, 1), (0xdf, 0x32), (0x1e, 1), (0xa0, 0x800000), (0xa8, 0x80020),
+            (0xb8, 0x505), (0xc2, 1), (0xc3, 5), (0xc5, 0xff03), (0xc6, 0x101),
+            (0xc7, 0x101), (0xc9, 0x100),
+        ] {
+            ge.registers[reg] = value;
+        }
+        let indices: Vec<_> = (0..1024).map(|i| (i * 13) as u8).collect();
+        memory.load(USER_BASE, &indices).unwrap();
+        for (i, entry) in ge.clut[..1024].chunks_exact_mut(4).enumerate() {
+            entry.copy_from_slice(&[i as u8, 255 - i as u8, 72, 179]);
+        }
+        // Fractional edges, clipped on two sides, spanning swizzled tile boundaries.
+        let mut fan = [
+            (3.5, 19.25, 2.0, 17.0), (21.5625, 19.25, 20.0, 17.0),
+            (21.5625, 6.5, 20.0, 6.0), (3.5, 6.5, 2.0, 6.0),
+        ].map(|(x, y, u, v)| Vertex {
+            uv: [u, v], color: [221.0, 147.0, 255.0, 213.0], ..corner(x, y)
+        });
+        let mut compare = |ge: &Ge, memory: &mut Memory, vertices: &[Vertex], seed: u8| {
+            let pipeline = Pipeline::new(ge, memory, true).unwrap();
+            let bg: Vec<_> = (0..96 * 64 * 4).map(|i| (i as u8).wrapping_add(seed)).collect();
+            memory.load(VRAM_BASE, &bg).unwrap();
+            let count = pipeline.triangles_into(&mut Target::Direct(memory), vertices, 5, 0..64).unwrap();
+            let expected = memory.read_copy(VRAM_BASE, bg.len()).unwrap();
+            assert_ne!(expected, bg);
+            memory.load(VRAM_BASE, &bg).unwrap();
+            assert_eq!(cache.draw(&pipeline, memory, vertices).unwrap(), Some(count));
+            assert!(memory.read_copy(VRAM_BASE, bg.len()).unwrap() == expected);
+        };
+        compare(&ge, &mut memory, &fan, 0);
+        compare(&ge, &mut memory, &fan, 53);
+        memory.load(USER_BASE, &[7; 1024]).unwrap();
+        compare(&ge, &mut memory, &fan, 53);
+        ge.clut[28..32].copy_from_slice(&[255, 0, 8, 255]);
+        ge.clut8.take();
+        compare(&ge, &mut memory, &fan, 53);
+        fan[2].color[3] = 0.0;
+        compare(&ge, &mut memory, &fan, 53);
+        // The last texel contributes through wrapping at the top-left seam.
+        ge.registers[0xc7] = 0;
+        for v in &mut fan {
+            v.uv = [0.0, 0.0];
+        }
+        compare(&ge, &mut memory, &fan, 73);
+        memory.write_u8(USER_BASE + 1023, 5).unwrap();
+        compare(&ge, &mut memory, &fan, 73);
+        ge.registers[0xc7] = 0x101;
+        compare(&ge, &mut memory, &fan, 73);
+
+        // These states must fall back without touching the destination.
+        let generation = memory.write_generation();
+        for reg in [0x22, 0x23, 0x24, 0x27, 0x28, 0xe8] {
+            ge.registers[reg] = 1;
+            let pipeline = Pipeline::new(&ge, &memory, true).unwrap();
+            assert_eq!(cache.draw(&pipeline, &mut memory, &fan).unwrap(), None);
+            ge.registers[reg] = 0;
+        }
+        assert_eq!(memory.write_generation(), generation);
     }
 
     #[test]

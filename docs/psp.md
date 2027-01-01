@@ -69,7 +69,21 @@ the game still runs below real time.
 | Build | Wall times in seconds | Median |
 |---|---|---|
 | `418d15c` | 12.00, 13.41, 14.23 | 13.41 s |
-| Optimized software renderer | 4.00, 4.19, 4.58 | 4.19 s |
+| `dd9c9e4` | 4.00, 4.19, 4.58 | 4.19 s |
+
+Small rectangular triangle fans can now reuse previously filtered CLUT8 pixels. The cache
+checks the projected vertices, texture settings, palette and sampled texture bytes before
+each reuse. It blends against the current framebuffer on every draw. At most 256 entries
+hold up to 512 pixels each. Unsupported draws use the regular triangle path.
+
+A second comparison alternated both builds on the same four cores, with five runs each.
+Server load varied between experiments, so compare times within each table. The median
+fell by 35% for the same 756,111 µs of guest time. This measures the opening sequence.
+
+| Build | Wall times in seconds | Median |
+|---|---|---|
+| `dd9c9e4` | 5.03, 4.60, 5.62, 6.02, 6.41 | 5.62 s |
+| Indexed fan cache | 3.64, 3.68, 3.72, 3.66, 4.15 | 3.68 s |
 
 Use the same disc, toolchain and CPU affinity for both revisions. Build before timing and
 create a fresh Memory Stick for each run. Set `ISO` to the path to the unpacked UMD image.
@@ -82,8 +96,9 @@ time PSP_GE_THREADS=4 target/release/examples/run-psp --hle --host-dialogs \
   --memory-stick "$run/stick" "$ISO" 250000000
 ```
 
-For a separate correctness check, add `--capture-frames "$run/lcd" --capture-interval-ms 17`
-and `--audio "$run/sound.wav"` before the disc path, and use a budget of 420 million.
+For a separate correctness check, add `--capture-frames "$run/lcd" --capture-interval-ms 16`
+and `--capture-limit 300 --audio "$run/sound.wav"` before the disc path, and use a budget
+of 1,332,000,000 instructions.
 Compare the two LCD directories with `diff -qr`, the WAV files with `cmp` and the printed
 emulated time, instruction count and registers. Set `PSP_GE_STATES=1` on a separate run to
 see where the renderer spends time.

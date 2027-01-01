@@ -66,14 +66,14 @@ impl fmt::Display for SasError {
 }
 impl std::error::Error for SasError {}
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SasStats {
     pub render_calls: u64,
     pub rendered_frames: u64,
     pub clipped_samples: u64,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Source {
     #[default]
     None,
@@ -92,7 +92,7 @@ enum Source {
     },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Stream {
     cursor: u32,
     decoder: Decoder,
@@ -243,7 +243,7 @@ impl Stream {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct VoiceState {
     source: Source,
     stream: Stream,
@@ -280,7 +280,7 @@ impl VoiceState {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Core {
     grain: u32,
     max_voices: u32,
@@ -295,7 +295,7 @@ struct Core {
     reverb: Reverb,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Sas {
     cores: BTreeMap<u32, Core>,
     stats: SasStats,

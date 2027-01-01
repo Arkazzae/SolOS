@@ -622,3 +622,44 @@ fn rejects_bad_pbp_offsets_empty_data_and_unknown_version() {
         assert!(load(&mut memory, &bytes).is_err(), "PBP field {at}");
     }
 }
+
+#[test]
+fn restored_player_continues_across_vblank_with_live_display_imports() {
+    // The browser's PSP ISO test uses the same homebrew executable.
+    use psp::host::player::Player;
+    let mut image = executable_with_imports();
+    image.truncate(0x300);
+    word(&mut image, 32, 0);
+    word(&mut image, 44, 1);
+    word(&mut image, 48, 0);
+    word(&mut image, 64, 0x140);
+    word(&mut image, 68, 0x200);
+    word(&mut image, 72, 0x200);
+    word(&mut image, 0x160, ENTRY + 0x100);
+    image[0x144..0x147].copy_from_slice(b"Sol");
+    image[0x1a0..0x1ab].copy_from_slice(b"sceDisplay\0");
+    word(&mut image, 0x1c0, 0x289d_82fe);
+    word(&mut image, 0x1c4, 0x984c_27e7);
+    let call = |offset: u32| 0x0c00_0000u32 | ((ENTRY + offset) >> 2);
+    for (i, op) in [
+        0x3c10_0400, 0x0200_2021, 0x2405_0200, 0x2406_0003, 0x2407_0000,
+        call(0xe0), 0, 0x2411_0000, // SetFrameBuf, initialise counter.
+        0x2631_0020, 0xae11_0000, call(0xe8), 0, 0x1000_fffb, 0, // Red += 32, wait for vblank, repeat.
+    ].into_iter().enumerate() {
+        word(&mut image, 0x100 + i * 4, op);
+    }
+    let boot = || Player::new(psp::Psp::boot_elf(&image).unwrap()).unwrap();
+    let mut live = boot();
+    live.run_frame(0, (128, 128)).unwrap();
+    assert_ne!(live.picture[0], 0);
+    let first = live.picture[0];
+    let state = live.save_state();
+    live.run_frame(0, (128, 128)).unwrap();
+    assert!(live.picture[0] > first);
+    let mut restored = boot();
+    restored.load_state(&state).unwrap();
+    assert_eq!(restored.picture[0], first);
+    restored.run_frame(0, (128, 128)).unwrap();
+    assert!(live.picture == restored.picture);
+    assert_eq!(live.sound, restored.sound);
+}

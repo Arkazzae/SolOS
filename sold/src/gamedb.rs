@@ -908,9 +908,20 @@ fn identify<'t>(table: &'t Table, sys: &str, file: &Path, crc: Option<u32>) -> (
         let code = game_code(file);
         return (code.as_deref().and_then(|c| table.serial(c)).or_else(|| table.game(stem)), crc);
     }
-    if sys == "psp" {
-        // Avoid hashing an entire ISO. Redump identifies PSP games by serial.
-        let entry = crate::serial::psp(file).and_then(|s| table.serial(&s));
+    // Avoid a full DVD read for a cartridge CRC.
+    if sys == "xbox" {
+        return (table.game(stem), None);
+    }
+    if matches!(sys, "ps2" | "psp") {
+        // The serial avoids reading a whole disc for a CRC the tables don't use.
+        let serial = if sys == "ps2" { crate::serial::ps2(file) } else { crate::serial::psp(file) };
+        // A Greatest Hits pressing can be the table's only entry. Its GH
+        // suffix is on the label, while BOOT2 keeps the original serial.
+        let entry = serial.and_then(|s| {
+            table.serial(&s).or_else(|| {
+                if sys == "ps2" { table.serial(&format!("{s}GH")) } else { None }
+            })
+        });
         return (entry.or_else(|| table.game(stem)), crc);
     }
     if sys == "dc" {
@@ -1715,6 +1726,36 @@ mod tests {
         assert!(text.contains("\nFinal Fantasy VII/Final Fantasy VII (Europe).m3u\t0\t"), "{text}");
         assert_eq!(games::stem("Final Fantasy VII/Final Fantasy VII (Europe).m3u"), "Final Fantasy VII (Europe)");
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn ps2_falls_back_to_greatest_hits_only_when_the_boot_serial_is_missing() {
+        let dir = data::scratch("gamedb-ps2-gh");
+        let path = dir.join("renamed.iso");
+        fs::write(&path, crate::serial::tests::iso(b"SYSTEM.CNF;1", b"BOOT2 = cdrom0:\\SLUS_213.00;1\r\n")).unwrap();
+        let gh = "name\tserial\nReissue\tSLUS-21300GH\n";
+        for (extra, expected) in [("", "Reissue"), ("Original\tSLUS-21300\n", "Original")] {
+            let t = Table::parse(&format!("{gh}{extra}"));
+            let (entry, crc) = identify(&t, "ps2", &path, None);
+            assert_eq!((entry.map(|e| e.name.as_str()), crc), (Some(expected), None));
+        }
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn ps2_identifies_a_renamed_disc_by_boot2_without_crc() {
+        let t = Table::parse("name\tserial\nGame (USA)\tSLUS-20265\nGame (Europe)\tSLES-50539\n");
+        let dir = data::scratch("gamedb-ps2");
+        let path = dir.join("renamed.ISO");
+        fs::write(&path, crate::serial::tests::iso(b"SYSTEM.CNF;1", b"boot2 = cdrom0:\\sles_505.39;1\r\n")).unwrap();
+        assert_eq!(crate::serial::ps1(&path), None);
+        let (entry, crc) = identify(&t, "ps2", &path, None);
+        assert_eq!((entry.map(|e| e.name.as_str()), crc), (Some("Game (Europe)"), None));
+        let path = dir.join("demo.elf");
+        fs::write(&path, b"homebrew").unwrap();
+        let (entry, crc) = identify(&t, "ps2", &path, None);
+        assert!(entry.is_none() && crc.is_none());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

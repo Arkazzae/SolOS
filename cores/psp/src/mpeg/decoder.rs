@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Codec {
     H264,
     Atrac3,
@@ -19,7 +19,7 @@ pub struct CodecCapabilities {
     pub atrac3_plus: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DecoderConfig {
     pub codec: Codec,
     pub extradata: Vec<u8>,
@@ -45,7 +45,7 @@ pub enum SubmitStatus {
     NeedOutput,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Crop {
     pub left: u32,
     pub top: u32,
@@ -53,7 +53,7 @@ pub struct Crop {
     pub bottom: u32,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ColorMatrix {
     #[default]
     Unspecified,
@@ -61,7 +61,7 @@ pub enum ColorMatrix {
     Bt709,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ColorRange {
     #[default]
     Unspecified,
@@ -71,7 +71,7 @@ pub enum ColorRange {
 
 /// Planar 8-bit YUV 4:2:0, with owned storage and nonnegative byte strides.
 /// Crop values count pixels excluded at the corresponding coded-frame edge.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct VideoFrame {
     pub width: u32,
     pub height: u32,
@@ -84,7 +84,7 @@ pub struct VideoFrame {
 }
 
 /// Real signed 16-bit interleaved samples at the original decoded sample rate.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AudioFrame {
     pub samples: Vec<i16>,
     pub channels: u16,
@@ -101,9 +101,10 @@ pub enum Receive {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(serde::Serialize, serde::Deserialize)]
 pub enum DecoderError {
     Unavailable(Codec),
-    Unsupported(&'static str),
+    Unsupported(#[serde(skip, default = "unsupported_reason")] &'static str),
     InvalidData(String),
     Failure(String),
 }
@@ -119,7 +120,15 @@ impl fmt::Display for DecoderError {
 }
 impl std::error::Error for DecoderError {}
 
+fn unsupported_reason() -> &'static str {
+    "unsupported media in restored session"
+}
+
 pub trait Decoder: fmt::Debug {
+    /// Built-in decoders retain prediction history, queued output and drain state.
+    fn checkpoint(&self) -> Option<crate::codecs::Checkpoint<'_>> {
+        None
+    }
     fn submit(&mut self, au: EncodedAu<'_>) -> Result<SubmitStatus, DecoderError>;
     fn receive(&mut self) -> Result<Receive, DecoderError>;
     fn begin_drain(&mut self) -> Result<(), DecoderError>;

@@ -1,0 +1,17 @@
+[package]
+name = "ps2"
+version = "0.1.0"
+edition = "2024"
+description = "Experimental PlayStation 2 emulation core for Sol OS"
+publish = false
+license = "MIT"
+
+[features]
+# Host-side CHD input only. The emulation core itself performs no I/O.
+chd = ["dep:disc"]
+
+[dependencies]
+disc = { path = "../../shared/disc", optional = true }
+serde = { version = "1", features = ["derive", "rc"] }
+serde-big-array = "0.5"
+savestate = { path = "../../shared/savestate", features = ["snapshot"] }

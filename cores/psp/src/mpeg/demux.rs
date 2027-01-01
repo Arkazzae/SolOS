@@ -25,7 +25,7 @@ impl fmt::Display for DemuxError {
 }
 impl std::error::Error for DemuxError {}
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PesPacket {
     pub stream_id: u8,
     pub payload: Vec<u8>,
@@ -36,7 +36,7 @@ pub struct PesPacket {
     pub source_end: u64,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Demux {
     pending: Vec<u8>,
     pending_start: u64,

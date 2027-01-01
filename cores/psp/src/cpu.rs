@@ -154,7 +154,7 @@ impl std::error::Error for CpuError {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Cpu {
     pub r: [u32; 32],
     pub fpu: Fpu,

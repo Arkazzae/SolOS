@@ -22,7 +22,7 @@ use crate::Memory;
 
 const HEADER: u32 = 128;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
 struct Layout {
     size: u32,
     offsets: [u32; 8],
@@ -91,6 +91,7 @@ impl Layout {
 
 /// Real RAM ranges, not host IDs. The descriptor can be copied or edited by
 /// guest code: every conversion revalidates and rereads the actual pointers.
+#[derive(serde::Serialize, serde::Deserialize)]
 pub(super) struct Banks {
     address: u32,
     width: u32,

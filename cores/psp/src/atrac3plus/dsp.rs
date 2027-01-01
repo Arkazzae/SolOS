@@ -278,7 +278,7 @@ pub(super) fn tones(unit: &mut Unit, ch: usize, subband: usize, out: &mut [f32])
 }
 
 /// The inverse PQF's history: 24 rows of the two halves of each sample time's 16-band transform.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Pqf {
     first: [[f32; 8]; 24],
     second: [[f32; 8]; 24],

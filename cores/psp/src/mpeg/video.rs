@@ -7,7 +7,7 @@ const NOT_COMPLETED: u32 = 0x80618001;
 const MAX_FRAMES: usize = 8;
 const MAX_INVALID_REPORTS: usize = 16;
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Session {
     decoder: Box<dyn Decoder>,
     info: VideoInfo,

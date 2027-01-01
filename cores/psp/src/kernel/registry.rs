@@ -88,7 +88,7 @@ fn category(path: &str) -> Option<&'static [(&'static str, Value)]> {
 }
 
 /// Open registries, open categories by handle, and the keys games wrote.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Registry {
     open: u32,
     categories: BTreeMap<u32, String>,

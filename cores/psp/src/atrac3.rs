@@ -113,7 +113,7 @@ fn constants() -> &'static Constants {
     })
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Gain {
     points: usize,
     level: [i32; 8],
@@ -128,12 +128,13 @@ struct Tonal {
 }
 
 /// One channel's sound unit and what it keeps from frame to frame.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Unit {
     overlap: Vec<f32>,
     gain: [[Gain; 4]; 2],
     /// Which of `gain` this frame's points go to (the other holds the previous frame's).
     switch: usize,
+    #[serde(with = "crate::snapshot::rows")]
     qmf: [[f32; 46]; 3],
 }
 
@@ -353,7 +354,7 @@ fn qmf(low: &[f32], high: &[f32], n: usize, delay: &mut [f32; 46]) -> Vec<f32> {
 }
 
 /// The decoder of one stream.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Atrac3 {
     channels: usize,
     block: usize,
@@ -561,7 +562,7 @@ fn channel_weighting(first: &mut [f32], second: &mut [f32], delay: &[i32; 6]) {
 
 /// [`Atrac3`] behind the host codec interface: one frame in, its 1024 samples a channel out, as signed
 /// 16-bit interleaved samples.
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Atrac3Decoder {
     decoder: Atrac3,
     config: (u16, usize, Vec<u8>),
@@ -583,6 +584,10 @@ impl Atrac3Decoder {
 }
 
 impl Decoder for Atrac3Decoder {
+    fn checkpoint(&self) -> Option<crate::codecs::Checkpoint<'_>> {
+        Some(crate::codecs::Checkpoint::Atrac3(self))
+    }
+
     fn submit(&mut self, au: EncodedAu<'_>) -> Result<SubmitStatus, DecoderError> {
         if self.ready.len() >= 8 {
             return Ok(SubmitStatus::NeedOutput);

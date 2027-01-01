@@ -13,12 +13,12 @@ const SIZE: u32 = 0x8002_01b7;
 const ADDRESS: u32 = 0x8002_00d3;
 const BLOCK: u32 = 0x8002_01b6;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Vpls {
     pools: BTreeMap<u32, Vpl>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Vpl {
     name: String,
     attributes: u32,

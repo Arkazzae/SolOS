@@ -33,12 +33,12 @@ const POLL: u32 = 0x0d81_716a;
 const CANCEL_RECEIVE: u32 = 0x87d4_dd36;
 const REFER: u32 = 0xa8e8_c846;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Mbxs {
     boxes: BTreeMap<u32, Mbx>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Mbx {
     name: String,
     attributes: u32,

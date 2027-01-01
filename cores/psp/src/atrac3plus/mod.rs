@@ -24,7 +24,7 @@ const SUBBAND_SAMPLES: usize = 128;
 pub const FRAME_SAMPLES: usize = SUBBANDS * SUBBAND_SAMPLES;
 
 /// The decoder of one stream: its channel unit and the inverse PQF's history of each channel.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Atrac3plus {
     unit: Unit,
     pqf: [dsp::Pqf; 2],
@@ -165,7 +165,7 @@ impl Atrac3plus {
 
 /// [`Atrac3plus`] behind the host codec interface: one frame in, its 2048 samples a channel out, as signed
 /// 16-bit interleaved samples.
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Atrac3plusDecoder {
     decoder: Atrac3plus,
     rate: u32,
@@ -180,6 +180,10 @@ impl Atrac3plusDecoder {
 }
 
 impl Decoder for Atrac3plusDecoder {
+    fn checkpoint(&self) -> Option<crate::codecs::Checkpoint<'_>> {
+        Some(crate::codecs::Checkpoint::Atrac3plus(self))
+    }
+
     fn submit(&mut self, au: EncodedAu<'_>) -> Result<SubmitStatus, DecoderError> {
         if self.ready.len() >= 8 {
             return Ok(SubmitStatus::NeedOutput);

@@ -29,7 +29,7 @@ pub fn mounted_root() -> Result<PathBuf, String> {
 /// A PICO-8 cartridge has two extensions, .p8.png (a plain .png is none). A
 /// console's own extension is first: the Game Boys read each other's files,
 /// and an upload goes to the console it is the first of (web.rs).
-pub const CONSOLES: [(&str, &[&str], &[&str]); 17] = [
+pub const CONSOLES: [(&str, &[&str], &[&str]); 19] = [
     ("nes", &["nes", "famicom"], &["nes"]),
     ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "megadrive", "genesis"], &["md", "gen", "smd", "bin"]),
@@ -40,11 +40,13 @@ pub const CONSOLES: [(&str, &[&str], &[&str]); 17] = [
     ("gg", &["gg", "gamegear", "game-gear"], &["gg"]),
     ("nds", &["nds"], &["nds", "srl"]),
     ("ps1", &["ps1", "psx", "playstation"], &["chd", "cue", "pbp", "m3u", "iso", "img", "mdf"]),
+    ("ps2", &["ps2", "playstation2", "playstation 2"], &["iso", "chd", "elf"]),
     ("psp", &["psp"], &["iso"]),
     ("n64", &["n64"], &["z64", "n64", "v64", "u64"]),
     ("pce", &["pce", "pcengine", "tg16"], &["pce"]),
     ("saturn", &["saturn", "segasaturn"], &["iso", "bin", "chd"]),
     ("gamecube", &["gamecube", "gc", "ngc"], &["gcm", "rvz", "iso"]),
+    ("xbox", &["xbox"], &["xbe", "iso", "xiso"]),
     ("dc", &["dc", "dreamcast"], &["chd"]),
     ("pico8", &["pico8", "pico-8", "p8"], &["p8.png", "p8"]),
 ];
@@ -90,11 +92,13 @@ const NAMES: [(&str, &str); CONSOLES.len()] = [
     ("gg", "Game Gear"),
     ("nds", "Nintendo DS"),
     ("ps1", "PlayStation"),
+    ("ps2", "PlayStation 2"),
     ("psp", "PlayStation Portable"),
     ("n64", "Nintendo 64"),
     ("pce", "PC Engine"),
     ("saturn", "Sega Saturn"),
     ("gamecube", "Nintendo GameCube"),
+    ("xbox", "Xbox"),
     ("dc", "Dreamcast"),
     ("pico8", "PICO-8"),
 ];
@@ -356,7 +360,7 @@ mod tests {
         let dirs = fs::read_dir(&games).unwrap().flatten().filter(|e| e.path().is_dir());
         let mut dirs: Vec<String> = dirs.map(|e| e.file_name().into_string().unwrap()).collect();
         dirs.sort();
-        assert_eq!(dirs, ["dc", "gamecube", "gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pce", "pico8", "psp", "psx", "saturn", "sms", "snes"]);
+        assert_eq!(dirs, ["dc", "gamecube", "gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pce", "pico8", "ps2", "psp", "psx", "saturn", "sms", "snes", "xbox"]);
         let guide = fs::read_to_string(games.join(GUIDE)).unwrap();
         assert!(guide.contains("\n  nds       Nintendo DS           .nds .srl\n"), "{guide}");
         assert!(guide.contains("\n  psp       PlayStation Portable  .iso\n"), "{guide}");
@@ -481,6 +485,25 @@ mod tests {
     }
 
     #[test]
+    fn ps2_takes_unpacked_disc_images_and_elf_programs() {
+        let games = crate::data::scratch("ps2-scan");
+        for dir in ["PS2", "PlayStation2", "PlayStation 2"] {
+            assert_eq!(console_of(dir), Some("ps2"));
+        }
+        let dir = games.join("PlayStation 2");
+        fs::create_dir_all(&dir).unwrap();
+        prepare(&games, true).unwrap();
+        assert!(!games.join("ps2").exists());
+        for file in ["A.ISO", "B.chd", "C.Elf", "D.zip", "E.cue", "F.bin", "G.ps2"] {
+            fs::write(dir.join(file), b"").unwrap();
+        }
+        let found = scan(&games).0;
+        assert!(found.iter().all(|g| g.sys == "ps2"));
+        assert_eq!(found.iter().map(|g| g.file.as_str()).collect::<Vec<_>>(), ["A.ISO", "B.chd", "C.Elf"]);
+        fs::remove_dir_all(games).unwrap();
+    }
+
+    #[test]
     fn psp_takes_unpacked_isos_only() {
         let games = crate::data::scratch("psp-scan");
         fs::create_dir_all(games.join("PSP")).unwrap();
@@ -538,7 +561,7 @@ mod tests {
             }
             match archive::extensions(sys) {
                 Some(known) => assert_eq!(known, exts, "{sys}"),
-                None => assert!(matches!(sys, "ps1" | "nds" | "psp" | "saturn" | "gamecube" | "dc")),
+                None => assert!(matches!(sys, "ps1" | "nds" | "ps2" | "xbox" | "psp" | "saturn" | "gamecube" | "dc")),
             }
         }
     }

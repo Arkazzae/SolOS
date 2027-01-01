@@ -14,7 +14,7 @@ const CODE: u32 = 0x8002_0065;
 const FOUND: u32 = 0x8002_0067;
 const NOT_FOUND: u32 = 0x8002_0068;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Slot {
     entry: u32,
     argument: u32,
@@ -22,21 +22,21 @@ struct Slot {
     enabled: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) enum Source {
     Sub { interrupt: u32, sub: u32 },
     Timer { id: u32, generation: u64 },
     Alarm { id: u32, generation: u64 },
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Frame {
     pub(super) thread: u32,
     pub(super) context: Cpu,
     pub(super) source: Source,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Interrupts {
     slots: BTreeMap<(u32, u32), Slot>,
     pending: BTreeSet<(u32, u32)>,

@@ -22,7 +22,7 @@ const ELF_HEADER: usize = 52;
 const PROGRAM_HEADER: usize = 32;
 const SECTION_HEADER: usize = 40;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Executable {
     /// u32::MAX denotes an exported library without an initialization entry.
     pub entry: u32,
@@ -43,7 +43,7 @@ impl Executable {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ModuleImageInfo {
     pub attributes: u16,
     pub version: [u8; 2],
@@ -55,21 +55,21 @@ pub struct ModuleImageInfo {
     pub bss_size: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct LoadedSegment {
     pub address: u32,
     pub size: u32,
     pub flags: u32,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Import {
     pub library: String,
     pub nid: u32,
     pub stub: u32,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Export {
     /// None identifies the module's syslib exports, including module_start.
     pub library: Option<String>,

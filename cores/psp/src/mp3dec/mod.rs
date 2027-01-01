@@ -818,10 +818,12 @@ pub fn frame_length(bytes: &[u8]) -> Option<usize> {
 }
 
 /// The decoder of one stream: the bit reservoir, the IMDCT overlap and the synthesis history.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Mp3 {
     reservoir: Vec<u8>,
+    #[serde(with = "crate::snapshot::rows")]
     overlap: [[f32; 288]; 2],
+    #[serde(with = "serde_big_array::BigArray")]
     qmf: [f32; 15 * 64],
 }
 
@@ -931,7 +933,7 @@ impl Mp3 {
 }
 
 /// [`Mp3`] behind the host codec interface: one frame in, its samples out as signed 16-bit interleaved.
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Mp3Decoder {
     decoder: Mp3,
     ready: VecDeque<AudioFrame>,
@@ -948,6 +950,10 @@ impl Mp3Decoder {
 }
 
 impl Decoder for Mp3Decoder {
+    fn checkpoint(&self) -> Option<crate::codecs::Checkpoint<'_>> {
+        Some(crate::codecs::Checkpoint::Mp3(self))
+    }
+
     fn submit(&mut self, au: EncodedAu<'_>) -> Result<SubmitStatus, DecoderError> {
         if self.ready.len() >= 8 {
             return Ok(SubmitStatus::NeedOutput);

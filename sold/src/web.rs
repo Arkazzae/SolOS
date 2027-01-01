@@ -116,6 +116,8 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/gba.webp", "image/webp", include_bytes!("../web/img/gba.webp")),
     ("/img/nds.webp", "image/webp", include_bytes!("../web/img/nds.webp")),
     ("/img/ps1.webp", "image/webp", include_bytes!("../web/img/ps1.webp")),
+    ("/img/ps2.webp", "image/webp", include_bytes!("../web/img/ps2.webp")),
+    ("/img/xbox.webp", "image/webp", include_bytes!("../web/img/xbox.webp")),
     ("/img/psp.webp", "image/webp", include_bytes!("../web/img/psp.webp")),
     ("/img/n64.webp", "image/webp", include_bytes!("../web/img/n64.webp")),
     ("/img/saturn.webp", "image/webp", include_bytes!("../web/img/saturn.webp")),
@@ -585,6 +587,12 @@ fn check_destination(sys: &str, file: &str) -> Result<(), (u16, String)> {
         };
         return Err((400, reason.into()));
     }
+    if sys == "xbox" && !matches!(extension(file).as_str(), "xbe" | "iso" | "xiso") {
+        return Err((415, "Xbox obsługuje tylko pliki .xbe oraz obrazy .iso i .xiso.".into()));
+    }
+    if sys == "ps2" && !matches!(extension(file).as_str(), "iso" | "chd" | "elf") {
+        return Err((415, "PS2 obsługuje tylko pliki .iso, .chd i .elf.".into()));
+    }
     if sys == "psp" && extension(file) != "iso" {
         return Err((415, "PSP obsługuje tylko obrazy .iso.".into()));
     }
@@ -695,6 +703,8 @@ fn follow_parts(parts: Vec<PathBuf>, dir: &Path) {
 fn place_disc(games: &Path, file: &str) -> Result<Place, (u16, String)> {
     let path = games.join(UNSORTED).join(file);
     let sys = match extension(file).as_str() {
+        "iso" if crate::serial::xbox(&path) => "xbox",
+        "iso" | "chd" if crate::serial::ps2_program(&path).is_some() => "ps2",
         "chd" if crate::serial::dreamcast(&path).is_some() => "dc",
         "iso" | "bin" | "chd" if fs::File::open(&path).is_ok_and(disc::is_saturn) => "saturn",
         "chd" => "ps1",
@@ -760,7 +770,7 @@ fn how_known(web: &Web, sys: &'static str, file: &str, known: Option<&BTreeMap<S
         () if sys == "pico8" => "cart",
         () if fact("chosen") == "1" => "chosen",
         () if fact("name").is_empty() => "none",
-        () if matches!(sys, "ps1" | "psp" | "saturn" | "gamecube" | "dc") => "disc",
+        () if matches!(sys, "ps1" | "ps2" | "psp" | "xbox" | "saturn" | "gamecube" | "dc") => "disc",
         () if stem(file) == fact("name") => "named",
         () if u32::from_str_radix(fact("crc"), 16).is_ok_and(|crc| web.knows_crc(sys, crc)) => "crc",
         () => "name",
@@ -2250,6 +2260,52 @@ mod tests {
         fs::write(games.join(UNSORTED).join("Demo.chd"), crate::serial::tests::dreamcast_image()).unwrap();
         assert_eq!(place_disc(&games, "Demo.chd").unwrap(), Place::Console("dc", "zawartości"));
         assert!(games.join("dc/Demo.chd").is_file());
+        fs::remove_dir_all(games).unwrap();
+    }
+
+    #[test]
+    fn ps2_uploads_use_boot2_for_disc_images_and_accept_elf_programs() {
+        let games = data::scratch("web-place-ps2");
+        let waiting = games.join(UNSORTED);
+        fs::create_dir_all(&waiting).unwrap();
+        fs::create_dir_all(games.join("PlayStation 2")).unwrap();
+        assert_eq!(place(&games, "Game.chd"), Place::Unsorted);
+        assert_eq!(place(&games, "Demo.ELF"), Place::Console("ps2", "rozszerzeniu"));
+        for (file, cnf) in [("Game.iso", "BOOT2 = cdrom0:\\SLUS_202.65;1"), ("Demo.ISO", "BOOT2=cdrom0:\\DEMO.ELF;1")] {
+            assert_eq!(place(&games, file), Place::Unsorted);
+            fs::write(waiting.join(file), crate::serial::tests::iso(b"SYSTEM.CNF;1", cnf.as_bytes())).unwrap();
+            assert_eq!(place_disc(&games, file).unwrap(), Place::Console("ps2", "zawartości"));
+            assert!(games.join("PlayStation 2").join(file).is_file());
+        }
+        for file in ["Game.iso", "Game.CHD", "Demo.elf"] {
+            assert!(check_destination("ps2", file).is_ok());
+        }
+        for file in ["Game.zip", "Game.bin", "Game.cue", "Game.ps2"] {
+            assert!(check_destination("ps2", file).is_err());
+        }
+        fs::remove_dir_all(games).unwrap();
+    }
+
+    #[test]
+    fn xbox_uploads_check_both_signatures_for_a_shared_iso_extension() {
+        let games = data::scratch("web-place-xbox");
+        let waiting = games.join(UNSORTED);
+        fs::create_dir_all(&waiting).unwrap();
+        assert_eq!(place(&games, "Demo.XBE"), Place::Console("xbox", "rozszerzeniu"));
+        assert_eq!(place(&games, "Game.xiso"), Place::Console("xbox", "rozszerzeniu"));
+        assert_eq!(place(&games, "Game.iso"), Place::Unsorted);
+        let mut disc = vec![0; 0x10800];
+        let magic = b"MICROSOFT*XBOX*MEDIA";
+        disc[0x10000..0x10014].copy_from_slice(magic);
+        fs::write(waiting.join("Game.iso"), &disc).unwrap();
+        assert_eq!(place_disc(&games, "Game.iso").unwrap(), Place::Unsorted);
+        disc[0x107ec..].copy_from_slice(magic);
+        fs::write(waiting.join("Game.iso"), &disc).unwrap();
+        assert_eq!(place_disc(&games, "Game.iso").unwrap(), Place::Console("xbox", "zawartości"));
+        assert!(games.join("xbox/Game.iso").is_file());
+        assert!(check_destination("xbox", "Demo.xbe").is_ok());
+        assert!(check_destination("xbox", "Game.zip").is_err());
+        assert!(check_destination("xbox", "Game.chd").is_err());
         fs::remove_dir_all(games).unwrap();
     }
 

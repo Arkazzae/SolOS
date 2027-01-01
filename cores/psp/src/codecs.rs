@@ -35,3 +35,46 @@ impl DecoderFactory for Codecs {
         }
     }
 }
+
+use crate::mpeg::blank::{Black, Silence};
+use serde::{Deserialize, Serialize};
+
+/// The wire representation is the same when borrowing the decoder to save
+/// and when constructing a new boxed decoder on restore.
+#[derive(Serialize, Deserialize)]
+pub enum Stream<A, P, M, H, S, B> {
+    Atrac3(A),
+    Atrac3plus(P),
+    Mp3(M),
+    H264(H),
+    Silence(S),
+    Black(B),
+}
+
+pub type Checkpoint<'a> = Stream<
+    &'a Atrac3Decoder, &'a Atrac3plusDecoder, &'a Mp3Decoder, &'a H264Decoder, &'a Silence, &'a Black,
+>;
+
+type Restored = Stream<
+    Box<Atrac3Decoder>, Box<Atrac3plusDecoder>, Box<Mp3Decoder>, Box<H264Decoder>, Box<Silence>, Box<Black>,
+>;
+
+impl Serialize for dyn Decoder {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.checkpoint().ok_or_else(|| serde::ser::Error::custom("external decoder has no snapshot"))?
+            .serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Box<dyn Decoder> {
+    fn deserialize<D: serde::Deserializer<'de>>(de: D) -> Result<Self, D::Error> {
+        Ok(match Restored::deserialize(de)? {
+            Stream::Atrac3(d) => d,
+            Stream::Atrac3plus(d) => d,
+            Stream::Mp3(d) => d,
+            Stream::H264(d) => d,
+            Stream::Silence(d) => d,
+            Stream::Black(d) => d,
+        })
+    }
+}

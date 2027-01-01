@@ -16,8 +16,12 @@ the display, speaks to it over a control socket and carries the pad across as `p
 and draws a cursor on the lower one. Move it with either stick or LT and the D-pad. RT touches
 the screen. Images over 128 MiB use a read-only file mapping.
 
-[PlayStation Portable](psp.md) reads uncompressed UMD images from `games/psp`. The host skips
-manual snapshots and Quick Resume for PSP. Games save to the current profile’s Memory Stick.
+[PlayStation Portable](psp.md) reads uncompressed UMD images from `games/psp`.
+[PlayStation 2](ps2.md) reads ELF, ISO and CHD files from `games/ps2`.
+[Original Xbox](xbox.md) reads XBE, ISO and XISO files from `games/xbox`.
+All three support manual snapshots and Quick Resume. PSP keeps the profile’s
+current Memory Stick mounted. PS2 restores its per-game memory card and Xbox
+restores its per-game E: volume from the snapshot.
 
 For multi-disc PlayStation games, put the images and a `Title.m3u` together in a folder under
 `games/psx`. List the relative filenames in disc order, one per line. The playlist starts on

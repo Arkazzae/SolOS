@@ -288,7 +288,7 @@ function dropZone(compact = false) {
   const big = phone.matches ? (compact ? T('Wybierz więcej plików') : T('Wybierz pliki z telefonu')) : compact ? T('Upuść więcej plików albo kliknij') : T('Przeciągnij gry tutaj');
   return `<label class="drop${compact ? ' is-compact' : ''}" for="files" data-drop>${ICON.upload}<b>${big}</b>
     <p>${phone.matches ? '' : T('albo kliknij, żeby wybrać pliki. ')}${T('Konsola rozpozna każdą grę i odłoży ją do folderu jej konsoli.')}</p>
-    <small>${T('ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), PSP (.iso), Sega Saturn (.iso, .bin, .chd), GameCube (.gcm, .rvz, .iso), Dreamcast (.chd), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Do gier Sufami Turbo i Satellaview dołącz odpowiednio sufami.rom lub bsx.rom.')}</small></label>`;
+    <small>${T('ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), PS2 (.iso, .chd, .elf), PSP (.iso), Xbox (.iso, .xiso, .xbe), Sega Saturn (.iso, .bin, .chd), GameCube (.gcm, .rvz, .iso), Dreamcast (.chd), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Do gier Sufami Turbo i Satellaview dołącz odpowiednio sufami.rom lub bsx.rom.')}</small></label>`;
 }
 // Only the queue's own rows change while a file goes, so a choice in progress elsewhere on the page stays.
 function drawProgress(f) {
@@ -387,7 +387,9 @@ function waitingRows() {
 
 const gameParams = g => ({ dir: g.dir, file: g.file });
 const saveCount = g => (g.qr ? 1 : 0) + (g.sram ? 1 : 0) + g.states;
-const raOf = g => (V.S.ra ? raOverview()?.games.find(x => x.dir === g.dir && x.file === g.file) ?? null : null);
+const experimentalDisc = g => ['ps2', 'psp', 'xbox'].includes(g.sys);
+const sharedStorage = g => g.sys === 'gamecube' || g.sys === 'psp';
+const raOf = g => (V.S.ra && !experimentalDisc(g) ? raOverview()?.games.find(x => x.dir === g.dir && x.file === g.file) ?? null : null);
 const raOverview = () => (V.S.ra ? ask('ra:overview', '/api/ra/overview') : null);
 const raHistory = () => (V.S.ra ? ask('ra:history', '/api/ra/history') : null);
 
@@ -395,7 +397,7 @@ function gameHead(g) {
   const flags = [g.qr && `<span class="flag">${ICON.pause}Quick Resume</span>`, g.isNew && `<span class="new-tag">${T('Nowa')}</span>`].filter(Boolean).join('');
   const meta = [sysOf(g.sys).name, g.y, g.dev].filter(Boolean).join(' · ');
   return `<div class="g-head">${cover(g)}<div class="g-title"><h1>${esc(g.t)}</h1><p class="g-meta">${esc(meta)}</p>
-    ${g.sys === 'psp' ? `<p class="g-meta">${T('Eksperymentalna obsługa PSP. Nie wszystkie gry działają poprawnie.')}</p>` : ''}
+    ${experimentalDisc(g) ? `<p class="g-meta">${T('Eksperymentalna obsługa gier na {0}. Nie wszystkie gry działają poprawnie.', sysOf(g.sys).short)}</p>` : ''}
     ${g.sys === 'nds' ? `<p class="g-meta">${T('Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu.')}</p>` : ''}
     ${g.sys === 'gamecube' ? `<p class="g-meta">${T('Obsługa GameCube jest eksperymentalna. Szybkość zależy od gry i urządzenia. Niektóre gry mogą działać wolno lub się nie uruchomić.')}</p>` : ''}
     ${g.sys === 'dc' ? `<p class="g-meta">${T('Obsługa Dreamcasta jest eksperymentalna. Gry mogą zwalniać lub się nie uruchomić.')}</p>` : ''}
@@ -418,39 +420,46 @@ const saveUrl = (g, slot) => `/api/save?${query({ ...gameParams(g), slot })}`;
 const delSave = (g, slot) => `<button class="btn btn-s btn-danger" data-del-save="${g.id}|${esc(slot)}">${ICON.trash}${armText(`save:${g.id}:${slot}`, T('Usuń'))}</button>`;
 
 function savesHtml(g, narrow = false) {
-  if (g.sys === 'psp') {
-    const download = V.S.pspStick ? `<div class="row-btns" style="justify-content:center;margin-top:16px"><a class="btn btn-s" href="/api/fs/get?root=zapisy&amp;paths=psp" download>${ICON.download}${T('Pobierz dane PSP (.tar)')}</a></div>` : '';
-    return `<div class="empty">${T('Zapisuj postęp w grze na karcie Memory Stick. Gry PSP w tym profilu korzystają ze wspólnej karty. Quick Resume i synchronizacja zapisów PSP z chmurą są niedostępne.')}${download}</div>`;
-  }
   const s = ask(`saves:${g.id}`, `/api/saves?${query(gameParams(g))}`);
   if (!s) return `<div class="empty">${T('Czytam zapisy…')}</div>`;
-  const gc = g.sys === 'gamecube';
+  const sharedCard = sharedStorage(g);
   const dc = g.sys === 'dc';
-  const vmuNote = dc ? `<p class="note">${T('Każda gra ma własną kartę VMU. Wczytanie stanu lub Quick Resume przywraca zawartość karty z chwili zapisu, nawet jeśli później wgrasz inną kartę.')}</p>` : '';
-  const hasSram = !gc && s.sram;
-  const shared = gc ? `<div class="list"><div class="row"><span class="row-ic">${ICON.save}</span>
+  const ps2 = g.sys === 'ps2';
+  const xbox = g.sys === 'xbox';
+  const note = dc ? T('Każda gra ma własną kartę VMU. Wczytanie stanu lub Quick Resume przywraca zawartość karty z chwili zapisu, nawet jeśli później wgrasz inną kartę.')
+    : ps2 ? T('Każda gra ma własną kartę pamięci PS2 (.ps2). Wczytanie stanu lub Quick Resume przywraca zawartość karty z chwili zapisu.')
+    : xbox ? T('Każda gra ma własną partycję E: na dysku konsoli Xbox. Wczytanie stanu lub Quick Resume przywraca zawartość partycji z chwili zapisu.') : '';
+  const storageNote = note ? `<p class="note">${note}</p>` : '';
+  const hasSram = !sharedCard && s.sram;
+  const shared = g.sys === 'psp' ? `<div class="list"><div class="row"><span class="row-ic">${ICON.save}</span>
+    <div class="row-t"><b>Memory Stick</b><span>${T('Gry PSP w tym profilu korzystają ze wspólnej karty Memory Stick. Każda gra ma osobne stany i Quick Resume.')}</span></div>
+    ${V.S.pspStick ? `<div class="row-btns"><a class="btn btn-s" href="/api/fs/get?root=zapisy&amp;paths=psp" download>${ICON.download}${T('Pobierz dane PSP (.tar)')}</a></div>` : ''}</div></div>` : g.sys === 'gamecube' ? `<div class="list"><div class="row"><span class="row-ic">${ICON.save}</span>
     <div class="row-t"><b>${T('Karta pamięci GameCube')}</b><span>${T('Gry GameCube w tym profilu korzystają ze wspólnej karty pamięci. Pełna kopia zapasowa obejmuje kartę. Synchronizacja gier jej nie obejmuje.')}</span></div>
     ${V.S.gamecubeCard ? `<div class="row-btns"><a class="btn btn-s" href="/api/fs/get?root=zapisy&amp;paths=gamecube/card-a.raw" download>${ICON.download}${T('Pobierz kartę (.raw)')}</a></div>` : ''}</div></div>` : '';
-  const upload = `<button class="btn btn-s" data-save-up="${g.id}|">${ICON.upload}${gc ? T('Wgraj stan lub Quick Resume') : dc ? T('Wgraj kartę (.vmu), stan lub Quick Resume') : T('Wgraj zapis z komputera')}</button>`;
-  if (!s.qr && !hasSram && !s.states?.length) return `${shared}${vmuNote}<div class="empty">${gc ? T('Ta gra nie ma jeszcze stanów ani Quick Resume.') : T('Ta gra nie ma jeszcze zapisów. Quick Resume zapisze ją sam, gdy z niej wyjdziesz, a stany zapiszesz w menu gry.')}
+  const upload = `<button class="btn btn-s" data-save-up="${g.id}|">${ICON.upload}${sharedCard ? T('Wgraj stan lub Quick Resume') : dc ? T('Wgraj kartę (.vmu), stan lub Quick Resume') : T('Wgraj zapis z komputera')}</button>`;
+  if (!s.qr && !hasSram && !s.states?.length) return `${shared}${storageNote}<div class="empty">${sharedCard ? T('Ta gra nie ma jeszcze stanów ani Quick Resume.') : T('Ta gra nie ma jeszcze zapisów. Quick Resume zapisze ją sam, gdy z niej wyjdziesz, a stany zapiszesz w menu gry.')}
     <div class="row-btns" style="justify-content:center;margin-top:16px">${upload}</div></div>`;
   const qr = s.qr ? `<div class="save-qr">${screen(g, 'qr', 320, 240, narrow, s.qr.frame)}<div class="row-t"><h3>Quick Resume</h3>
       ${s.qr.played ? saveLine('clock', T('Grano {0}', dur(s.qr.played))) : ''}${saveLine('pause', T('Na karcie'))}${cloudLine(s.qr.wait)}
       <div class="row-btns"><button class="btn btn-s" data-dl="${esc(saveUrl(g, 'qr'))}">${ICON.download}${T('Pobierz')}</button>${delSave(g, 'qr')}</div></div></div>` : '';
-  const card = g.sys === 'ps1' || dc;
-  const sram = hasSram ? `<section><div class="sec-h"><h2>${T('Zapis z gry')}</h2><p>${dc ? T('Karta VMU') : card ? T('karta pamięci PlayStation') : T('bateria kartridża')}</p></div>
-      <div class="list"><div class="row"><span class="row-ic">${ICON.save}</span><div class="row-t"><b>${card ? T('Karta pamięci · {0}', bytes(s.sram.size)) : T('Zapis z kartridża · {0}', bytes(s.sram.size))}</b>
-      <span>${dc ? T('Wgraj obraz karty VMU (.vmu) o rozmiarze 131 072 bajtów.') : T('Ten sam plik, który gra zapisuje sama. Działa także w trybie hardcore.')}</span></div>
+  const card = g.sys === 'ps1' || dc || ps2;
+  const medium = dc ? T('Karta VMU') : ps2 ? T('Karta pamięci PS2') : xbox ? T('Partycja E:') : card ? T('karta pamięci PlayStation') : T('bateria kartridża');
+  const hint = dc ? T('Wgraj obraz karty VMU (.vmu) o rozmiarze 131 072 bajtów.')
+    : ps2 ? T('Wgraj obraz karty PS2 (.ps2) o rozmiarze 8 650 752 bajtów.')
+    : xbox ? T('Pliki zapisane na partycji E: przez tę grę.') : T('Ten sam plik, który gra zapisuje sama. Działa także w trybie hardcore.');
+  const sram = hasSram ? `<section><div class="sec-h"><h2>${T('Zapis z gry')}</h2><p>${medium}</p></div>
+      <div class="list"><div class="row"><span class="row-ic">${ICON.save}</span><div class="row-t"><b>${xbox ? T('Dane gry · {0}', bytes(s.sram.size)) : card ? T('Karta pamięci · {0}', bytes(s.sram.size)) : T('Zapis z kartridża · {0}', bytes(s.sram.size))}</b>
+      <span>${hint}</span></div>
       <div class="row-btns"><button class="btn btn-s" data-dl="${esc(saveUrl(g, 'sram'))}">${ICON.download}${dc ? T('Pobierz kartę (.vmu)') : T('Pobierz')}</button><button class="btn btn-s" data-save-up="${g.id}|sram">${ICON.upload}${T('Zastąp')}</button>${delSave(g, 'sram')}</div></div></div></section>` : '';
   const states = s.states?.length ? `<section><div class="sec-h"><h2>${T('Stany')}</h2><p>${T('zapisane w menu gry')}</p></div><div class="states">${s.states.map(st => { const n = esc(st.slot.slice(6)); return `<div class="state">${screen(g, st.slot, 320, 240, true, st.frame)}
       <div class="state-t"><div><b>${T('Stan {0}', n)}</b>${st.played ? `<span>${T('Grano {0}', dur(st.played))}</span>` : ''}</div>${V.S.cloud && st.wait ? `<span class="wait-tag">${ICON.cloudUp}${T('chmura')}</span>` : ''}</div>
       <div class="row-btns"><button class="btn btn-s" data-dl="${esc(saveUrl(g, st.slot))}">${ICON.download}${T('Pobierz')}</button>${delSave(g, st.slot)}</div></div>`; }).join('')}</div></section>` : '';
-  return `<div class="saves">${shared}${vmuNote}${qr}${sram}${states}
-    <div class="row-btns" style="justify-content:flex-start">${upload}<button class="btn btn-s btn-ghost" data-dl="${esc(saveUrl(g, 'all'))}">${ICON.download}${gc ? T('Stany i Quick Resume (.tar)') : T('Wszystkie zapisy tej gry (.tar)')}</button></div></div>`;
+  return `<div class="saves">${shared}${storageNote}${qr}${sram}${states}
+    <div class="row-btns" style="justify-content:flex-start">${upload}<button class="btn btn-s btn-ghost" data-dl="${esc(saveUrl(g, 'all'))}">${ICON.download}${sharedCard ? T('Stany i Quick Resume (.tar)') : T('Wszystkie zapisy tej gry (.tar)')}</button></div></div>`;
 }
 
 function achHtml(g) {
-  if (g.sys === 'psp') return `<div class="empty">${T('Sol nie obsługuje jeszcze osiągnięć PSP.')}</div>`;
+  if (experimentalDisc(g)) return `<div class="empty">${T('Sol nie obsługuje jeszcze osiągnięć w grach na {0}.', sysOf(g.sys).short)}</div>`;
   if (g.sys === 'dc') return `<div class="empty">${T('Sol nie obsługuje jeszcze osiągnięć Dreamcasta.')}</div>`;
   if (g.sys === 'gamecube') return `<div class="empty">${T('Sol nie obsługuje jeszcze osiągnięć GameCube.')}</div>`;
   if (!V.S.ra) return `<div class="empty">${T('Zaloguj się do RetroAchievements w ustawieniach konsoli, a tu pojawi się zestaw tej gry.')}
@@ -986,7 +995,7 @@ const folderTakes = (folder, name) => {
   const s = consoleFolder(folder);
   if (!s) return false;
   const low = name.toLowerCase();
-  return isArchive(name) ? !['nds', 'ps1', 'psp', 'saturn', 'gamecube', 'dc'].includes(s.id) : s.exts.some(x => low.endsWith(`.${x}`)) || (s.id === 'ps1' && low.endsWith('.bin'));
+  return isArchive(name) ? !['nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'gamecube', 'dc'].includes(s.id) : s.exts.some(x => low.endsWith(`.${x}`)) || (s.id === 'ps1' && low.endsWith('.bin'));
 };
 const fsGame = (root, rest, name) => (root === 'karta' && rest.length === 1 && consoleFolder(rest[0]) ? ALL.find(g => g.dir === rest[0] && (g.file === name || g.file.startsWith(`${name}/`))) ?? null : null);
 const whenOf = t => { if (t < 1600000000) return ''; const d = new Date(t * 1000); return `${new Intl.DateTimeFormat(LANG, { day: 'numeric', month: 'short' }).format(d)}${d.toDateString() === new Date().toDateString() ? `, ${hhmm(d)}` : ''}`; };
@@ -1047,7 +1056,7 @@ function plikiHtml() {
       ${bar}
       <div class="f-list${V.fsPick ? ' is-picking' : ''}"><div class="f-row f-head"><label class="chk"><input type="checkbox" data-f-all${items.length && sel.length === items.filter(fsCanAny).length && sel.length ? ' checked' : ''} aria-label="${T('Zaznacz wszystko')}"></label><span></span><span>${T('Nazwa')}</span><span class="f-size">${T('Rozmiar')}</span><span class="f-when">${card ? T('Zmieniono') : T('Zapisano')}</span><span></span></div>
         ${make}${rows || `<div class="f-empty">${q ? T('Nic w tym folderze nie pasuje do wyszukiwania.') : card ? (phone.matches ? T('Pusty folder. Wgraj tu pliki przyciskiem.') : T('Pusty folder. Upuść tu pliki albo wgraj je przyciskiem.')) : T('Pusty folder.')}</div>`}</div>
-      <p class="note">${card ? T('Pliki gier konsola rozpoznaje po rozszerzeniu, więc grę przenosi się tylko do folderu konsoli, która je czyta. Usunięta gra znika z biblioteki, a jej zapisy zostają.') : rest[0] === 'gamecube' ? T('Wspólną kartę GameCube (.raw) możesz tutaj pobrać. W zapisach gry można wgrać stany i Quick Resume.') : T('Zapis usunięty tutaj znika z konsoli, a z chmury przy następnym wysłaniu. Pobrane pliki da się wgrać z powrotem w zapisach gry.')}</p></section></div>`;
+      <p class="note">${card ? T('Pliki gier konsola rozpoznaje po rozszerzeniu, więc grę przenosi się tylko do folderu konsoli, która je czyta. Usunięta gra znika z biblioteki, a jej zapisy zostają.') : rest[0] === 'psp' ? T('Dane karty Memory Stick możesz tutaj pobrać. W zapisach gry można wgrać stany i Quick Resume.') : rest[0] === 'gamecube' ? T('Wspólną kartę GameCube (.raw) możesz tutaj pobrać. W zapisach gry można wgrać stany i Quick Resume.') : T('Zapis usunięty tutaj znika z konsoli, a z chmury przy następnym wysłaniu. Pobrane pliki da się wgrać z powrotem w zapisach gry.')}</p></section></div>`;
 }
 
 const fsPathOf = name => { const { root, rest } = fsParts(); return { root, path: [...rest, name].join('/') }; };
@@ -1722,10 +1731,20 @@ document.addEventListener('change', async e => {
     let slot = V.saveFor.slot;
     const g = byId(id);
     const vmu = g.sys === 'dc' && (slot === 'sram' || file.name === 'sram' || /\.vmu$/i.test(file.name));
-    if (g.sys === 'gamecube' || (g.sys === 'dc' && !vmu)) {
-      // Downloads use "Game (state-1)" while the saves folder contains just "state-1".
-      const prefix = `${stemOf(g.file)} (`;
-      slot = file.name.startsWith(prefix) && file.name.endsWith(')') ? file.name.slice(prefix.length, -1) : file.name;
+    // Downloads use "Game (state-1)" while the saves folder contains just "state-1".
+    const prefix = `${stemOf(g.file)} (`;
+    const name = file.name.startsWith(prefix) && file.name.endsWith(')') ? file.name.slice(prefix.length, -1) : file.name;
+    if (g.sys === 'ps2' || g.sys === 'xbox') {
+      if (!slot && /^(sram|qr|state-\d+)$/.test(name)) slot = name;
+      if (g.sys === 'ps2' && (slot === 'sram' || /\.(ps2|srm|sav)$/i.test(file.name))) {
+        if (file.size !== 16384 * 528) {
+          toast(T('Wgraj obraz karty PS2 (.ps2) o rozmiarze 8 650 752 bajtów.'), 'warn');
+          return;
+        }
+        slot = 'sram';
+      }
+    } else if (sharedStorage(g) || (g.sys === 'dc' && !vmu)) {
+      slot = name;
       if (!/^(qr|state-\d+)$/.test(slot)) {
         toast(T('Wybierz stan pobrany dla tej gry albo plik o nazwie qr lub state-1.'), 'warn');
         return;

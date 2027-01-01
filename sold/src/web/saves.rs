@@ -15,7 +15,7 @@ use crate::data;
 use crate::games::stem;
 
 /// A save from the computer is at most this big: the largest a state of the active consoles is, with room.
-const MOST: u64 = 128 << 20;
+const MOST: u64 = 256 << 20;
 
 /// What a game has kept, for the page's table.
 #[derive(Default)]
@@ -94,9 +94,6 @@ pub(super) fn all(cloud: bool) -> HashMap<(String, String), Kept> {
 /// A game named in the request: its folder under the saves.
 fn folder_of(req_dir: Option<&String>, req_file: Option<&String>) -> Result<PathBuf, (u16, String)> {
     let (_, sys, file) = named_game(req_dir, req_file).ok_or((400, "Nie ma takiej gry".to_owned()))?;
-    if sys == "psp" {
-        return Err((400, "wspólne dane gier PSP".into()));
-    }
     if data::shared_save(sys, stem(file)) {
         return Err((400, "wspólna karta pamięci GameCube".into()));
     }
@@ -236,7 +233,11 @@ pub(super) fn get(req: &Request, stream: &mut TcpStream) -> io::Result<()> {
     if !is_slot(slot) || !dir.join(slot).is_file() {
         return failed(stream, 404, "Nie ma takiego zapisu");
     }
-    let name = if slot == "sram" && dc_game(&dir) { format!("{game}.vmu") } else { format!("{game} ({slot})") };
+    let name = match slot {
+        "sram" if dc_game(&dir) => format!("{game}.vmu"),
+        "sram" if dir.parent().is_some_and(|p| p.ends_with("ps2")) => format!("{game}.ps2"),
+        _ => format!("{game} ({slot})"),
+    };
     send_file(stream, &dir.join(slot), &name)
 }
 
@@ -266,6 +267,16 @@ fn dc_slot(slot: Option<&str>, name: &str, length: u64) -> Result<String, (u16, 
     Err((415, "Wgraj obraz karty VMU (.vmu) o rozmiarze 131 072 bajtów, stan gry lub Quick Resume.".into()))
 }
 
+fn ps2_slot(slot: Option<&str>, name: &str, length: u64) -> Result<String, (u16, String)> {
+    let card = name.to_ascii_lowercase().ends_with(".ps2");
+    let target = slot.map(String::from).or_else(|| if card { Some("sram".into()) } else { slot_of(name) });
+    match target.as_deref() {
+        Some("sram") if length == 16384 * 528 => Ok("sram".into()),
+        Some(s) if !card && (s == "qr" || is_state(s)) => Ok(s.into()),
+        _ => Err((415, "Wgraj obraz karty PS2 (.ps2) o rozmiarze 8 650 752 bajtów, stan gry lub Quick Resume.".into())),
+    }
+}
+
 /// A save from the computer into its slot: named by the page (Zastąp), or by the file's name (Wgraj zapis).
 /// Written whole or not at all, as the game host writes them.
 pub(super) fn put(req: &Request, stream: &mut TcpStream) -> Answer {
@@ -273,6 +284,7 @@ pub(super) fn put(req: &Request, stream: &mut TcpStream) -> Answer {
     let length = req.header("content-length").and_then(|l| l.parse::<u64>().ok()).ok_or((411, "Brak długości pliku".to_owned()))?;
     let name = req.query.get("name").map_or("", String::as_str);
     let slot = match req.query.get("slot").filter(|s| !s.is_empty()) {
+        slot if dir.parent().is_some_and(|p| p.ends_with("ps2")) => ps2_slot(slot.map(String::as_str), name, length)?,
         slot if dc_game(&dir) => dc_slot(slot.map(String::as_str), name, length)?,
         Some(slot) if is_slot(slot) => slot.clone(),
         Some(_) => return Err((400, "Nie ma takiego zapisu".into())),
@@ -280,6 +292,9 @@ pub(super) fn put(req: &Request, stream: &mut TcpStream) -> Answer {
             slot_of(name).ok_or((415, "Konsola nie wie, czym jest ten plik: zapis to sram, qr, state-1 albo .sav lub .srm".to_owned()))?
         }
     };
+    if slot == "sram" && dir.parent().is_some_and(|p| p.ends_with("psp")) {
+        return Err((415, "PSP używa karty Memory Stick.".into()));
+    }
     if slot == "sram" && dir.parent().is_some_and(|p| p.ends_with("gamecube")) {
         return Err((415, "GameCube zapisuje gry na wspólnej karcie pamięci.".into()));
     }
@@ -329,8 +344,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn ps2_requires_a_complete_card_and_keeps_states_separate() {
+        assert_eq!(ps2_slot(None, "Game.PS2", 8650752).unwrap(), "sram");
+        assert_eq!(ps2_slot(None, "state-2", 2048).unwrap(), "state-2");
+        assert!(ps2_slot(Some("sram"), "Game.ps2", 8650751).is_err());
+        assert!(ps2_slot(Some("qr"), "Game.ps2", 8650752).is_err());
+    }
+
+    #[test]
     fn per_game_slots_never_target_shared_psp_storage() {
-        for name in ["memory-stick.iso", "console-key.iso", "Game.iso"] {
+        assert!(folder_of(Some(&"psp".into()), Some(&"Game.iso".into())).unwrap().ends_with("psp/Game"));
+        for name in ["memory-stick.iso", "console-key.iso"] {
             assert!(folder_of(Some(&"psp".into()), Some(&name.into())).is_err());
         }
     }

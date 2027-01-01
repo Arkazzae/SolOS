@@ -57,3 +57,17 @@ fn a_frame_with_its_header_bit_set_or_for_another_layout_is_invalid() {
     assert!(stereo.decode_frame(frames()[0]).is_err(), "a mono unit in a stereo stream");
     assert!(Atrac3plus::new(3).is_err(), "the PSP's streams have one or two channels");
 }
+
+#[test]
+fn a_decoder_snapshot_keeps_queued_audio_and_overlap_history() {
+    let mut source: Box<dyn Decoder> = Box::new(Atrac3plusDecoder::new(1, 44100).unwrap());
+    let blocks = frames();
+    let packet = |i: usize| EncodedAu { bytes: blocks[i], id: i as u64, pts: Some(i as i64), dts: None };
+    source.submit(packet(0)).unwrap();
+    let bytes = savestate::snapshot::encode(b"PSPaudio", &source);
+    let mut restored: Box<dyn Decoder> = savestate::snapshot::decode(b"PSPaudio", &bytes).unwrap();
+    assert_eq!(source.receive().unwrap(), restored.receive().unwrap());
+    source.submit(packet(1)).unwrap();
+    restored.submit(packet(1)).unwrap();
+    assert_eq!(source.receive().unwrap(), restored.receive().unwrap());
+}

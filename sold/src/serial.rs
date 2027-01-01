@@ -59,6 +59,33 @@ pub fn ps1(path: &Path) -> Option<String> {
     ps1_with(path, 16)
 }
 
+/// BOOT2 identifies PS2 uploads even when a homebrew program has no serial.
+pub fn ps2_program(path: &Path) -> Option<String> {
+    let cnf = match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+        "chd" => file(&mut disc::ChdDisc::open_cd_or_dvd(path).ok()?, "SYSTEM.CNF")?,
+        "iso" => file(&mut disc::image(path).ok()?, "SYSTEM.CNF")?,
+        _ => return None,
+    };
+    boot_program(&String::from_utf8_lossy(&cnf), "BOOT2").map(str::to_owned)
+}
+
+pub fn ps2(path: &Path) -> Option<String> {
+    serial_of(&ps2_program(path)?)
+}
+
+/// XDVDFS brackets its sector-32 volume descriptor with two signatures.
+/// Probe only the game partition offsets supported by the Xbox loader.
+pub fn xbox(path: &Path) -> bool {
+    let Ok(mut file) = File::open(path) else { return false };
+    let mut descriptor = [0; 2048];
+    let magic = b"MICROSOFT*XBOX*MEDIA";
+    [0, 0x0fd9_0000, 0x0208_0000, 0x1830_0000].into_iter().any(|base| {
+        file.seek(SeekFrom::Start(base + 0x10000)).is_ok()
+            && file.read_exact(&mut descriptor).is_ok()
+            && descriptor.starts_with(magic) && descriptor.ends_with(magic)
+    })
+}
+
 /// A UMD's first field is its Redump serial, e.g. `ULUS-10080|...`.
 pub fn psp(path: &Path) -> Option<String> {
     let data = file(&mut disc::image(path).ok()?, "UMD_DATA.BIN")?;
@@ -149,8 +176,20 @@ fn file(disc: &mut dyn Sectors, name: &str) -> Option<Vec<u8>> {
 /// The serial in SYSTEM.CNF's BOOT line: its program's name, `SCUS_941.54`,
 /// written as the tables have it, `SCUS-94154`.
 fn boot_serial(cnf: &str) -> Option<String> {
-    let line = cnf.lines().find(|l| l.split('=').next().is_some_and(|k| k.trim().eq_ignore_ascii_case("BOOT")))?;
-    let program = line.split_once('=')?.1.split_whitespace().next()?;
+    serial_of(boot_program(cnf, "BOOT")?)
+}
+
+fn boot_program<'a>(cnf: &'a str, key: &str) -> Option<&'a str> {
+    cnf.lines().find_map(|line| {
+        let (k, path) = line.split_once('=')?;
+        if !k.trim().eq_ignore_ascii_case(key) {
+            return None;
+        }
+        path.split_whitespace().next()
+    })
+}
+
+fn serial_of(program: &str) -> Option<String> {
     let program = program.rsplit(['\\', '/', ':']).next()?.split(';').next()?;
     let serial: String = program.chars().filter(|&c| c != '.').map(|c| if c == '_' { '-' } else { c }).collect();
     disc_serial(serial.to_ascii_uppercase())

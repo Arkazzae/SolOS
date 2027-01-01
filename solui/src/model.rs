@@ -45,7 +45,7 @@ const fn system(
 }
 
 /// The consoles the game host runs (host/src/core.rs CONSOLES), in their order.
-pub static SYSTEMS: [System; 17] = [
+pub static SYSTEMS: [System; 19] = [
     system("nes", "NES", "NES", "Ośmiobitowy Pionier", "Tu wszystko się zaczęło.", 0x964944, (256, 240), 288.0),
     system("snes", "SNES", "SNES", "Król 16 Bitów", "Złota era kartridży.", 0x715293, (256, 224), 152.0),
     system("md", "Mega Drive", "MD", "Błękitna Błyskawica", "Szybkość ponad wszystko.", 0x116b98, (320, 224), 288.0),
@@ -59,6 +59,10 @@ pub static SYSTEMS: [System; 17] = [
         ..system("nds", "Nintendo DS", "DS", "Podwójny Ekran", "Dwa ekrany, rysik i dotyk.", 0x844b80, (256, 384), 216.0)
     },
     system("ps1", "PlayStation", "PS1", "Rewolucja na Płycie", "Trzeci wymiar na srebrnym krążku.", 0x576476, (320, 240), 216.0),
+    System {
+        partial: true,
+        ..system("ps2", "PlayStation 2", "PS2", "Niebieska Dwójka", "Gry z płyt CD i DVD.", 0x244b94, (640, 480), 288.0)
+    },
     System {
         partial: true,
         ..system("psp", "PlayStation Portable", "PSP", "PlayStation w Kieszeni", "Gry z płyt UMD na szerokim ekranie.", 0x336789, (480, 272), 360.0)
@@ -82,6 +86,10 @@ pub static SYSTEMS: [System; 17] = [
     },
     System {
         partial: true,
+        ..system("xbox", "Xbox", "Xbox", "Zielony Iks", "Pierwsza konsola Microsoftu.", 0x327339, (720, 480), 288.0)
+    },
+    System {
+        partial: true,
         tables: false,
         ..system("dc", "Dreamcast", "DC", "Ostatnia Sega", "Gry z automatów w Twoim salonie.", 0xa74942, (640, 480), 216.0)
     },
@@ -96,14 +104,14 @@ pub fn system_by_id(id: &str) -> &'static System {
     SYSTEMS.iter().find(|s| s.id == id).unwrap_or_else(|| panic!("no system {id}"))
 }
 
-/// PSP games use the profile's Memory Stick and have no emulator snapshots.
+/// Only registered consoles have a host capable of restoring a game.
 pub fn supports_states(sys: &str) -> bool {
-    sys != "psp"
+    SYSTEMS.iter().any(|system| system.id == sys)
 }
 
 /// Each console's mark, the chip on its covers (solui's marks: its logo in one colour, white, cut down to what
 /// reads that small): the size it is drawn at, its file twice that.
-const MARKS: [(&str, (u16, u16)); 17] = [
+const MARKS: [(&str, (u16, u16)); 19] = [
     ("nes", (83, 20)),
     ("snes", (83, 14)),
     ("md", (81, 18)),
@@ -114,11 +122,13 @@ const MARKS: [(&str, (u16, u16)); 17] = [
     ("gg", (78, 26)),
     ("nds", (61, 26)),
     ("ps1", (33, 26)),
+    ("ps2", (78, 14)),
     ("psp", (82, 14)),
     ("n64", (29, 26)),
     ("pce", (72, 20)),
     ("saturn", (80, 20)),
     ("gamecube", (36, 26)),
+    ("xbox", (86, 26)),
     ("dc", (86, 18)),
     ("pico8", (78, 14)),
 ];
@@ -567,7 +577,7 @@ pub static SLOW: [(&str, &str); 2] = [("GoldenEye 007", "n64"), ("The Legend of 
 
 /// DS, PSP, GameCube and Dreamcast titles can slow down on either device. The listed N64 titles only get a warning on the TV.
 pub fn slow_game(handheld: bool, sys: &str, title: &str) -> Option<&'static str> {
-    (matches!(sys, "nds" | "psp" | "gamecube" | "dc") || (!handheld && SLOW.contains(&(title, sys)))).then(|| tr("Może zwalniać na tej konsoli"))
+    (matches!(sys, "nds" | "psp" | "ps2" | "xbox" | "gamecube" | "dc") || (!handheld && SLOW.contains(&(title, sys)))).then(|| tr("Może zwalniać na tej konsoli"))
 }
 
 /// A game in a library list: by its system and title, and the fixture's.
@@ -2453,10 +2463,6 @@ pub fn ppm_head(path: &std::path::Path) -> Option<((u16, u16), Option<u64>)> {
 /// Quick Resume, the cartridge's own save, the states, each with its frame
 /// and the time played then.
 pub fn saves_on_card(sys: &str, dir: &std::path::Path) -> Vec<Save> {
-    // The profile's Memory Stick lives outside this disc's play-time directory.
-    if sys == "psp" {
-        return Vec::new();
-    }
     let frame = |name: &str| {
         let path = dir.join(format!("{name}.ppm"));
         let (_, secs) = ppm_head(&path)?;
@@ -2470,7 +2476,7 @@ pub fn saves_on_card(sys: &str, dir: &std::path::Path) -> Vec<Save> {
     }
     if let Ok(meta) = std::fs::metadata(dir.join("sram")) {
         let size = crate::games::intern(&format!("{} KB", meta.len().div_ceil(1024)));
-        saves.push(Save { size, card: sys == "dc", file: file("sram"), ..Save::new(SaveKind::Sram) });
+        saves.push(Save { size, card: matches!(sys, "ps2" | "dc"), file: file("sram"), ..Save::new(SaveKind::Sram) });
     }
     let mut states: Vec<u32> = std::fs::read_dir(dir)
         .into_iter()

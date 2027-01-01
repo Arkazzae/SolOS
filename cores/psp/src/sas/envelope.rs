@@ -3,7 +3,7 @@
 
 pub(super) const MAX_HEIGHT: u32 = 0x4000_0000;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Phase {
     Off,
     Attack,
@@ -12,7 +12,7 @@ enum Phase {
     Release,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Envelope {
     pub rates: [u32; 4],
     pub modes: [u32; 4],

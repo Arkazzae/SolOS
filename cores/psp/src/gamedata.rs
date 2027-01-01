@@ -54,7 +54,7 @@ impl std::fmt::Display for GamedataError {
 }
 impl std::error::Error for GamedataError {}
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum State {
     None,
     Initializing,
@@ -63,7 +63,7 @@ enum State {
     ShuttingDown,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Install {
     address: u32,
     directory: String,
@@ -75,7 +75,7 @@ struct Install {
     copied: u64,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Gamedata {
     state: State,
     deadline: u64,

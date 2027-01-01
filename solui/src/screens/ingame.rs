@@ -238,10 +238,7 @@ fn rows(s: &State, p: &Playing) -> Vec<Row> {
     let supported = model::supports_states(p.sys);
     let off = !supported || hard(s);
     let next = states.first().map_or(0, number) + 1;
-    let off_line = || tr(match p.sys {
-        "psp" => "PSP nie obsługuje stanów gry.",
-        _ => "Wyłączone w trybie hardcore",
-    }).to_owned();
+    let off_line = || tr("Wyłączone w trybie hardcore").to_owned();
     let exit_help = if !supported {
         tr("Przed wyjściem zapisz grę w jej menu.")
     } else if off {

@@ -23,10 +23,12 @@ for f in usr/bin/{sold,solhost,solui} usr/sbin/sol-reboot etc/init.d/{S05storage
 done
 test -s "$root/usr/share/sol/gamedb/nes.tsv"
 test -s "$root/usr/share/sol/gamedb/nds.tsv"
+test -s "$root/usr/share/sol/gamedb/xbox.tsv"
+test -s "$root/usr/share/sol/gamedb/ps2.tsv"
 test -s "$root/usr/share/sol/gamedb/psp.tsv"
 test -s "$root/usr/share/sol/gamedb/gamecube.tsv"
 test -s "$root/usr/share/sol/gamedb/dreamcast.tsv"
-for system in nes snes md sms gb gbc gba nds gg ps1 psp n64 pce saturn gamecube dc pico8; do
+for system in nes snes md sms gb gbc gba nds gg ps1 psp n64 pce saturn gamecube dc ps2 xbox pico8; do
 	for group in platforms console-marks console-logos; do
 		test -s "$root/usr/share/solui/$group/$system.webp"
 	done
@@ -66,7 +68,7 @@ run_arm() {
 export SOL_DATA=$tmp/data SOL_GAMES=$tmp/games SOL_USER=1
 mkdir "$SOL_DATA" "$SOL_GAMES"
 consoles=$(run_arm solhost --consoles)
-for system in nes psp saturn gamecube dc; do
+for system in nes psp saturn gamecube dc ps2 xbox; do
     grep -w "$system" <<<"$consoles"
 done
 [ "$(run_arm sold ra status)" = $'ra -\nqueue 0' ]

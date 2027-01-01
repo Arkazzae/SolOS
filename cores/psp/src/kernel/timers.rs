@@ -17,7 +17,7 @@ const ILLEGAL: u32 = 0x8002_01bf;
 const CONTEXT: u32 = 0x8002_0064;
 const MAX_TIMERS: usize = 4096;
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Timers {
     objects: BTreeMap<u32, VTimer>,
     running: Option<u32>,
@@ -29,7 +29,7 @@ impl Timers {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct VTimer {
     name: String,
     active: bool,
@@ -81,7 +81,7 @@ impl TimerCall {
 
 /// A due event, whose guest handler has not necessarily started yet. `scheduled`
 /// is timer time. Actual timer time must be sampled when the ISR is dispatched.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct PendingTimerHandler {
     pub id: u32,
     pub generation: u64,

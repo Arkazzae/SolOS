@@ -65,10 +65,13 @@ pub const RAM_PAGES: usize = RAM_SIZE / 4096;
 /// so a later SC notices them.
 pub const WRITE_GENERATION_OFFSET: usize = std::mem::offset_of!(Memory, write_generation);
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Memory {
+    #[serde(with = "savestate::snapshot::bytes")]
     ram: Box<[u8]>,
+    #[serde(with = "savestate::snapshot::bytes")]
     vram: Box<[u8]>,
+    #[serde(with = "savestate::snapshot::bytes")]
     scratchpad: Box<[u8]>,
     write_generation: u64,
     edram_translation_width: u32,
@@ -563,5 +566,13 @@ impl Memory {
             return Ok(());
         }
         self.load(address, &value.to_le_bytes())
+    }
+}
+
+impl Memory {
+    pub(crate) fn valid_size(&self) -> bool {
+        self.ram.len() == RAM_SIZE && self.vram.len() == VRAM_SIZE
+            && self.scratchpad.len() == SCRATCHPAD_SIZE && self.page_versions.len() == RAM_PAGES
+            && matches!(self.edram_translation_width, 0 | 512 | 1024 | 2048 | 4096)
     }
 }

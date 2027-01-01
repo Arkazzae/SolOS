@@ -6,7 +6,7 @@ use super::*;
 use decoder::{AudioFrame, Decoder, DecoderConfig, EncodedAu, Receive, SubmitStatus};
 use std::collections::VecDeque;
 const NO_DATA: u32 = 0x80618001;
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Session {
     decoder: Box<dyn Decoder>,
     config: atrac::Config,

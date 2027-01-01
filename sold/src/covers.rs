@@ -44,6 +44,8 @@ const SYSTEMS: &[(&str, &str)] = &[
     ("gg", "Sega - Game Gear"),
     ("nds", "Nintendo - Nintendo DS"),
     ("ps1", "Sony - PlayStation"),
+    ("ps2", "Sony - PlayStation 2"),
+    ("xbox", "Microsoft - Xbox"),
     ("psp", "Sony - PlayStation Portable"),
     ("n64", "Nintendo - Nintendo 64"),
     ("gamecube", "Nintendo - GameCube"),

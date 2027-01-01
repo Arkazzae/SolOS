@@ -29,7 +29,7 @@ use std::collections::{HashMap, VecDeque};
 use syntax::{Bits, Pps, SliceHeader, Sps, invalid, nal_units, unescape};
 
 /// A decoded picture: its three planes at the coded size and the SPS's crop.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Picture {
     pub width: usize,
     pub height: usize,
@@ -41,7 +41,7 @@ pub struct Picture {
 
 /// A reference picture kept for later pictures: its samples, its macroblocks (whose motion direct
 /// prediction reads), its identity, frame_num and picture order count.
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Stored {
     frame: Frame,
     mbs: Vec<Mb>,
@@ -57,7 +57,7 @@ impl Stored {
 }
 
 /// A decoded picture waiting for its turn in display order, with the tag (timestamp) of its access unit.
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Pending {
     poc: i32,
     picture: Picture,
@@ -66,7 +66,7 @@ struct Pending {
 
 /// The decoder's state across access units: parameter sets, reference pictures, the picture order count
 /// state, and the pictures waiting to be output.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct H264 {
     sps: HashMap<u32, Sps>,
     pps: HashMap<u32, Pps>,
@@ -457,7 +457,7 @@ struct Current {
 }
 
 /// [`H264`] behind the host codec interface: the pictures out in display order.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct H264Decoder {
     decoder: H264,
     ready: VecDeque<Result<VideoFrame, DecoderError>>,
@@ -480,6 +480,10 @@ fn video_frame(picture: Picture, pts: Option<i64>) -> VideoFrame {
 }
 
 impl Decoder for H264Decoder {
+    fn checkpoint(&self) -> Option<crate::codecs::Checkpoint<'_>> {
+        Some(crate::codecs::Checkpoint::H264(self))
+    }
+
     fn submit(&mut self, au: EncodedAu<'_>) -> Result<SubmitStatus, DecoderError> {
         if self.ready.len() >= 8 {
             return Ok(SubmitStatus::NeedOutput);

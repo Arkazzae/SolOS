@@ -25,13 +25,13 @@ const TOO_MANY_FILES: u32 = 0x8002_0320;
 const MAX_PATH: usize = 1024;
 const MAX_TTY: usize = 1024 * 1024;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FileInfo {
     pub size: u64,
     pub is_directory: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DirectoryEntry {
     pub name: String,
     pub info: FileInfo,
@@ -94,7 +94,7 @@ pub trait FileSystem: std::fmt::Debug {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Handle {
     path: String,
     position: u64,
@@ -116,16 +116,17 @@ struct Handle {
 
 /// A file's PGD: where its header starts in the file (0, or 0x90 in an EDATA file) and the last block
 /// decrypted.
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct PgdFile {
     pgd: crate::pgd::Pgd,
     base: u64,
     cache: Option<(u32, Vec<u8>)>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Io {
-    filesystem: Option<Box<dyn FileSystem>>,
+    #[serde(skip)]
+    pub(crate) filesystem: Option<Box<dyn FileSystem>>,
     handles: BTreeMap<u32, Handle>,
     cwd: String,
     tty: Vec<u8>,

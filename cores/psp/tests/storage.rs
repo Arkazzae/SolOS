@@ -627,3 +627,31 @@ fn devctl_uses_attached_card_presence_callbacks_write_protection_and_real_space(
     assert_eq!(memory.read_u32(OUTPUT).unwrap(), 0);
     assert_eq!(io.read_file("ms0:/missing.bin", 100), Err(NOT_FOUND));
 }
+
+#[test]
+fn browser_stick_keeps_the_console_identity_and_commits_a_save_together() {
+    use psp::host::{disc_fs::DiscFs, memory_stick::{Stick, Storage}};
+    use psp::io::FileWrite;
+    let stick = Stick::default();
+    let disc = DiscFs::from_reader(std::io::Cursor::new(image())).unwrap();
+    let mut storage = Storage { disc, stick: stick.clone() };
+    let dir = "ms0:/PSP/SAVEDATA/GAME";
+    let file = "ms0:/psp/savedata/game/score";
+    let score = |value| FileWrite { name: "SCORE".into(), bytes: vec![value] };
+    storage.replace_files(dir, &[score(7)]).unwrap();
+    let backup = stick.save([3; 16]);
+    let invalid = FileWrite { name: "../outside".into(), bytes: vec![] };
+    assert!(storage.replace_files(dir, &[score(9), invalid]).is_err());
+    assert_eq!(stick.save([3; 16]), backup);
+    storage.write(file, 0, &[8]).unwrap();
+    assert!(stick.load(&backup[1..]).is_err());
+    let mut data = [0];
+    storage.read(file, 0, &mut data).unwrap();
+    assert_eq!(data, [8]);
+    assert_eq!(stick.load(&backup).unwrap(), [3; 16]);
+    storage.read(file, 0, &mut data).unwrap();
+    assert_eq!(data, [7]);
+    assert!(storage.truncate(file, u64::MAX).is_err());
+    assert!(storage.write("disc0:/HELLO.TXT", 0, &[2]).is_err());
+    assert_eq!(storage.list(dir).unwrap().len(), 1);
+}

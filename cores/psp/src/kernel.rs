@@ -162,7 +162,7 @@ const UNKNOWN_UID: u32 = 0x8002_00cb;
 const UNKNOWN_THREAD: u32 = 0x8002_0198;
 const NOT_DORMANT: u32 = 0x8002_01a4;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Block {
     pub address: u32,
     pub size: u32,
@@ -170,7 +170,7 @@ pub struct Block {
 
 /// Free user RAM, independent of UIDs. All allocations are aligned and the
 /// occupied executable ranges (including BSS) are excluded at construction.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Allocator {
     free: BTreeMap<u32, u32>,
 }
@@ -273,7 +273,7 @@ impl Allocator {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ThreadState {
     Dormant,
     Ready,
@@ -316,7 +316,7 @@ pub enum ThreadState {
     Exited,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Thread {
     pub id: u32,
     pub name: String,
@@ -349,7 +349,7 @@ impl Thread {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ModuleStartWait {
     pub module: u32,
     pub parent: u32,
@@ -358,7 +358,7 @@ pub struct ModuleStartWait {
     pub self_unload: Option<u32>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct HleCall {
     pub thread: u32,
     pub library: String,
@@ -370,6 +370,7 @@ pub struct HleCall {
 #[derive(Clone, Debug)]
 /// The PSP's counts are signed and unchecked at creation: a negative count, or one above the maximum, is a
 /// semaphore too (pspautotests threads/semaphores/create).
+#[derive(serde::Serialize, serde::Deserialize)]
 struct Semaphore {
     name: String,
     attributes: u32,
@@ -379,7 +380,7 @@ struct Semaphore {
     waiters: VecDeque<u32>,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct GeCallback {
     list: u32,
     entry: u32,
@@ -389,16 +390,17 @@ struct GeCallback {
     finish: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct FunctionFrame {
     gp: u32,
     ra: u32,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Kernel {
     msgpipes: message_pipes::MessagePipes,
     pub io: crate::io::Io,
+    #[serde(skip)]
     pub console_crypto: crate::console_crypto::ConsoleCrypto,
     pub audio: crate::audio::Audio,
     pub sas: crate::sas::Sas,
@@ -472,8 +474,10 @@ pub struct Kernel {
     delay_floor: u64,
     clock_frequency_mhz: u32,
     pub exit_status: Option<u32>,
+    #[serde(skip)]
     calls: VecDeque<HleCall>,
     /// How many times each library's NID was called, for diagnostics.
+    #[serde(skip)]
     call_counts: BTreeMap<(String, u32), u64>,
 }
 

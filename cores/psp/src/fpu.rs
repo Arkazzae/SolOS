@@ -52,7 +52,7 @@ impl fmt::Display for FpuError {
 
 impl std::error::Error for FpuError {}
 
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Fpu {
     pub r: [u32; 32],
     pub fcr31: u32,

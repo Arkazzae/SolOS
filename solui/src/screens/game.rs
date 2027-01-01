@@ -332,14 +332,10 @@ fn about(t: &mut Tree, s: &State, g: &GameView, game: &crate::fixture::Game, sav
 const SAVES_ROWS: usize = 5;
 
 fn saves_tab(t: &mut Tree, s: &State, g: &GameView, saves: &[Save]) {
-    if g.sys == "psp" {
-        let note = tr("Zapisuj i wczytuj grę z jej menu. Zapisy na karcie Memory Stick należą do Twojego profilu. PSP nie obsługuje Quick Resume ani stanów.");
-        t.text("empty-note", css().pad(S6, S6).r(R_PANEL).bg(SURFACE).fs(T_S).color(TEXT_2), note);
-        return;
-    }
     let hard = s.ra_hardcore() && !s.ra_no_set;
     let waiting = saves.iter().filter(|x| x.wait).count();
     let (icon, line) = match &s.cloud {
+        _ if g.sys == "psp" => ("cloudOff", tr("Gry PSP w tym profilu korzystają ze wspólnej karty Memory Stick.").to_owned()),
         _ if g.sys == "gamecube" => ("cloudOff", tr("Wspólna karta pamięci GameCube jest tylko w pełnej kopii zapasowej.").to_owned()),
         None => ("cloudOff", tr("Chmura wyłączona. Włączysz ją w Ustawienia › Zapisy i chmura.").to_owned()),
         Some(name) if waiting > 0 => ("cloudUp", trf("{0} · na wysłanie po następnej grze: {1}", &[name, &zapisy(waiting)])),

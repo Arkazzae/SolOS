@@ -35,6 +35,7 @@ pub mod msgdialog;
 pub mod osk;
 pub mod pgd;
 pub mod sas;
+mod snapshot;
 pub mod savedata;
 pub mod vfpu;
 
@@ -60,9 +61,12 @@ pub mod buttons {
     pub const SQUARE: u32 = 0x8000;
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
 pub struct Psp {
+    program_id: u32,
     cpu: Cpu,
     memory: Memory,
+    #[serde(skip)]
     jit: jit::Jit,
     instructions: u64,
     imports: Vec<Import>,
@@ -71,9 +75,11 @@ pub struct Psp {
     dynamic_targets: BTreeMap<u32, (u32, u32)>,
     /// One bit for each word of RAM whose address `step` must look up before running it: import stubs,
     /// dynamic targets and the kernel's return addresses. Every other address in RAM runs straight away.
+    #[serde(skip)]
     special: Vec<u64>,
     /// Per 4 KiB RAM page, whether any word in it is `special`: a byte table that stays in the L1 cache
     /// where the megabyte of `special` bits does not.
+    #[serde(skip)]
     special_pages: Vec<u8>,
     kernel: Option<kernel::Kernel>,
     /// Whether `run` stops while a dialog waits for the host (`set_pause_for_dialogs`).
@@ -82,7 +88,7 @@ pub struct Psp {
 
 const SPECIAL_WORDS: usize = memory::RAM_SIZE / 4;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum HostRequestKind {
     Savedata,
     Message,
@@ -119,6 +125,7 @@ impl Psp {
     /// machine code. The host supplies any stack and arguments it needs.
     pub fn new(entry: u32) -> Self {
         Self {
+            program_id: entry,
             cpu: Cpu::new(entry),
             memory: Memory::new(),
             jit: Default::default(),
@@ -229,6 +236,7 @@ impl Psp {
             .flat_map(|(index, import)| [(import.stub, index), (import.stub + 4, index)])
             .collect();
         let mut machine = Self {
+            program_id: savestate::snapshot::checksum(bytes),
             cpu,
             memory,
             jit: Default::default(),
@@ -529,6 +537,11 @@ impl Psp {
         if let Some(kernel) = &mut self.kernel {
             kernel.ge.set_scene_renderer(renderer);
         }
+    }
+
+    /// Release any queued GPU work and report whether a renderer was attached.
+    pub fn detach_scene_renderer(&mut self) -> bool {
+        self.kernel.as_mut().is_some_and(|kernel| kernel.ge.detach_scene_renderer())
     }
 
     pub fn frame(&mut self) -> Result<Option<Frame>, ge::GeError> {
@@ -847,30 +860,17 @@ impl Psp {
     /// Runs until the PSP's clock reaches `until_us`, as a host does for each frame it shows; returns
     /// early on what `run` returns early on. A machine with no kernel runs `budget` instructions.
     pub fn run_until(&mut self, until_us: u64, budget: u64) -> Result<RunResult, CpuError> {
-        let initial = self.instructions;
-        while self.kernel.as_ref().is_some_and(|kernel| kernel.clock_us < until_us)
-            && self.instructions.wrapping_sub(initial) < budget
-        {
-            let left = budget - self.instructions.wrapping_sub(initial);
-            let mut result = self.run(left.min(20_000))?;
-            if result.reason != StopReason::BudgetExhausted {
-                result.instructions = self.instructions.wrapping_sub(initial);
-                return Ok(result);
-            }
-        }
-        if self.kernel.is_none() {
-            return self.run(budget);
-        }
-        Ok(RunResult {
-            instructions: self.instructions.wrapping_sub(initial),
-            reason: StopReason::BudgetExhausted,
-        })
+        self.run_inner(budget, Some(until_us))
     }
 
     /// Runs at most `budget` instructions, returning early for a host-visible
     /// trap. An event advances the CPU; a subsequent call resumes after it.
     /// CPU errors stop on the faulting instruction and do not count it.
     pub fn run(&mut self, budget: u64) -> Result<RunResult, CpuError> {
+        self.run_inner(budget, None)
+    }
+
+    fn run_inner(&mut self, budget: u64, until_us: Option<u64>) -> Result<RunResult, CpuError> {
         let initial = self.instructions;
         if let Some((kind, token)) = self.dialog_stop() {
             return Ok(RunResult {
@@ -882,6 +882,11 @@ impl Psp {
         let mut steps = 0;
         while steps < budget {
             if let Some(kernel) = &self.kernel {
+                // A single HLE wait can advance time by an entire frame.
+                // Recheck before the next batch, even in a short vblank loop.
+                if until_us.is_some_and(|end| kernel.clock_us >= end) {
+                    break;
+                }
                 if let Some(status) = kernel.exit_status {
                     return Ok(RunResult {
                         instructions: self.instructions.wrapping_sub(initial),

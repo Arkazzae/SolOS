@@ -12,7 +12,7 @@ const BAD_ERROR: u32 = 0x80110502;
 // Functional estimates from hardware utility/msgdialog/workshare.expected.
 const INIT_US: u64 = 650000;
 const SHUTDOWN_US: u64 = 30000;
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MessageState {
     None,
     Initializing,
@@ -20,20 +20,20 @@ pub enum MessageState {
     Finished,
     ShuttingDown,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MessageButtons {
     None,
     Ok,
     YesNo,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MessageChoice {
     Ok,
     Yes,
     No,
     Back,
 }
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MessageRequest {
     pub token: u64,
     pub text: String,
@@ -79,14 +79,14 @@ impl fmt::Display for MessageError {
     }
 }
 impl std::error::Error for MessageError {}
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct Parameters {
     address: u32,
     size: usize,
     request: MessageRequest,
     error: Option<u32>,
 }
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct MsgDialog {
     state: MessageState,
     deadline: u64,

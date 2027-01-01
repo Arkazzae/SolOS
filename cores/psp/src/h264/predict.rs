@@ -5,7 +5,7 @@
 use super::tables::DEQUANT;
 
 /// One picture's three planes, 4:2:0, at the coded size.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Frame {
     pub width: usize,
     pub height: usize,

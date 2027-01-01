@@ -7,7 +7,7 @@ use super::syntax::{SliceHeader, invalid};
 use super::tables::CHROMA_QP;
 use crate::mpeg::decoder::DecoderError;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) enum Kind {
     #[default]
     Skip,
@@ -30,7 +30,7 @@ const CHROMA_AC: u32 = 19;
 
 /// What later macroblocks, later pictures (direct prediction) and the deblocking filter need of a decoded
 /// macroblock.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(super) struct Mb {
     /// The slice it was decoded in (1 up); 0 before it is decoded in this picture.
     pub slice: u32,

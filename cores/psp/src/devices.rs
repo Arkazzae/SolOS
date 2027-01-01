@@ -30,7 +30,7 @@ pub enum DeviceResult {
     WaitUntil(u64),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct DeviceFramebuffer {
     pub address: u32,
     pub stride: u32,
@@ -39,7 +39,7 @@ pub struct DeviceFramebuffer {
     pub height: u32,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct Sample {
     timestamp: u32,
     buttons: u32,
@@ -47,19 +47,20 @@ struct Sample {
     ly: u8,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 struct DriveWait {
     deadline: Option<u64>,
     cancelled: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 pub struct Devices {
     peripherals: PeripheralState,
     input: (u32, u8, u8),
     input_events: BTreeMap<u64, (u32, u8, u8)>,
     input_changes: VecDeque<(u64, u32, u8, u8)>,
     input_clock_us: u64,
+    #[serde(with = "serde_big_array::BigArray")]
     samples: [Sample; 64],
     write_sample: usize,
     read_sample: usize,

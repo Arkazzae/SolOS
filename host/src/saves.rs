@@ -235,8 +235,12 @@ impl Saves {
             return Err("this core has no save states".into());
         }
         let n = self.states().into_iter().max().unwrap_or(0).checked_add(1).ok_or("no available state number")?;
+        let bytes = core.save_state();
+        if bytes.is_empty() {
+            return Err("could not encode the current game state".into());
+        }
         self.write(&format!("state-{n}.ppm"), &ppm(frame, played))?;
-        self.write(&format!("state-{n}"), &core.save_state())?;
+        self.write(&format!("state-{n}"), &bytes)?;
         Ok(n)
     }
 
@@ -373,7 +377,10 @@ impl Saves {
         // names the save the state was taken with. A failed write leaves the record before, and
         // the state is resumed only if the card still has the save that one names.
         let record = (keep && core.state_has_sram()).then(|| mark(sram.as_deref()));
-        let state_kept = keep && self.write("qr", &core.save_state()).is_ok();
+        let state_kept = keep && {
+            let bytes = core.save_state();
+            !bytes.is_empty() && self.write("qr", &bytes).is_ok()
+        };
         if state_kept {
             let _ = self.write("qr.ppm", &ppm(frame, played));
         } else if !keep {

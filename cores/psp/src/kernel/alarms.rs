@@ -13,12 +13,12 @@ use crate::{Cpu, Import, Memory};
 use std::collections::BTreeMap;
 const UNKNOWN: u32 = 0x8002019f;
 const MAX_ALARMS: usize = 4096;
-#[derive(Debug, Default)]
+#[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Alarms {
     objects: BTreeMap<u32, Alarm>,
     next_generation: u64,
 }
-#[derive(Debug)]
+#[derive(Debug, serde::Serialize, serde::Deserialize)]
 struct Alarm {
     schedule: u64,
     handler: u32,
@@ -27,7 +27,7 @@ struct Alarm {
     generation: u64,
     pending: bool,
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct PendingAlarm {
     pub id: u32,
     pub generation: u64,

@@ -309,6 +309,53 @@ fn polling_intc_exits_at_the_exact_timer_match_even_inside_a_batch() {
 }
 
 #[test]
+fn intc_timer_edge_in_a_poll_branch_keeps_the_delay_slot_and_irq_order() {
+    // The setup tick places the branch exactly on the TIM0 edge. With the
+    // IRQ masked, the next LW must observe it. Otherwise the kernel must
+    // defer acknowledgment until the delay slot has completed.
+    let code = [
+        0,
+        0x3c09_1001, // lui t1,0x1001
+        0x8d29_f000, // lw t1,INTC_STAT
+        0x3129_0200, // andi t1,t1,TIM0
+        0,
+        0,
+        0,
+        0x1120_fff9, // beq t1,zero,poll
+        0,
+        0x254a_0001, // increment t2 after the loop
+        0x1000_fffe,
+        0,
+    ];
+    for enabled in [false, true] {
+        let (mut batched, mut single) = (running(&code), running(&code));
+        for machine in [&mut batched, &mut single] {
+            machine.memory_mut().hardware.intc_mask = u32::from(enabled) << TIM0;
+            machine.memory_mut().write_u32(TIMER0 + 0x20, 4096).unwrap();
+            machine.cpu_mut().r[9] = 0x1234_5678u128 << 64;
+        }
+        let mut elapsed = 0;
+        for budget in [8191, 1, 1, 1, 1, 23] {
+            assert_eq!(batched.run(budget).unwrap().instructions, budget);
+            elapsed += budget;
+            for _ in 0..budget {
+                single.step().unwrap();
+            }
+            same_timing(&mut batched, &mut single);
+            let raised = batched.memory().hardware.intc_stat & (1 << TIM0) != 0;
+            assert_eq!(raised, elapsed >= 8192 && (!enabled || elapsed < 8194));
+            assert_eq!(batched.cpu().r[9] >> 64, 0x1234_5678);
+            if elapsed == 8192 {
+                assert!(batched.cpu().in_delay_slot());
+                assert_eq!(batched.cpu().next_pc, BASE + 4);
+                assert_eq!(batched.cpu().cop0.interrupt_pending(), enabled);
+            }
+        }
+        assert_eq!(batched.cpu().r[10] > 0, !enabled);
+    }
+}
+
+#[test]
 fn polling_ram_rechecks_the_data_and_code_at_each_boundary() {
     let code = [
         0x3c08_0010, // lui t0,0x10

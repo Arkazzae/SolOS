@@ -8,6 +8,10 @@ Status (2026-10-30): games boot from disc and are playable without a BIOS file, 
 its own BIOS. On the Zero 2 W with the JIT, Crash Bandicoot 2 gameplay runs at about 95 fps and its intro at
 about 112 fps.
 
+The [browser edition](web.md#the-module) plays CHD and single-track disc images with two digital
+pads, a memory card per game and profile, manual save slots and Quick Resume. See the
+[browser controls](../web/README.md#controls) for the keyboard layout.
+
 ## Games tested
 
 The core boots the games below from CHD images. Each ran for 40–80 s

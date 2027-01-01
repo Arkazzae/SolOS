@@ -8,6 +8,10 @@ Consoles: NES (`.nes`), Mega Drive (`.md`, `.gen`, `.smd`, `.bin`), Master Syste
 Game Boy (`.gb`), Super Game Boy (`.sgb`), Game Boy Color (`.gbc`, `.cgb`), Game Boy Advance (`.gba`), Nintendo DS (`.nds`, `.srl`), Nintendo 64 (`.z64`, `.n64`, `.v64`, `.u64`), PC Engine / TurboGrafx-16 HuCards (`.pce`) and PICO-8 (`.p8`, `.p8.png`).
 Super Nintendo accepts `.sfc`, `.smc`, `.swc`, `.fig`, Sufami Turbo (`.st`) and Satellaview (`.bs`).
 
+PlayStation accepts CD images in CHD v5 (`.chd`) and single data tracks (`.iso`, `.bin`, `.img`)
+with a PlayStation volume header. Use CHD for games with audio tracks. The whole image must fit
+in browser memory. Each profile gets a separate 128 KiB memory card for each game.
+
 Select the game and any extra files together. For `Title.st`, add `sufami.rom` and optionally a
 second cartridge named `Title.slot-b`. For `Title.bs`, add `bsx.rom`. For Super Game Boy, use
 `Title.sgb` alone or add `sgb.rom` for the original SNES adapter software. The browser keeps these
@@ -142,6 +146,9 @@ built from this repository. Add both files, open one and hold Z to change the sc
 The menus follow a pad (A chooses, B goes back, LB/RB change section) and the keyboard stands in for it. In a
 game the keyboard is the first player's pad, its buttons where they sit on the console's own pad (Settings ›
 Pads and keyboard lists them for every console):
+
+On [PlayStation](../docs/psx.md) use up to two digital pads. Z/X/A/S press Cross, Circle,
+Square and Triangle. Q/W press L1/R1 and 1/3 press L2/R2. Tab fast-forwards.
 
 On [Nintendo 64](../docs/n64.md) the left stick moves and the right stick presses the C buttons.
 Use I/J/K/L for the stick and the arrows for the D-pad. Z and A press A and B, 1 presses Z,

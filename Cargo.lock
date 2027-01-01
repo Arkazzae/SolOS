@@ -1303,6 +1303,7 @@ dependencies = [
 name = "solweb"
 version = "0.1.0"
 dependencies = [
+ "disc",
  "gb",
  "gba",
  "md",
@@ -1311,6 +1312,7 @@ dependencies = [
  "nes",
  "pce",
  "pico8",
+ "psx",
  "sms",
  "snes",
 ]

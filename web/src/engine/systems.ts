@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'n64' | 'pce' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'n64' | 'pce' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -68,6 +68,11 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     id: 'nds', short: 'DS', name: 'Nintendo DS', full: 'Nintendo DS', extensions: ['nds', 'srl'], players: 1,
     buttons: [...NINTENDO, [Pad.north, 'X'], [Pad.west, 'Y'], [Pad.l1, 'L'], [Pad.r1, 'R']],
   },
+  ps1: {
+    id: 'ps1', short: 'PS1', name: 'PlayStation', full: 'PlayStation', extensions: ['chd', 'iso', 'bin', 'img'], players: 2,
+    buttons: [[Pad.south, '×'], [Pad.east, '○'], [Pad.west, '□'], [Pad.north, '△'],
+      [Pad.start, 'Start'], [Pad.select, 'Select'], [Pad.l1, 'L1'], [Pad.r1, 'R1'], [Pad.l2, 'L2'], [Pad.r2, 'R2']],
+  },
   n64: {
     id: 'n64', short: 'N64', name: 'Nintendo 64', full: 'Nintendo 64', extensions: ['z64', 'n64', 'v64', 'u64'], players: 4,
     buttons: [[Pad.south, 'A'], [Pad.west, 'B'], [Pad.l2, 'Z'], [Pad.start, 'Start'], [Pad.l1, 'L'], [Pad.r1, 'R'],
@@ -84,7 +89,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'n64', 'pce', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'n64', 'pce', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
@@ -112,6 +117,19 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
   const ext = extension(name);
   if (ext === 'p8' || ext === 'p8.png') return 'pico8';
   if (ext === 'nds' || ext === 'srl') return 'nds';
+  if (ext === 'chd') {
+    // CD CHDs have 2448-byte units (sector plus subcode).
+    if (rom.length < 124 || !matchAt(rom, 0, 'MComprHD')) return null;
+    const header = new DataView(rom.buffer, rom.byteOffset, 124);
+    return header.getUint32(12) === 5 && header.getUint32(60) === 2448 ? 'ps1' : null;
+  }
+  if (ext === 'iso' || ext === 'img' || ext === 'bin') {
+    // Identify PlayStation data tracks before trying Mega Drive .bin images.
+    const playStation = (pvd: number) => matchAt(rom, pvd + 1, 'CD001') && matchAt(rom, pvd + 8, 'PLAYSTATION');
+    if ((rom.length % 2048 === 0 && playStation(16 * 2048)) ||
+        (rom.length % 2352 === 0 && [16, 24].some(skip => playStation(16 * 2352 + skip)))) return 'ps1';
+    if (ext !== 'bin') return null;
+  }
   if (SYSTEMS.n64.extensions.includes(ext)) {
     if (rom.length < 0x1000) return null;
     // The dump's first word distinguishes the three byte orders, even for mislabeled .n64 files.
@@ -134,6 +152,10 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
   if (gbHeader(rom) || ['gb', 'gbc', 'cgb'].includes(ext)) return color;
   if (ext === 'gba') return 'gba';
   return null;
+}
+
+function matchAt(rom: Uint8Array, offset: number, tag: string): boolean {
+  return [...tag].every((c, i) => rom[offset + i] === c.charCodeAt(0));
 }
 
 /** iNES and NES 2.0: "NES" and an end-of-file byte. */

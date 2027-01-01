@@ -3,6 +3,7 @@
 // the page's one loop (ui/pump.ts), for the game and the menus alike.
 
 import { Pad } from './core.ts';
+import type { SystemId } from './systems.ts';
 
 /** The keyboard's keys (KeyboardEvent.code) and the pad's buttons they are, in a game. */
 const KEYS: Readonly<Record<string, number>> = {
@@ -29,7 +30,7 @@ export function keyFor(bit: number): string {
   return code ? code.replace(/^(Key|Digit)/, '').replace(/(Left|Right)$/, '') : '';
 }
 
-/** Fast forward while held: Tab, or a pad's RT outside DS and N64 games. */
+/** Fast forward while held: Tab, or a pad's RT outside DS, PS1 and N64 games. */
 const FAST_KEY = 'Tab';
 /** How far a stick goes before it is a direction. */
 const STICK = 0.5;
@@ -72,7 +73,7 @@ function n64Stick(axes: readonly number[], keys: number): number {
 
 export interface Poll {
   sticks?: number[];
-  /** Each player's buttons held, including RT on the DS and N64; the keyboard in the first when it plays. */
+  /** Each player's buttons held, including RT on the DS, PS1 and N64; the keyboard in the first when it plays. */
   pads: number[];
   /** Fast forward held: Tab, or RT on any pad. */
   fast: boolean;
@@ -87,9 +88,13 @@ export interface Poll {
 export class Input {
   /** Whether the keyboard plays: only while a game runs, never while a menu has it. */
   private playing = false;
-  /** On the DS RT presses the stylus instead of fast forwarding. */
-  stylus = false;
-  n64 = false;
+  system: SystemId | null = null;
+
+  /** RT presses the stylus on DS, C-right on N64 or R2 on PlayStation. */
+  private get usesTriggers(): boolean {
+    return this.system === 'nds' || this.system === 'n64' || this.system === 'ps1';
+  }
+
   private stickKeys = 0;
   private keys = 0;
   private fastKey = false;
@@ -122,11 +127,11 @@ export class Input {
     if (!this.playing || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === FAST_KEY) {
       this.fastKey = true;
-    } else if (this.n64 && STICK_KEYS[event.code]) {
+    } else if (this.system === 'n64' && STICK_KEYS[event.code]) {
       this.stickKeys |= STICK_KEYS[event.code]!;
     } else {
       const bit = KEYS[event.code];
-      if (bit === undefined || (!this.stylus && !this.n64 && (bit === Pad.l2 || bit === Pad.r2))) return;
+      if (bit === undefined || (!this.usesTriggers && (bit === Pad.l2 || bit === Pad.r2))) return;
       this.keys |= bit;
     }
     // Not to the page: not Tab to the next button, nor Enter to a focused one.
@@ -142,19 +147,19 @@ export class Input {
 
   poll(): Poll {
     const pads = navigator.getGamepads().filter((pad): pad is Gamepad => pad !== null && pad.connected);
-    const n64 = this.n64 && this.playing;
+    const n64 = this.system === 'n64' && this.playing;
     const held = pads.map((pad) => padBits(pad, n64));
     const any = held.reduce((all, bits) => all | bits, 0);
     const pressed = any & ~this.before;
     this.before = any;
-    const mask = n64 ? 0xffff : this.stylus ? -1 : ~Pad.r2;
+    const mask = this.usesTriggers ? 0xffff : 0xffff & ~Pad.r2;
     const players = [0, 1, 2, 3].map((i) => (held[i] ?? 0) & mask);
     if (this.playing) players[0]! |= this.keys;
     if (n64) {
       const sticks = players.map((_, i) => n64Stick(pads[i]?.axes ?? [], i === 0 ? this.stickKeys : 0));
       return { pads: players, sticks, fast: this.fastKey, pressed, held: any, connected: pads.length };
     }
-    const fast = (this.playing && this.fastKey) || (!this.stylus && (any & Pad.r2) !== 0);
+    const fast = (this.playing && this.fastKey) || (!this.usesTriggers && (any & Pad.r2) !== 0);
     return { pads: players, fast, pressed, held: any, connected: pads.length };
   }
 }

@@ -35,9 +35,9 @@ Each emulator core is a pure, I/O-free library crate. Give it a game and control
   <img src="docs/assets/consoles.png" alt="Eight consoles running in Sol OS for the browser" width="100%" />
 </p>
 
-`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, PC Engine, and PICO-8 cores compiled to WebAssembly.
+`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, PlayStation, PC Engine, and PICO-8 cores compiled to WebAssembly.
 
-- **Your library stays yours.** Games, cartridge saves, Quick Resume states, and player profiles live locally in your browser's IndexedDB storage. No accounts, no cloud lock-in.
+- **Your library stays yours.** Games, cartridge saves, PlayStation memory cards, Quick Resume states, and player profiles live locally in your browser's IndexedDB storage. No accounts, no cloud lock-in.
 - **Works offline as an app.** Installs as a PWA and keeps playing without a network connection.
 - **Two-player NES rooms.** Share an invite link or room code to play NES games together online. Both browsers run the game and synchronize over a Rust room server (Docker Compose or Cloudflare Durable Objects).
 - **Zero special server headers.** Does not require `SharedArrayBuffer`, COOP, or COEP. Any static HTTPS host works for solo play.

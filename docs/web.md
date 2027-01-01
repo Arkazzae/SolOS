@@ -6,7 +6,7 @@ browser in Svelte. The player adds their own game files. The library and persona
 Two-player NES rooms exchange controller input and temporary machine states through a Rust relay. The app is self-hostable
 ([web/README.md](../web/README.md)).
 
-The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md), [Nintendo 64](n64.md), [PC Engine](pce.md) and
+The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md), [Nintendo 64](n64.md), [PlayStation](psx.md), [PC Engine](pce.md) and
 PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
 Both Sega diagnostics were also imported through the file picker and played after an offline reload
 in Chromium. Holding Z turned each picture green, and Quick Resume kept that frame at the console’s
@@ -71,6 +71,12 @@ and everything else come with the page. The release WebAssembly module with all 
 message) wait at `out`/`out_len` until the next such call. A core's panic goes to the browser's console through
 an imported `sol.log`.
 
+For PlayStation the library stores the disc as a Blob in IndexedDB. The page transfers its
+buffer to the game worker, which calls `open_ps1(len)`. The shared CD reader calls back
+through `sol.read_disc(offset, dest, len)` to copy only the requested bytes into WebAssembly.
+The full disc must fit in the worker's memory. CHD v5 carries the track table. An ISO, BIN
+or IMG supplies one data track with 2048 or 2352 bytes per sector.
+
 Each core is a thin adapter (`src/cores/`) that gives the page the picture a TV or the handheld's screen showed:
 
 | Console | Picture | Pixels | Frames a second | Sound | Pads |
@@ -83,6 +89,7 @@ Each core is a thin adapter (`src/cores/`) that gives the page the picture a TV 
 | Game Gear | 160×144 LCD window, full TV picture in Master System mode | square, 8:7 in Master System mode | 59.92 | stereo, 48 kHz | 1 |
 | Game Boy, Game Boy Color | 160×144: four shades in the original's green, or the Color's RGB555 | square | 59.73 | stereo, 48 kHz | 1 |
 | Game Boy Advance | 240×160 | square | 59.73 | stereo, 48 kHz | 1 |
+| PlayStation | variable, typically 320×240 | adjusted for 4:3 | 60 | stereo, 44.1 kHz | 2 digital |
 | Nintendo 64 | variable VI output, usually 320×240 | adjusted for 4:3 | 60 NTSC, 50 PAL | stereo, 48 kHz | 4 |
 | PC Engine | variable HuCard display, typically 256×240 | 8:7, 6:7 or 4:7 | 60.05 at 262 lines | stereo, 48 kHz | 4 |
 | PICO-8 | 128×128, its 32 colours | square | 60 | mono, 22 050 Hz | 4 |
@@ -146,6 +153,10 @@ Measured 2026-11-23, 600 frames each:
 | Mega Drive | make-test-rom | same | 2179 / 3012 |
 | PICO-8 | orbit | same | 57763 / 89882 |
 
+Wipeout on CHD matched the native picture, audio and state length over 600 frames and
+resumed after an offline reload in Chromium. A small generated ISO tests the memory
+card, restart, a manual slot and Quick Resume without requiring a game file.
+
 Nintendo 64 uses the interpreter with graphics and audio HLE. Its software RDP runs on the
 game worker. The top two bytes of each pad word hold the signed stick axes. The first 600
 frames of Super Mario 64 and Mario Kart 64 (USA) matched the native check for picture,
@@ -185,7 +196,7 @@ times what a game needs.
   (120 Hz, 144 Hz) frames run as the elapsed time holds, at the console's own rate. If the worker falls far
   behind, the page drops the time instead of rushing to catch up.
 - **Fast forward**, as the console's *Przyspieszenie*: the menu's choice (off, 2×, 4×, no limit) for the rest
-  of the session, or no limit while Tab or a pad's RT is held (except on DS and N64). A refresh asks
+  of the session, or no limit while Tab or a pad's RT is held (except on DS, N64 and PlayStation). A refresh asks
   for that many times the frames, no limit for 16, with a budget of 70 % of a refresh: the worker runs a frame
   after the first only while one as long as the last still ends within it, so a slow machine keeps every
   refresh. Only the last frame's sound goes to the worklet, so the ring keeps its level and the sound its
@@ -216,7 +227,7 @@ keyed `<profile>/<game>`.
 | `games` | filename-based name and tags, console, size, date added, Sega cartridge CRC and a PICO-8 PNG cartridge's own picture | on add, or the first read of an older Sega record |
 | `roms` | the game and optional companion files under a separate `media/<game>` key | on add |
 | `progress` | a profile's game: when played, last frame as PNG, whether a Quick Resume state or a slot exists, favourite | on play, with each snapshot, a star |
-| `saves` | the cartridge's own save (battery RAM, flash, EEPROM, PICO-8's cartdata) | every 5 s if it changed, and when the menu opens |
+| `saves` | battery RAM, flash, EEPROM, PICO-8's cartdata or a 128 KiB PlayStation memory card | every 5 s if it changed, and when the menu opens |
 | `resume` | the whole machine, for Quick Resume | every minute, when the tab is hidden, when leaving the game |
 | `slots` | the menu's save state, one per game | from the menu |
 
@@ -381,7 +392,7 @@ play and reclaim the same seat on wake.
 
 ## Not yet
 
-- PlayStation disc images.
+- PlayStation CUE sheets, PBP files, disc swapping and analog DualShock input.
 - The NES's Four Score and the four-player Mega Drive adapters: the page gives those consoles two pads.
 - On-screen buttons for phones and tablets.
 - Zipped game files (the browser's DecompressionStream can unpack them without a library).

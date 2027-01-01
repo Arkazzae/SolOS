@@ -57,6 +57,31 @@ fn wait_for(log: &mut impl BufRead, text: &str) {
     }
 }
 
+#[test]
+fn the_resume_check_requires_a_real_snapshot_and_uses_its_own_saves() {
+    let root = std::env::temp_dir().join(format!("solhost-check-{}", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    let game = root.join("Red (Test).nes");
+    fs::rename(cartridge(&root), &game).unwrap();
+    let host = env!("CARGO_BIN_EXE_solhost");
+    let output = Command::new("sh")
+        .arg("tools/check-resume.sh").arg("nes").arg(&game)
+        .env("TMPDIR", &root).env("SOLHOST", host).env("SOLHOST_SAVES", root.join("saves"))
+        .output().unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("PASS nes Red (Test).nes"));
+    assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
+    let output = Command::new(host)
+        .arg("nes").arg(&game)
+        .env("SOL_PLAYING", root.join("playing")).env("SOLHOST_SAVES", root.join("saves"))
+        .env("SOLHOST_START", "resume").env("SOLHOST_REQUIRE_STATE", "1")
+        .env("SOL_DISPLAY", "offscreen").env("SOLHOST_FRAMES", "2").env("SOLHOST_SOUND", "0")
+        .output().unwrap();
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("could not restore resume"));
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// A game kept in an archive runs as its cartridge does, its saves under the archive's name, and
 /// one with no game in it is said to have none.
 #[test]

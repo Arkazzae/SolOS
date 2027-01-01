@@ -25,6 +25,7 @@
 //! it without sound. SOLHOST_BUTTONS=xbox gives the game A and B by their
 //! letters rather than where the console's pad has them; SOLHOST_START says
 //! where it starts: resume (Quick Resume, as without it), fresh, state-N;
+//! SOLHOST_REQUIRE_STATE=1 makes a missing or rejected snapshot fatal in tests.
 //! SOLHOST_SCALE how large the picture is (auto, 2x to 6x, full),
 //! SOLHOST_ASPECT its shape (console, square, stretch, panorama),
 //! SOLHOST_BACKGROUND what is around it (black, blur) and
@@ -187,7 +188,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let mut core = core::open(&sys, std::path::Path::new(&path))?;
     let mut saves = saves::Saves::of(&sys, std::path::Path::new(&path));
-    saves.restore(core.as_mut(), &std::env::var("SOLHOST_START").unwrap_or_default());
+    let start = std::env::var("SOLHOST_START").unwrap_or_else(|_| "resume".into());
+    let restored = saves.restore(core.as_mut(), &start);
+    if !restored && std::env::var("SOLHOST_REQUIRE_STATE").as_deref() == Ok("1") {
+        return Err(format!("could not restore {start} for {sys}").into());
+    }
 
     let device = solui::device::Device::this();
     let data = std::env::var_os("SOLHOST_DATA").map_or_else(|| std::path::PathBuf::from("/data"), Into::into);

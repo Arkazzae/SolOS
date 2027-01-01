@@ -276,7 +276,8 @@ impl Saves {
     /// but these two), a state saved by hand ("state-N"), or nothing more
     /// ("fresh": the game anew, with its own save). A state another version
     /// of the core cannot read is left aside: the game starts from its save.
-    pub fn restore(&mut self, core: &mut dyn Core, start: &str) {
+    /// Returns true only if the core accepted the requested snapshot.
+    pub fn restore(&mut self, core: &mut dyn Core, start: &str) -> bool {
         if let Ok(sram) = fs::read(self.dir.join("sram")) {
             match core.try_load_sram(&sram) {
                 Ok(()) => self.kept = Some(sram),
@@ -284,22 +285,24 @@ impl Saves {
             }
         }
         if !core.supports_states() {
-            return;
+            return false;
         }
         let state = match start {
-            "fresh" => return,
+            "fresh" => return false,
             _ if start.starts_with("state-") => start,
             _ => "qr",
         };
         if state == "qr" && core.state_has_sram() && !self.qr_fits_sram() {
             eprintln!("solhost: Quick Resume is older than the cartridge save: starting from the save");
-            return;
+            return false;
         }
         let path = self.dir.join(state);
         if let Ok(data) = fs::read(&path) {
             if let Err(e) = core.load_state(&data) {
                 eprintln!("solhost: {}: {e}", path.display());
-            } else if let Ok(meta) = fs::metadata(&path)
+                return false;
+            }
+            if let Ok(meta) = fs::metadata(&path)
                 && let Ok(modified) = meta.modified()
                 && let Ok(since_epoch) = modified.duration_since(UNIX_EPOCH)
                 && since_epoch.as_secs() >= SANE
@@ -307,7 +310,9 @@ impl Saves {
             {
                 core.pass_time(elapsed.as_secs());
             }
+            return true;
         }
+        false
     }
 
     /// The core refused the cartridge save on the card (a size it does not expect: the ROM replaced
@@ -502,11 +507,11 @@ mod tests {
 
         let mut core = Fake { state: Vec::new(), sram: None };
         let mut again = Saves::at(dir.clone(), 0, None, name);
-        again.restore(&mut core, "resume");
+        assert!(again.restore(&mut core, "resume"));
         assert_eq!((core.state, core.sram), (vec![1, 2, 3], Some(vec![9; 8])));
         // Anew: the cartridge's save, no Quick Resume.
         let mut fresh = Fake { state: Vec::new(), sram: None };
-        again.restore(&mut fresh, "fresh");
+        assert!(!again.restore(&mut fresh, "fresh"));
         assert_eq!((fresh.state, fresh.sram), (vec![], Some(vec![9; 8])));
         let game_saves = Saves::open(&root, &root.join("playing"), "nes", game);
         assert_eq!(game_saves.dir.file_name().unwrap(), "Super Mario Bros. 3 (USA)");
@@ -518,7 +523,8 @@ mod tests {
         again.load_state(&mut back, 2).unwrap();
         assert_eq!(back.state, [7]);
         let mut picked = Fake { state: Vec::new(), sram: None };
-        again.restore(&mut picked, "state-1");
+        assert!(!again.restore(&mut picked, "state-3"));
+        assert!(again.restore(&mut picked, "state-1"));
         assert_eq!(picked.state, [7]);
         assert!(dir.join("state-2.ppm").exists());
         assert_eq!(fs::read_to_string(dir.join("time")).unwrap(), "120\n");

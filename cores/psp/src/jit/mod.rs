@@ -383,14 +383,6 @@ impl Psp {
         if self.jit.hot.is_empty() {
             self.jit.hot = vec![HOT_EMPTY; HOT_SLOTS];
         }
-        // The interpreter's per-instruction reservation protocol, around the
-        // whole run of blocks: a stale reservation is cleared before it, and
-        // a pending one follows the writes to their final generation after it
-        // (nothing else can write in between: blocks never call the kernel).
-        let generation = self.memory.write_generation();
-        if self.cpu.reservation_stale(generation) {
-            self.cpu.clear_reservation();
-        }
         let ram = self.memory.ram_ptr();
         let versions = self.memory.page_versions_ptr();
         let memory = &mut self.memory as *mut Memory;
@@ -440,8 +432,6 @@ impl Psp {
                 break;
             }
         }
-        let generation = self.memory.write_generation();
-        self.cpu.refresh_reservation(generation);
         (total != 0).then_some((total, flagged_exit))
     }
 

@@ -115,6 +115,39 @@ fn same(words: &[u32]) -> Snapshot {
     same_at(ENTRY, words, 2000, 511)
 }
 
+#[test]
+fn guest_stores_preserve_ll_across_batches_but_host_writes_cancel_it() {
+    let words = [
+        imm(48, 1, 2, 0), // ll  $2, 0($1)
+        imm(43, 1, 2, 4), // sw  $2, 4($1)
+        imm(9, 0, 3, 42), // addiu $3, $zero, 42
+        imm(56, 1, 3, 0), // sc  $3, 0($1)
+    ];
+    let code: Vec<_> = words.into_iter().flat_map(u32::to_le_bytes).collect();
+    for jit in [false, true] {
+        for split in 1..=4 {
+            for intervene in [false, true] {
+                let mut psp = Psp::new(ENTRY);
+                psp.set_jit(jit);
+                psp.memory_mut().load(ENTRY, &code).unwrap();
+                psp.memory_mut().write_u32(DATA, 7).unwrap();
+                psp.cpu_mut().r[1] = DATA;
+                psp.cpu_mut().r[0] = 123;
+                psp.run(split).unwrap();
+                if intervene && split < 4 {
+                    psp.memory_mut().write_u32(DATA, 9).unwrap();
+                }
+                psp.run(4 - split).unwrap();
+                let success = !intervene || split == 4;
+                assert_eq!(psp.cpu().r[0], 0);
+                assert_eq!(psp.cpu().r[3], u32::from(success));
+                assert_eq!(psp.memory().read_u32(DATA).unwrap(), if success { 42 } else { 9 });
+                assert_eq!(psp.memory().read_u32(DATA + 4).unwrap(), 7);
+            }
+        }
+    }
+}
+
 /// addiu/ori/addi and the register ALU, including the Allegrex max/min and
 /// the immediates that zero-extend where the interpreter says they do.
 const ARITHMETIC: &[u32] = &[

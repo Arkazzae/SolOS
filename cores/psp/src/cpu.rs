@@ -203,16 +203,12 @@ impl Cpu {
         self.reservation = None;
     }
 
-    /// A JIT block runs `step`'s stale check once at its start: writes the block
-    /// itself performs are refreshed by `refresh_reservation` at its end, exactly
-    /// as `step` refreshes after each instruction (no host write can land in
-    /// between — blocks never call the kernel).
+    /// External writes invalidate a reservation between instruction batches.
     pub fn reservation_stale(&self, generation: u64) -> bool {
         self.reservation.is_some_and(|pending| pending != generation)
     }
 
-    /// `step`'s end-of-instruction protocol for a whole block: a pending
-    /// reservation follows the block's writes to their final generation.
+    /// A pending reservation follows guest stores to their final generation.
     pub fn refresh_reservation(&mut self, generation: u64) {
         if self.reservation.is_some() {
             self.reservation = Some(generation);
@@ -234,25 +230,32 @@ impl Cpu {
     /// destination. SYSCALL/BREAK are successful steps reported to the host.
     #[inline(always)]
     pub fn step(&mut self, memory: &mut Memory) -> Result<StepOutcome, CpuError> {
-        if self
-            .reservation
-            .is_some_and(|generation| generation != memory.write_generation())
-        {
-            self.clear_reservation();
-        }
+        self.begin_batch(memory);
         let result = self.step_instruction(memory);
-        if result.is_err() {
-            self.clear_reservation();
-        } else if self.reservation.is_some() {
-            self.reservation = Some(memory.write_generation());
-        }
+        self.end_batch(memory, result.is_err());
         result
     }
 
-    #[inline(always)]
-    fn step_instruction(&mut self, memory: &mut Memory) -> Result<StepOutcome, CpuError> {
-        // Registers are public for debuggers, but $zero still always reads 0.
+    /// Only guest instructions can write memory until `end_batch`. The kernel,
+    /// GE and host all run outside this interval.
+    pub(crate) fn begin_batch(&mut self, memory: &Memory) {
+        // A debugger can write the register file between batches.
         self.r[0] = 0;
+        if self.reservation_stale(memory.write_generation()) {
+            self.clear_reservation();
+        }
+    }
+
+    pub(crate) fn end_batch(&mut self, memory: &Memory, fault: bool) {
+        if fault {
+            self.clear_reservation();
+        } else {
+            self.refresh_reservation(memory.write_generation());
+        }
+    }
+
+    #[inline(always)]
+    pub(crate) fn step_instruction(&mut self, memory: &mut Memory) -> Result<StepOutcome, CpuError> {
         let instruction = read_word(memory, self.pc)?;
         let opcode = instruction >> 26;
         let rs = ((instruction >> 21) & 31) as usize;
@@ -580,7 +583,9 @@ impl Cpu {
                     .into());
                 }
                 memory.check_range(address, 4)?;
-                let success = self.reservation == Some(memory.write_generation());
+                // Guest stores preserve Allegrex's LL bit. External writes
+                // were checked at the start of this batch.
+                let success = self.reservation.is_some();
                 if success {
                     memory.write_u32(address, b)?;
                 }

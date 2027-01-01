@@ -455,6 +455,52 @@ mod tests {
     }
 
     #[test]
+    fn texture_cache_tracks_texels_beyond_the_last_stride() {
+        // An 8x8 level with a stride of four pixels has overlapping rows.
+        // Change just the last texel's red channel (or its palette index or DXT endpoint).
+        for (format, swizzled, offset, value, red) in [
+            (3, 0, 35 * 4, 255, 255),     // 8888
+            (3, 1, 128 + 7 * 16 + 12, 255, 255),
+            (4, 0, 7 * 2 + 3, 0x10, 255), // CLUT4, high nibble
+            (8, 0, 2 * 8 + 5, 0xf8, 248), // DXT1
+            (10, 0, 2 * 16 + 5, 0xf8, 248), // DXT5
+        ] {
+            let (mut ge, mut ram) = setup();
+            ge.registers[0x1e] = 1;
+            ge.registers[0xa0] = 0x801000;
+            ge.registers[0xa8] = 0x80004;
+            ge.registers[0xb8] = 0x0303;
+            ge.registers[0xc2] = swizzled;
+            ge.registers[0xc3] = format;
+            ge.registers[0xc5] = 0xff03;
+            ge.clut[4] = 255;
+            let mut recorder = ge.scene.as_ref().unwrap().lock().unwrap();
+            let mut image = |ram: &Memory| recorder.texture(&ge, ram, true).unwrap().unwrap();
+            let first = image(&ram);
+            ram.write_u8(0x0880_1000 + offset, value).unwrap();
+            let changed = image(&ram);
+            assert_eq!(first.rgba[63 * 4], 0);
+            assert_eq!(changed.rgba[63 * 4], red, "format {format}, swizzled {swizzled}");
+            assert!(Arc::ptr_eq(&changed, &image(&ram)));
+        }
+    }
+
+    #[test]
+    fn texture_cache_ignores_padding_after_the_last_row() {
+        let (mut ge, mut ram) = setup();
+        ge.registers[0x1e] = 1;
+        ge.registers[0xa0] = 0x801000;
+        ge.registers[0xa8] = 0x80010;
+        ge.registers[0xb8] = 0x0102; // 4x2 RGBA pixels, stride 16
+        ge.registers[0xc3] = 3;
+        let mut recorder = ge.scene.as_ref().unwrap().lock().unwrap();
+        let mut image = |ram: &Memory| recorder.texture(&ge, ram, true).unwrap().unwrap();
+        let first = image(&ram);
+        ram.write_u8(0x0880_1000 + (16 + 4) * 4, 255).unwrap();
+        assert!(Arc::ptr_eq(&first, &image(&ram)));
+    }
+
+    #[test]
     fn palette_cache_tracks_only_addressable_entries_and_rechecks_texture_memory() {
         let (mut ge, mut ram) = setup();
         ge.registers[0x1e] = 1;

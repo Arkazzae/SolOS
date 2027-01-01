@@ -4051,16 +4051,22 @@ impl<'a> Texture<'a> {
     /// None when the level is invalid or its bytes are not plain, whole ones (the GPU path
     /// decodes only what it can read as a block, in one pass).
     fn store_span<'m>(&self, memory: &'m Memory, level: usize) -> Option<(&'m [u8], usize, usize)> {
-        let (_, stride, _width, height) = self.level(level).ok()?;
+        let (_, stride, width, height) = self.level(level).ok()?;
         let (ram, start) = self.stores[level]?;
         let bytes = memory.plain_bytes(ram);
+        // Stride separates row starts. Rows can overlap, or the last one may
+        // end before its padding. Include through the bottom-right texel,
+        // using the same block and tile layout as `texel`.
+        let y = height as usize - 1;
+        let width = width as usize;
         let span = if self.format >= 8 {
             let block_size = if self.format == 8 { 8 } else { 16 };
-            (height as usize).div_ceil(4) * stride.div_ceil(4) * block_size
-        } else if self.swizzled {
-            (height as usize).div_ceil(8) * self.layouts[level].1?
+            (y / 4 * stride.div_ceil(4) + width.div_ceil(4)) * block_size
+        } else if let Some(tile_row) = self.layouts[level].1 {
+            let last = (width * self.bits).div_ceil(8) - 1;
+            (y / 8) * tile_row + (last / 16) * 128 + (y % 8) * 16 + last % 16 + 1
         } else {
-            height as usize * self.layouts[level].0
+            y * self.layouts[level].0 + (width * self.bits).div_ceil(8)
         };
         bytes.get(start..start + span)?;
         Some((bytes, start, span))

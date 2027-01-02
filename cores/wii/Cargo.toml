@@ -1,0 +1,12 @@
+[package]
+name = "wii"
+version = "0.1.0"
+edition = "2024"
+description = "Wii PowerPC homebrew interpreter for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+crc32fast = "1"
+retro = { path = "../../shared/retro" }
+savestate = { path = "../../shared/savestate" }

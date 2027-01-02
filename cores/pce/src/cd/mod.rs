@@ -9,6 +9,7 @@ mod tests;
 use adpcm::Adpcm;
 pub(super) use boot::boot_card;
 use savestate::state;
+use std::ops::Deref;
 use std::sync::Arc;
 
 const SECTOR: usize = 2048;
@@ -237,7 +238,7 @@ impl Bus {
 
 #[derive(Clone)]
 pub(super) struct Drive {
-    image: Arc<[u8]>,
+    image: Arc<dyn Deref<Target = [u8]> + Send + Sync>,
     ram: Vec<u8>,
     pub(super) backup: Vec<u8>,
     unlocked: bool,
@@ -253,7 +254,7 @@ state!(Drive { ram, backup, unlocked, bus, adpcm, dma, dma_clocks });
 const DMA_CLOCKS: u32 = 96;
 
 impl Drive {
-    pub(super) fn new(image: Arc<[u8]>) -> Self {
+    pub(super) fn new(image: Arc<dyn Deref<Target = [u8]> + Send + Sync>) -> Self {
         Self {
             image,
             ram: vec![0; 256 * 1024],

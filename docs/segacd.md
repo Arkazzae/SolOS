@@ -4,7 +4,8 @@
 or SCD with 2048-byte sectors, or a raw BIN or IMG with 2352-byte sectors.
 The first user data must begin with `SEGADISCSYSTEM`. The library accepts
 bytes through `segacd::SegaCd::new` and implements `retro::Machine`.
-It opens no files and needs no external BIOS.
+It opens no files and needs no external BIOS. Use `SegaCd::with_track`
+to transfer ownership of a buffer or file mapping without copying the data.
 
 ## Try it
 

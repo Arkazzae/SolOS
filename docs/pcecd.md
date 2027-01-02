@@ -10,6 +10,9 @@ shared with the cartridge core. An [original boot program](../cores/pce/src/cd/b
 takes the place of a System Card for the small set of services below. It runs on the
 emulated CPU and reads the program through the CD registers. No firmware file is needed.
 
+The `Pce::with_cd_track` constructor takes ownership of a byte buffer or
+read-only file mapping and shares it with the drive across resets and restores.
+
 ## Run the diagnostic
 
 From the workspace root with Node 22.18 or later, generate a four-sector homebrew image

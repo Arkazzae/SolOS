@@ -453,8 +453,14 @@ impl Pce {
     /// A single MODE1/2048 data track. The original boot code in this core
     /// supports homebrew using the IPL header and direct CD register access.
     pub fn new_cd(image: &[u8]) -> Result<Self, String> {
-        let cart = cd::boot_card(image)?;
-        let board = Board { cd: Some(Box::new(cd::Drive::new(image.into()))), ..Board::new(false) };
+        Self::with_cd_track(image.to_vec())
+    }
+
+    /// Share the immutable host buffer or file mapping with every restored drive.
+    pub fn with_cd_track(image: impl std::ops::Deref<Target = [u8]> + Send + Sync + 'static) -> Result<Self, String> {
+        let cart = cd::boot_card(&image)?;
+        let drive = cd::Drive::new(std::sync::Arc::new(image));
+        let board = Board { cd: Some(Box::new(drive)), ..Board::new(false) };
         Ok(Self::with_hardware(Hardware::on_board(cart, Region::Japan, board)))
     }
 

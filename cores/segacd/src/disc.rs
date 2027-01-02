@@ -1,12 +1,13 @@
 //! Single data track with a Mega-CD system area. Only the data portion
 //! of a sector is visible to the high-level CD-ROM services.
+use std::ops::Deref;
 use std::sync::Arc;
 
 pub const BLOCK: usize = 2048;
 
 #[derive(Clone)]
 pub struct Disc {
-    bytes: Arc<[u8]>,
+    bytes: Arc<dyn Deref<Target = [u8]> + Send + Sync>,
     stride: usize,
     offset: usize,
     pub sectors: u32,
@@ -20,7 +21,8 @@ pub fn fingerprint(data: &[u8]) -> u64 {
 }
 
 impl Disc {
-    pub fn parse(image: &[u8]) -> Result<Self, String> {
+    pub fn parse(track: impl Deref<Target = [u8]> + Send + Sync + 'static) -> Result<Self, String> {
+        let image = &*track;
         let offset = [0, 16, 24]
             .into_iter()
             .find(|&n| image.get(n..n + 14) == Some(b"SEGADISCSYSTEM"))
@@ -31,11 +33,11 @@ impl Disc {
             return Err("invalid length for a Sega CD data track".into());
         }
         Ok(Self {
-            bytes: Arc::from(image),
             stride,
             offset,
             sectors: sectors as u32,
             id: fingerprint(image),
+            bytes: Arc::new(track),
         })
     }
 

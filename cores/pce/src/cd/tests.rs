@@ -3,7 +3,7 @@ use crate::{Error, Pce};
 
 fn drive() -> Drive {
     let image = (0..3 * SECTOR).map(|i| (i / SECTOR + i * 31) as u8).collect::<Vec<_>>();
-    Drive::new(image.into())
+    Drive::new(Arc::new(image))
 }
 
 fn send(drive: &mut Drive, packet: &[u8]) {

@@ -68,6 +68,11 @@ fn controller(input: u32) -> u16 {
 
 impl SegaCd {
     pub fn new(image: &[u8]) -> Result<Self, String> {
+        Self::with_track(image.to_vec())
+    }
+
+    /// Keep a host buffer or a read-only mapping alive across resets and restores.
+    pub fn with_track(image: impl std::ops::Deref<Target = [u8]> + Send + Sync + 'static) -> Result<Self, String> {
         let mut hw = Main::new(Disc::parse(image)?);
         boot::install(&mut hw)?;
         // H40 Mode 5 with a two-byte increment at the IP handoff.

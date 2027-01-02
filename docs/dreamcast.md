@@ -5,6 +5,10 @@ boots the executable named by IP.BIN with built-in BIOS services. It emulates
 the SH-4, Holly, PowerVR2, AICA and Maple. It mixes the voices sent directly
 to the output. DSP effects are missing. Expect slow scenes and audio gaps.
 
+The PowerVR2 YUV converter accepts 4:2:0 and 4:2:2 macroblocks through
+channel 2 DMA and SH-4 store queues. It writes packed UYVY textures to video
+RAM and signals completion when the last block arrives.
+
 ## Games
 
 On the console, put an unpacked GD-ROM CHD in `games/dc/` or add it through
@@ -33,9 +37,10 @@ can import and export the complete card as a `.vmu` file. **Quick Resume and
 manual states restore the VMU too.** Loading an older state rolls back later
 in-game saves. To use a newly imported VMU, start the game from boot.
 
-Snapshots include the pending graphics commands, audio voices, timers, memory
-and controller devices. Keep the same disc available. The loader checks the
-format version, checksum and disc identifiers before replacing the machine.
+Snapshots include pending graphics commands, partial YUV transfers, audio
+voices, timers, memory and controller devices. Older snapshots still load.
+Keep the same disc available. The loader checks the format version,
+checksum and disc identifiers before replacing the machine.
 
 ## Checks
 

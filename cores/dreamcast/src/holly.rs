@@ -9,6 +9,7 @@ use std::collections::HashMap;
 pub const NRM_VBLANK_IN: u32 = 1 << 3;
 pub const NRM_VBLANK_OUT: u32 = 1 << 4;
 pub const NRM_HBLANK: u32 = 1 << 5;
+pub const NRM_YUV: u32 = 1 << 6;
 
 const ISTNRM: u32 = 0x005F_6900;
 const ISTEXT: u32 = 0x005F_6904;
@@ -19,6 +20,9 @@ const SPG_LOAD: u32 = 0x005F_80D8;
 const SPG_STATUS: u32 = 0x005F_810C;
 const PVR_ID: u32 = 0x005F_8000;
 const PVR_REVISION: u32 = 0x005F_8004;
+pub(crate) const YUV_BASE: u32 = 0x005F_8148;
+pub(crate) const YUV_CTRL: u32 = 0x005F_814C;
+pub(crate) const YUV_COUNT: u32 = 0x005F_8150;
 const SB_SBREV: u32 = 0x005F_689C;
 
 #[derive(Clone, Debug)]
@@ -161,6 +165,7 @@ impl Holly {
             0x005F_6910..=0x005F_6938 if (at & 0xF) < 12 => self.iml[((at - 0x005F_6910) >> 4) as usize][((at & 0xF) >> 2) as usize],
             PVR_ID => 0x17FD_11DB,
             PVR_REVISION => 0x0000_0011,
+            YUV_BASE | YUV_CTRL | YUV_COUNT => self.reg(at),
             SB_SBREV => 0x0B,
             SPG_STATUS => {
                 let vint = self.regs[&SPG_VBLANK_INT];
@@ -185,7 +190,11 @@ impl Holly {
             0x005F_6910..=0x005F_6938 if (at & 0xF) < 12 => {
                 self.iml[((at - 0x005F_6910) >> 4) as usize][((at & 0xF) >> 2) as usize] = value;
             }
-            PVR_ID | PVR_REVISION | SB_SBREV | SPG_STATUS => {}
+            PVR_ID | PVR_REVISION | SB_SBREV | SPG_STATUS | YUV_COUNT => {}
+            YUV_BASE | YUV_CTRL => {
+                self.set_reg(at, if at == YUV_BASE { value & 0x00FF_FFF8 } else { value });
+                self.set_reg(YUV_COUNT, 0);
+            }
             _ => {
                 self.regs.insert(at, value);
                 if at == SPG_LOAD {

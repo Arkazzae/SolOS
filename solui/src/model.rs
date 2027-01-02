@@ -45,7 +45,7 @@ const fn system(
 }
 
 /// The consoles the game host runs (host/src/core.rs CONSOLES), in their order.
-pub static SYSTEMS: [System; 25] = [
+pub static SYSTEMS: [System; 28] = [
     system("nes", "NES", "NES", "Ośmiobitowy Pionier", "Tu wszystko się zaczęło.", 0x964944, (256, 240), 288.0),
     system("snes", "SNES", "SNES", "Król 16 Bitów", "Złota era kartridży.", 0x715293, (256, 224), 152.0),
     system("md", "Mega Drive", "MD", "Błękitna Błyskawica", "Szybkość ponad wszystko.", 0x116b98, (320, 224), 288.0),
@@ -123,6 +123,21 @@ pub static SYSTEMS: [System; 25] = [
         tables: false,
         ..system("pcecd", "PC Engine CD", "PCE CD", "Płyty dla PC Engine", "Ścieżki danych CD-ROM².", 0x984031, (256, 240), 216.0)
     },
+    System {
+        partial: true,
+        tables: false,
+        ..system("neogeo", "Neo Geo", "NG", "Salon gier w domu", "Kartridże Neo Geo AES w formacie NEO.", 0x826326, (320, 224), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("a7800", "Atari 7800", "7800", "Dwa przyciski akcji", "Kartridże ProSystem w standardzie NTSC.", 0x6c5058, (320, 240), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("lynx", "Atari Lynx", "Lynx", "Kolorowy ekran Atari", "Programy BLL z nagłówkiem BS93.", 0x405686, (160, 102), 216.0)
+    },
     // A cartridge's picture is its box: 160x205.
     System {
         tables: false,
@@ -141,7 +156,7 @@ pub fn supports_states(sys: &str) -> bool {
 
 /// Each console's mark, the chip on its covers (solui's marks: its logo in one colour, white, cut down to what
 /// reads that small): the size it is drawn at, its file twice that.
-const MARKS: [(&str, (u16, u16)); 25] = [
+const MARKS: [(&str, (u16, u16)); 28] = [
     ("nes", (83, 20)),
     ("snes", (83, 14)),
     ("md", (81, 18)),
@@ -166,6 +181,9 @@ const MARKS: [(&str, (u16, u16)); 25] = [
     ("segacd", (80, 20)),
     ("mars", (80, 20)),
     ("pcecd", (80, 20)),
+    ("neogeo", (80, 20)),
+    ("a7800", (80, 20)),
+    ("lynx", (80, 20)),
     ("pico8", (78, 14)),
 ];
 

@@ -53,6 +53,10 @@ pub trait Core {
     fn frame_hz(&self) -> u32 {
         60
     }
+    /// Preserve fractional rates when distributing frames across display refreshes.
+    fn frame_rate(&self) -> f64 {
+        f64::from(self.frame_hz())
+    }
     /// Runs a frame with these buttons held (Input::pad's bits).
     fn run_frame(&mut self, pad: u32);
     /// Return false to poll input again before finishing an expensive field.
@@ -186,8 +190,8 @@ fn local_unix_time() -> u64 {
 }
 
 /// The consoles the host runs, by their ids.
-pub const CONSOLES: [&str; 25] =
-    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "ps2", "psp", "n64", "pce", "saturn", "gamecube", "xbox", "dc", "sg1000", "sgx", "a2600", "segacd", "mars", "pcecd", "pico8"];
+pub const CONSOLES: [&str; 28] =
+    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "ps2", "psp", "n64", "pce", "saturn", "gamecube", "xbox", "dc", "sg1000", "sgx", "a2600", "segacd", "mars", "pcecd", "neogeo", "a7800", "lynx", "pico8"];
 
 /// A core for a console, by its id, with its game's file: a cartridge read
 /// whole, a disc's image (hundreds of MB) as the game reads its sectors;
@@ -217,6 +221,15 @@ pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
     if sys == "nds" {
         return Ok(Box::new(Nds::open(path)?));
     }
+    // A mislabeled DVD should fail before allocating the entire file.
+    let limit = match sys {
+        "segacd" => Some(450_000 * 2352),
+        "pcecd" => Some(449_849 * 2048),
+        _ => None,
+    };
+    if let Some(max) = limit && path.metadata().is_ok_and(|m| m.len() > max) {
+        return Err(format!("{}: too large for a {sys} data track", path.display()));
+    }
     let (rom, game) = cartridge(sys, path)?;
     let rom = rom.as_slice();
     Ok(match sys {
@@ -232,6 +245,9 @@ pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
         "md" => Box::new(Md(md::Md::new(rom).map_err(|e| e.to_string())?)),
         "segacd" => Box::new(standard::Console(Box::new(segacd::SegaCd::new(rom)?))),
         "mars" => Box::new(standard::Console(Box::new(mars::Mars::new(rom)?))),
+        "neogeo" => Box::new(standard::Console(Box::new(neogeo::NeoGeo::new(rom)?))),
+        "a7800" => Box::new(standard::Console(Box::new(a7800::A7800::new(rom)?))),
+        "lynx" => Box::new(standard::Console(Box::new(lynx::Lynx::new(rom)?))),
         "a2600" => Box::new(atari::Atari::new(rom)?),
         "sg1000" => Box::new(Sms(sms::Sms::new(rom, sms::System::Sg1000).map_err(|e| e.to_string())?)),
         "sgx" => Box::new(Pce(pce::Pce::new_sgx(rom).map_err(|e| e.to_string())?)),

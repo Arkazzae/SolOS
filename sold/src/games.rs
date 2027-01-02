@@ -29,7 +29,7 @@ pub fn mounted_root() -> Result<PathBuf, String> {
 /// A PICO-8 cartridge has two extensions, .p8.png (a plain .png is none). A
 /// console's own extension is first: the Game Boys read each other's files,
 /// and an upload goes to the console it is the first of (web.rs).
-pub const CONSOLES: [(&str, &[&str], &[&str]); 25] = [
+pub const CONSOLES: [(&str, &[&str], &[&str]); 28] = [
     ("nes", &["nes", "famicom"], &["nes"]),
     ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "megadrive", "genesis"], &["md", "gen", "smd", "bin"]),
@@ -54,6 +54,9 @@ pub const CONSOLES: [(&str, &[&str], &[&str]); 25] = [
     ("segacd", &["segacd", "mega-cd", "megacd", "sega-cd"], &["scd", "iso", "bin", "img"]),
     ("mars", &["mars", "32x", "sega32x"], &["32x", "bin"]),
     ("pcecd", &["pcecd", "pcenginecd", "tgcd", "pce-cd"], &["pcecd", "iso"]),
+    ("neogeo", &["neogeo", "neo-geo", "aes"], &["neo"]),
+    ("a7800", &["a7800", "atari7800", "atari-7800"], &["a78"]),
+    ("lynx", &["lynx", "atarilynx", "atari-lynx"], &["lyx", "o"]),
     ("pico8", &["pico8", "pico-8", "p8"], &["p8.png", "p8"]),
 ];
 
@@ -112,6 +115,9 @@ const NAMES: [(&str, &str); CONSOLES.len()] = [
     ("segacd", "Sega CD"),
     ("mars", "Sega 32X"),
     ("pcecd", "PC Engine CD"),
+    ("neogeo", "Neo Geo"),
+    ("a7800", "Atari 7800"),
+    ("lynx", "Atari Lynx"),
     ("pico8", "PICO-8"),
 ];
 
@@ -372,7 +378,7 @@ mod tests {
         let dirs = fs::read_dir(&games).unwrap().flatten().filter(|e| e.path().is_dir());
         let mut dirs: Vec<String> = dirs.map(|e| e.file_name().into_string().unwrap()).collect();
         dirs.sort();
-        assert_eq!(dirs, ["a2600", "dc", "gamecube", "gb", "gba", "gbc", "gg", "mars", "megadrive", "n64", "nds", "nes", "pce", "pcecd", "pico8", "ps2", "psp", "psx", "saturn", "segacd", "sg1000", "sgx", "sms", "snes", "xbox"]);
+        assert_eq!(dirs, ["a2600", "a7800", "dc", "gamecube", "gb", "gba", "gbc", "gg", "lynx", "mars", "megadrive", "n64", "nds", "neogeo", "nes", "pce", "pcecd", "pico8", "ps2", "psp", "psx", "saturn", "segacd", "sg1000", "sgx", "sms", "snes", "xbox"]);
         let guide = fs::read_to_string(games.join(GUIDE)).unwrap();
         assert!(guide.contains("\n  nds       Nintendo DS           .nds .srl\n"), "{guide}");
         assert!(guide.contains("\n  psp       PlayStation Portable  .iso\n"), "{guide}");

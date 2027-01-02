@@ -83,6 +83,12 @@ const CONSOLES = [
     epic: 'Dwa procesory SH-2', tagline: 'Kartridże rozszerzenia 32X.', hue: '#774b8b', mark: [80, 20], res: [320, 224], tile: 216, status: 'active', partial: true, tables: false },
   { id: 'pcecd', folders: ['pcecd', 'pcenginecd', 'tgcd', 'pce-cd'], exts: ['pcecd', 'iso'], name: 'PC Engine CD', short: 'PCE CD',
     epic: 'Płyty dla PC Engine', tagline: 'Ścieżki danych CD-ROM².', hue: '#984031', mark: [80, 20], res: [256, 240], tile: 216, status: 'active', partial: true, tables: false },
+  { id: 'neogeo', folders: ['neogeo', 'neo-geo', 'aes'], exts: ['neo'], name: 'Neo Geo', short: 'NG',
+    epic: 'Salon gier w domu', tagline: 'Kartridże Neo Geo AES w formacie NEO.', hue: '#826326', mark: [80, 20], res: [320, 224], tile: 216, status: 'active', partial: true, tables: false },
+  { id: 'a7800', folders: ['a7800', 'atari7800', 'atari-7800'], exts: ['a78'], name: 'Atari 7800', short: '7800',
+    epic: 'Dwa przyciski akcji', tagline: 'Kartridże ProSystem w standardzie NTSC.', hue: '#6c5058', mark: [80, 20], res: [320, 240], tile: 216, status: 'active', partial: true, tables: false },
+  { id: 'lynx', folders: ['lynx', 'atarilynx', 'atari-lynx'], exts: ['lyx', 'o'], name: 'Atari Lynx', short: 'Lynx',
+    epic: 'Kolorowy ekran Atari', tagline: 'Programy BLL z nagłówkiem BS93.', hue: '#405686', mark: [80, 20], res: [160, 102], tile: 216, status: 'active', partial: true, tables: false },
   { id: 'pico8', folders: ['pico8', 'pico-8', 'p8'], exts: ['p8.png', 'p8'], name: 'PICO-8', short: 'P8',
     epic: 'Fantazyjna Konsola', tagline: '128 na 128 pikseli i szesnaście kolorów.', hue: '#8f4869', mark: [78, 14], res: [128, 128], tile: 276, status: 'active', tables: false },
 ];

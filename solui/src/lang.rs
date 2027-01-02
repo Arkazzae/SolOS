@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 872] = [
+pub static EN: [(&str, &str); 878] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -105,6 +105,7 @@ pub static EN: [(&str, &str); 872] = [
     ("Dwa procesory", "Twin Processors"),
     ("Dwa procesory SH-2", "Twin SH-2 processors"),
     ("Dwa przyciski", "Two buttons"),
+    ("Dwa przyciski akcji", "Twin fire buttons"),
     ("Dwa różne zapisy", "Two different saves"),
     ("Dwie warstwy obrazu", "Dual video chips"),
     ("Dysk SOL jest w komputerze", "The SOL drive is on the computer"),
@@ -220,6 +221,8 @@ pub static EN: [(&str, &str); 872] = [
     ("Karta VMU", "VMU card"),
     ("Karta nie trafiła do komputera", "The card did not reach the computer"),
     ("Kartridże Atari VCS.", "Atari VCS cartridges."),
+    ("Kartridże Neo Geo AES w formacie NEO.", "Neo Geo AES cartridges in NEO format."),
+    ("Kartridże ProSystem w standardzie NTSC.", "NTSC ProSystem cartridges."),
     ("Kartridże rozszerzenia 32X.", "32X expansion cartridges."),
     ("Karty HuCard dla SuperGrafx.", "SuperGrafx HuCards."),
     ("Kartę wyjmuj tylko po wyłączeniu. W uśpieniu konsola nadal z niej korzysta.", "Take the card out only when switched off. Asleep, the console still uses it."),
@@ -240,6 +243,7 @@ pub static EN: [(&str, &str); 872] = [
     ("Kolor konsoli", "Console's colour"),
     ("Kolor konsoli: w menu tej, którą wybierasz, w grze tej, w którą grasz.", "Console's colour: in the menus the one you choose, in a game the one you play."),
     ("Kolor trafił do kieszeni.", "Colour comes to the pocket."),
+    ("Kolorowy ekran Atari", "Atari in colour"),
     ("Kolorowy ekran, zanim to było normą.", "A colour screen before it was the norm."),
     ("Kompilacja", "Compilation"),
     ("Komputer albo telefon w tej samej sieci: {0}.", "A computer or phone on the same network: {0}."),
@@ -459,6 +463,7 @@ pub static EN: [(&str, &str); 872] = [
     ("Profil {0}", "Profile {0}"),
     ("Profil: {0}", "Profile: {0}"),
     ("Profile", "Profiles"),
+    ("Programy BLL z nagłówkiem BS93.", "BLL homebrew with a BS93 header."),
     ("Proporcje", "Aspect ratio"),
     ("Przed wyjściem zapisz grę w jej menu.", "Save in the game’s own menu before you quit."),
     ("Przeglądaj", "Browse"),
@@ -507,6 +512,7 @@ pub static EN: [(&str, &str); 872] = [
     ("Rozumiem", "Got it"),
     ("Rozłączysz go w WebUI, w zakładce Konsola", "Unlink it in the WebUI, on the Console tab"),
     ("Równe piksele", "Even pixels"),
+    ("Salon gier w domu", "The arcade at home"),
     ("Sekcja", "Section"),
     ("Sekcje", "Sections"),
     ("Shift", "Shift"),

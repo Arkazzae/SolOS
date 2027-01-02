@@ -17,7 +17,7 @@ use crate::model::{self, Catalog, SYSTEMS};
 
 /// Each console's folder (the setup's tree, first) and the other names
 /// people give it: the emulators' Pi has psx.
-const FOLDERS: [(&str, &[&str]); 25] = [
+const FOLDERS: [(&str, &[&str]); 28] = [
     ("nes", &["nes", "famicom"]),
     ("snes", &["snes", "sfc", "superfamicom"]),
     ("md", &["md", "megadrive", "genesis"]),
@@ -42,6 +42,9 @@ const FOLDERS: [(&str, &[&str]); 25] = [
     ("segacd", &["segacd", "mega-cd", "megacd", "sega-cd"]),
     ("mars", &["mars", "32x", "sega32x"]),
     ("pcecd", &["pcecd", "pcenginecd", "tgcd", "pce-cd"]),
+    ("neogeo", &["neogeo", "neo-geo", "aes"]),
+    ("a7800", &["a7800", "atari7800", "atari-7800"]),
+    ("lynx", &["lynx", "atarilynx", "atari-lynx"]),
     ("pico8", &["pico8", "pico-8", "p8"]),
 ];
 
@@ -66,7 +69,7 @@ pub fn card_folders() -> (Vec<String>, bool) {
 /// The files a console's games come in, its own first; a disc's .bin tracks
 /// are not games, its .cue is. A cartridge's game may also be in an archive
 /// (is_archive).
-const EXTENSIONS: [(&str, &[&str]); 25] = [
+const EXTENSIONS: [(&str, &[&str]); 28] = [
     ("nes", &["nes"]),
     ("snes", &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "gen", "smd", "bin"]),
@@ -91,6 +94,9 @@ const EXTENSIONS: [(&str, &[&str]); 25] = [
     ("segacd", &["scd", "iso", "bin", "img"]),
     ("mars", &["32x", "bin"]),
     ("pcecd", &["pcecd", "iso"]),
+    ("neogeo", &["neo"]),
+    ("a7800", &["a78"]),
+    ("lynx", &["lyx", "o"]),
     // A cartridge has two extensions: Celeste.p8.png (a plain .png is none).
     ("pico8", &["p8.png", "p8"]),
 ];

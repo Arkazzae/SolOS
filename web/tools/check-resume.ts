@@ -1,12 +1,17 @@
 // Run the browser diagnostics through solhost, or write a portable test set for a board.
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Machine } from '../src/engine/core.ts';
 import { segacd } from './segacd.ts';
 import { mars } from './mars.ts';
 import { pcecd } from './pcecd.ts';
+import { neogeo } from './neogeo.ts';
+import { a7800 } from './a7800.ts';
+import { lynx } from './lynx.ts';
 import { huCard } from './hucard.ts';
 import * as images from './resume-images.ts';
 
@@ -37,10 +42,42 @@ function dreamcastChd() {
   return chd;
 }
 
-function prepare(dir: string) {
+// Run the same number of frames without a restart in WebAssembly.
+// The native host opens a fresh process for each of the three runs.
+// Keep just the digests so the set still fits a board's temporary disk.
+async function references(dir: string, modulePath: string, carts: Map<string, Uint8Array>) {
+  const count = Number(process.env.FRAMES ?? 12);
+  if (!Number.isSafeInteger(count) || count < 3) throw new Error('need at least three frames');
+  const wasm = await WebAssembly.compile(readFileSync(modulePath));
+  const folder = join(dir, 'reference');
+  mkdirSync(folder);
+  writeFileSync(join(folder, 'frames'), String(count));
+  for (const [id, image] of carts) {
+    const machine = await Machine.load(wasm);
+    machine.open(id, image);
+    try {
+      for (let frame = 1; frame <= count * 2; frame++) {
+        machine.runFrame([]);
+        if (![2, count, 2 + count, 2 * count].includes(frame)) continue;
+        const state = machine.saveState();
+        if (!state.length) throw new Error(id + ' produced an empty snapshot');
+        writeFileSync(join(folder, id + '-' + frame), createHash('sha256').update(state).digest('hex'));
+      }
+    } finally {
+      machine.close();
+    }
+  }
+}
+
+async function prepare(dir: string) {
+  const carts = new Map<string, Uint8Array>();
+  const deterministic: readonly string[] = [
+    'sg1000', 'sgx', 'a2600', 'segacd', 'mars', 'pcecd', 'neogeo', 'a7800', 'lynx',
+  ];
   function add(id: string, ext: string, bytes: Uint8Array) {
     const file = join(dir, id + '.' + ext);
     writeFileSync(file, bytes, { flag: 'wx' });
+    if (deterministic.includes(id)) carts.set(id, bytes);
   }
   add('ps2', 'elf', images.ps2());
   add('xbox', 'xbe', images.xbox());
@@ -60,6 +97,9 @@ function prepare(dir: string) {
   add('segacd', 'scd', segacd());
   add('mars', '32x', mars());
   add('pcecd', 'pcecd', pcecd());
+  add('neogeo', 'neo', neogeo());
+  add('a7800', 'a78', a7800());
+  add('lynx', 'lyx', lynx());
   add('sgx', 'sgx', huCard(true));
   add('a2600', 'a26', images.atari2600());
   add('pce', 'pce', huCard());
@@ -78,16 +118,20 @@ function prepare(dir: string) {
   add('adapters/sufami', 'rom', bios);
   add('adapters/pack', 'bs', pack);
   add('adapters/bsx', 'rom', bsx);
+  if (process.env.SOLWEB_REFERENCE) {
+    if (carts.size !== deterministic.length) throw new Error('missing reference cartridge');
+    await references(dir, process.env.SOLWEB_REFERENCE, carts);
+  }
 }
 
 if (process.argv.length === 4 && process.argv[2] === '--write') {
   const dir = resolve(process.argv[3]!);
   mkdirSync(dir);
-  prepare(dir);
+  await prepare(dir);
 } else if (process.argv.length === 2) {
   const dir = mkdtempSync(join(tmpdir(), 'sol-images-'));
   try {
-    prepare(dir);
+    await prepare(dir);
     execFileSync('sh', [script, '--fixtures', dir], { stdio: 'inherit' });
   } finally {
     rmSync(dir, { recursive: true, force: true });

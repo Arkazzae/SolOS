@@ -94,6 +94,9 @@ pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, Strin
         "gba" => Box::new(gba::Gba::new(rom)?),
         "segacd" => Box::new(standard::Console(Box::new(segacd::SegaCd::new(rom)?))),
         "mars" => Box::new(standard::Console(Box::new(mars::Mars::new(rom)?))),
+        "neogeo" => Box::new(standard::Console(Box::new(neogeo::NeoGeo::new(rom)?))),
+        "a7800" => Box::new(standard::Console(Box::new(a7800::A7800::new(rom)?))),
+        "lynx" => Box::new(standard::Console(Box::new(lynx::Lynx::new(rom)?))),
         "a2600" => Box::new(atari::Atari::new(rom)?),
         "sg1000" => Box::new(sms::Sms::new(rom, ::sms::System::Sg1000)?),
         "sgx" => Box::new(pce::Pce::new_sgx(rom)?),
@@ -173,7 +176,7 @@ mod tests {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "sgx", "segacd", "mars", "pcecd", "a2600", "pico8"] {
+        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "sgx", "segacd", "mars", "pcecd", "neogeo", "a7800", "lynx", "a2600", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

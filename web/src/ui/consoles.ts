@@ -102,6 +102,18 @@ const IDENTITY: Readonly<Record<SystemId, Identity>> = {
     hue: '#984031',
     epic: { en: 'Discs for PC Engine', pl: 'Płyty dla PC Engine' },
   },
+  neogeo: {
+    hue: '#826326',
+    epic: { en: 'The arcade at home', pl: 'Salon gier w domu' },
+  },
+  a7800: {
+    hue: '#6c5058',
+    epic: { en: 'Twin fire buttons', pl: 'Dwa przyciski akcji' },
+  },
+  lynx: {
+    hue: '#405686',
+    epic: { en: 'Atari in colour', pl: 'Kolorowy ekran Atari' },
+  },
   pico8: {
     hue: '#8f4869',
     epic: { en: 'The Fantasy Console', pl: 'Fantazyjna Konsola' },

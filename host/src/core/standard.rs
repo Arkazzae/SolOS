@@ -18,6 +18,10 @@ impl Core for Console {
         self.0.frame_hz().round() as u32
     }
 
+    fn frame_rate(&self) -> f64 {
+        self.0.frame_hz()
+    }
+
     fn square_aspect(&self) -> f64 {
         1.0
     }

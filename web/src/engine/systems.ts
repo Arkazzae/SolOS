@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'sg1000' | 'sgx' | 'a2600' | 'segacd' | 'mars' | 'pcecd' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'sg1000' | 'sgx' | 'a2600' | 'segacd' | 'mars' | 'pcecd' | 'neogeo' | 'a7800' | 'lynx' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -138,6 +138,18 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     id: 'pcecd', short: 'PCE CD', name: 'PC Engine CD', full: 'NEC PC Engine CD-ROM²', extensions: ['pcecd', 'iso'], players: 4,
     buttons: [[Pad.south, 'II'], [Pad.east, 'I'], [Pad.start, 'Run'], [Pad.select, 'Select']],
   },
+  neogeo: {
+    id: 'neogeo', short: 'NG', name: 'Neo Geo', full: 'SNK Neo Geo AES', extensions: ['neo'], players: 2,
+    buttons: [[Pad.south, 'A'], [Pad.east, 'B'], [Pad.west, 'C'], [Pad.north, 'D'], [Pad.start, 'Start'], [Pad.select, 'Select']],
+  },
+  a7800: {
+    id: 'a7800', short: '7800', name: 'Atari 7800', full: 'Atari 7800 ProSystem', extensions: ['a78'], players: 2,
+    buttons: [[Pad.south, 'Fire 1'], [Pad.east, 'Fire 2'], [Pad.west, 'Pause'], [Pad.start, 'Reset'], [Pad.select, 'Select']],
+  },
+  lynx: {
+    id: 'lynx', short: 'Lynx', name: 'Atari Lynx', full: 'Atari Lynx', extensions: ['lyx', 'o'], players: 1,
+    buttons: [[Pad.south, 'A'], [Pad.east, 'B'], [Pad.l1, 'Option 1'], [Pad.r1, 'Option 2'], [Pad.start, 'Pause']],
+  },
   pico8: {
     id: 'pico8', short: 'PICO-8', name: 'PICO-8', full: 'PICO-8', extensions: ['p8.png', 'p8'], players: 4,
     buttons: [[Pad.south, 'O'], [Pad.east, 'X'], [Pad.start, 'Pause']],
@@ -145,7 +157,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'sg1000', 'sgx', 'a2600', 'segacd', 'mars', 'pcecd', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'sg1000', 'sgx', 'a2600', 'segacd', 'mars', 'pcecd', 'neogeo', 'a7800', 'lynx', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
@@ -262,6 +274,24 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
     // The dump's first word distinguishes the three byte orders, even for mislabeled .n64 files.
     const magic = new DataView(rom.buffer, rom.byteOffset, 4).getUint32(0);
     return [0x80371240, 0x37804012, 0x40123780].includes(magic) ? 'n64' : null;
+  }
+  if (ext === 'neo') {
+    if (rom.length < 4096 || !matchAt(rom, 0, 'NEO\x01')) return null;
+    const sizes = new DataView(rom.buffer, rom.byteOffset, 28);
+    let used = 4096;
+    for (let at = 4; at < 28; at += 4) used += sizes.getUint32(at, true);
+    return used === rom.length && sizes.getUint32(4, true) >= 10 ? 'neogeo' : null;
+  }
+  if (ext === 'a78') {
+    if (!matchAt(rom, 1, 'ATARI7800')) return [4, 8, 16, 32, 48].includes(rom.length / 1024) ? 'a7800' : null;
+    return rom.length > 128 && rom[0]! >= 1 && rom[0]! <= 4 && !(rom[57]! & 1) &&
+      new DataView(rom.buffer, rom.byteOffset, 128).getUint32(49) === rom.length - 128 ? 'a7800' : null;
+  }
+  if (ext === 'lyx' || ext === 'o') {
+    if (rom.length <= 10 || rom[0] !== 0x80 || rom[1] !== 8 || !matchAt(rom, 6, 'BS93')) return null;
+    const bll = new DataView(rom.buffer, rom.byteOffset, 10);
+    const start = bll.getUint16(2);
+    return bll.getUint16(4) === rom.length && start < 0xfc00 && start + rom.length - 10 <= 65536 ? 'lynx' : null;
   }
   if (ext === 'sg') return rom.length > 0 && rom.length <= 48 * 1024 ? 'sg1000' : null;
   if (ext === 'a26') return [2048, 4096, 8192, 16384, 32768].includes(rom.length) ? 'a2600' : null;

@@ -64,23 +64,26 @@ impl Speed {
 
 /// Which refreshes run frames, and how many: a console at `hz` frames a second on a 60 Hz display.
 pub struct Pace {
-    hz: u32,
+    milli_hz: u32,
     phase: u32,
 }
 
 impl Pace {
     /// Its first refresh runs a frame.
-    pub fn new(hz: u32) -> Pace {
-        let hz = hz.clamp(1, 60);
-        Pace { hz, phase: 60 - hz }
+    pub fn new(hz: impl Into<f64>) -> Pace {
+        // WonderSwan's 12,000/159 Hz can require two complete frames
+        // per refresh. Keep the fractional part without accumulating
+        // floating point error, including on long sessions.
+        let milli_hz = (hz.into() * 1000.0).round().clamp(1000.0, 120_000.0) as u32;
+        Pace { milli_hz, phase: 60_000u32.saturating_sub(milli_hz) }
     }
 
     /// The frames due this refresh at `speed`. Those a refresh had no time for are not owed.
     pub fn due(&mut self, speed: Speed) -> u32 {
-        self.phase += self.hz * speed.times();
-        let n = self.phase / 60;
-        self.phase %= 60;
-        n
+        self.phase += self.milli_hz * speed.times();
+        let n = self.phase / 60_000;
+        self.phase %= 60_000;
+        n.min(MOST)
     }
 }
 
@@ -167,6 +170,15 @@ mod tests {
     fn at_its_own_speed_a_60_hz_console_runs_a_frame_each_refresh_and_a_50_hz_one_five_in_six() {
         assert_eq!(refreshes(&mut Pace::new(60), Speed::Normal, 6), [1; 6]);
         assert_eq!(refreshes(&mut Pace::new(50), Speed::Normal, 6), [1, 0, 1, 1, 1, 1]);
+    }
+
+    #[test]
+    fn wonderswan_can_run_two_frames_in_one_refresh() {
+        let rate = 12_000.0 / 159.0;
+        let due = refreshes(&mut Pace::new(rate), Speed::Normal, 4770);
+        assert!(due.iter().all(|n| (1..=2).contains(n)));
+        assert_eq!(due.iter().sum::<u32>(), 6000);
+        assert_eq!(refreshes(&mut Pace::new(rate), Speed::Unlimited, 3), [MOST; 3]);
     }
 
     #[test]

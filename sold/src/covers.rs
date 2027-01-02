@@ -57,6 +57,9 @@ const SYSTEMS: &[(&str, &str)] = &[
     ("segacd", "Sega - Mega-CD - Sega CD"),
     ("mars", "Sega - 32X"),
     ("pcecd", "NEC - PC Engine CD - TurboGrafx-CD"),
+    ("neogeo", "SNK - Neo Geo"),
+    ("a7800", "Atari - 7800"),
+    ("lynx", "Atari - Lynx"),
     ("pce", "NEC - PC Engine - TurboGrafx 16"),
     ("saturn", "Sega - Saturn"),
 ];

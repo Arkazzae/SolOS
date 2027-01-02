@@ -81,12 +81,26 @@ the board build of `solhost` into one directory on the board, then run
 `SOLHOST=./solhost sh check-resume.sh --fixtures games-test`.
 
 Copy the entire directory, including `adapters/`. The generated set checks
-all 25 native console IDs plus four adapter configurations under `gb` and
+all 28 native console IDs plus four adapter configurations under `gb` and
 `snes`. Super Game Boy runs once with the built-in adapter and once with a
 synthetic SNES base image. The test checks the state headers and TV preview
 size so both paths must work. It also checks a Sufami Turbo slot B read and
 a BS-X pack label in the battery saves. All inputs are generated locally.
 Older fixture sets without `adapters/` still run the console checks.
+
+For deterministic homebrew, generate reference digests from the WebAssembly build.
+Run both commands with the same frame count (default 12). The shell script uses
+`sha256sum` to compare four complete machine snapshots per supported system with
+one uninterrupted run in WebAssembly. At five frames per process, the manual slot
+captures frame 2, the first exit frame 5, the resumed exit frame 10 and the exit
+after loading the manual slot frame 7. A reference mismatch fails the test.
+
+```sh
+cargo build --locked --release --target wasm32-unknown-unknown -p solweb
+SOLWEB_REFERENCE=target/wasm32-unknown-unknown/release/solweb.wasm FRAMES=5 \
+    node web/tools/check-resume.ts --write games-reference
+FRAMES=5 SOLHOST=./solhost sh check-resume.sh --fixtures games-reference
+```
 
 Run `host/tools/check-resume.sh` on the board or a Linux machine with EGL. Give
 it a console id and game path for each case. Add `--all` to require coverage

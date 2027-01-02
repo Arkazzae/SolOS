@@ -13,6 +13,10 @@ Super Nintendo accepts `.sfc`, `.smc`, `.swc`, `.fig`, Sufami Turbo (`.st`) and 
 [Sega 32X](../docs/mars.md) accepts raw `.32x` and `.bin` cartridges. These three cores have
 interactive diagnostics, limited boot services and no confirmed commercial compatibility.
 
+[Neo Geo AES](../docs/neogeo.md) takes plain homebrew `.neo` images.
+[Atari 7800](../docs/a7800.md) takes NTSC `.a78` cartridges.
+[Atari Lynx](../docs/lynx.md) loads BLL programs marked BS93 in `.o` and `.lyx` files.
+
 [Nintendo GameCube](../docs/gamecube.md) accepts `.iso`, `.gcm` and `.rvz` (zstd or uncompressed).
 This experimental port can run well below real time. Each game has its own 251-block
 card per profile. Use single-disc images. Import requires enough memory to read the file.

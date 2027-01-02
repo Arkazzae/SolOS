@@ -190,7 +190,7 @@ fn a_playlist_shares_one_card_and_restores_the_disc_with_each_state() {
 /// The frontend lists as games the very files the host can take out of an archive.
 #[test]
 fn the_frontend_and_the_archives_know_the_same_files() {
-    for sys in ["nes", "snes", "gb", "gbc", "gba", "n64", "pico8", "sms", "sg1000", "mars", "sgx", "a2600"] {
+    for sys in ["nes", "snes", "gb", "gbc", "gba", "n64", "pico8", "sms", "sg1000", "mars", "neogeo", "a7800", "lynx", "sgx", "a2600"] {
         assert_eq!(solui::games::extensions(sys), archive::extensions(sys), "{sys}");
     }
     // The one that is wider on purpose: a Game Gear card is a Master System card, so its archive

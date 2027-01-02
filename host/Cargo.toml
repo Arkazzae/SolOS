@@ -37,6 +37,9 @@ sms = { path = "../cores/sms" }
 retro = { path = "../shared/retro" }
 segacd = { path = "../cores/segacd" }
 mars = { path = "../cores/mars" }
+neogeo = { path = "../cores/neogeo" }
+a7800 = { path = "../cores/a7800" }
+lynx = { path = "../cores/lynx" }
 a2600 = { path = "../cores/a2600" }
 pce = { path = "../cores/pce" }
 pico8 = { path = "../cores/pico8" }

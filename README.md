@@ -35,7 +35,7 @@ Each emulator core is a pure, I/O-free library crate. Give it a game and control
   <img src="docs/assets/consoles.png" alt="Eight consoles running in Sol OS for the browser" width="100%" />
 </p>
 
-`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, GameCube (experimental), Dreamcast (experimental), PlayStation, PlayStation 2 (experimental), PSP (experimental), original Xbox (experimental), Sega Saturn, PC Engine, SuperGrafx, SG-1000, Atari 2600, Sega CD, 32X, PC Engine CD, and PICO-8 cores compiled to WebAssembly.
+`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, GameCube (experimental), Dreamcast (experimental), PlayStation, PlayStation 2 (experimental), PSP (experimental), original Xbox (experimental), Sega Saturn, PC Engine, SuperGrafx, SG-1000, Atari 2600, Sega CD, 32X, PC Engine CD, Neo Geo, Atari 7800, Lynx, and PICO-8 cores compiled to WebAssembly.
 
 - **Your library stays yours.** Games, cartridge saves, PlayStation, PS2 and GameCube memory cards, PSP Memory Sticks, Xbox saves, Dreamcast VMUs, Quick Resume states, and player profiles live locally in your browser's IndexedDB storage. No accounts, no cloud lock-in.
 - **Works offline as an app.** Installs as a PWA and keeps playing without a network connection.
@@ -69,6 +69,9 @@ Every system lives in `cores/` as an independent library crate:
 | **Sega CD** | `cores/segacd` | Two 68000s, sector reads, Word RAM, stamp graphics and PCM for homebrew data tracks | [docs/segacd.md](docs/segacd.md) |
 | **Sega 32X** | `cores/mars` | Two SH-2s, 68000 and Z80, palette, direct colour and run-length video, PWM and controller input for homebrew | [docs/mars.md](docs/mars.md) |
 | **PC Engine CD** | `cores/pce` | Single MODE1 data tracks, CD transfers, backup RAM and ADPCM for homebrew | [docs/pcecd.md](docs/pcecd.md) |
+| **Neo Geo AES** | `cores/neogeo` | Plain homebrew cartridges with 68000 and Z80 programs, sprites and fixed text layer | [docs/neogeo.md](docs/neogeo.md) |
+| **Atari 7800** | `cores/a7800` | NTSC cartridges, MARIA display lists, joystick input and TIA sound | [docs/a7800.md](docs/a7800.md) |
+| **Atari Lynx** | `cores/lynx` | RAM-loaded BLL programs, Mikey and Suzy devices | [docs/lynx.md](docs/lynx.md) |
 | **Atari 2600** | `cores/a2600` | 6507, TIA and RIOT, two joysticks, NTSC video and bank switching, checked with synthetic cartridges | [docs/a2600.md](docs/a2600.md) |
 | **Master System / Game Gear** | `cores/sms` | Shared Z80, Mode 4 video, PSG sound with Game Gear stereo, Sega and Codemasters mappers, cartridge RAM, save states, and offline cartridge recognition in `web/` | [docs/sms.md](docs/sms.md) |
 | **NES** | `cores/nes` | Cycle-by-cycle CPU, PPU and APU, NROM, MMC1, UxROM, CNROM, MMC3, AxROM, Color Dreams, BNROM and NINA. Passes `nestest` and 70+ Blargg ROMs. Supports 2-player online rooms in the browser. | [docs/nes.md](docs/nes.md) |
@@ -121,7 +124,7 @@ on `main`. Each Actions artifact contains its own `sdcard.img` and checksum file
 ### Pi 5 performance
 
 On a Pi 5 Model B, the ARM64 host passed Quick Resume and manual slot
-restoration for all 25 native systems and four additional adapter setups
+restoration for all 28 native systems and four additional adapter setups
 using offscreen EGL. The PSP hardware
 renderer ran a Tekken 6 fight at about 32 fps. PS2 performance varies greatly
 by scene. Mister Mosquito reached about 41 fields/s during startup and slowed

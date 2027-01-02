@@ -130,6 +130,9 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/segacd.webp", "image/webp", include_bytes!("../web/img/segacd.webp")),
     ("/img/mars.webp", "image/webp", include_bytes!("../web/img/mars.webp")),
     ("/img/pcecd.webp", "image/webp", include_bytes!("../web/img/pcecd.webp")),
+    ("/img/neogeo.webp", "image/webp", include_bytes!("../web/img/neogeo.webp")),
+    ("/img/a7800.webp", "image/webp", include_bytes!("../web/img/a7800.webp")),
+    ("/img/lynx.webp", "image/webp", include_bytes!("../web/img/lynx.webp")),
     ("/img/pico8.webp", "image/webp", include_bytes!("../web/img/pico8.webp")),
 ];
 
@@ -647,8 +650,8 @@ fn place(games: &Path, file: &str) -> Place {
         return beside.map_or(Place::Unsorted, |&(sys, ..)| Place::Part(sys));
     }
     let ext = extension(file);
-    // A disc image of another console has the same name: looked into once it is here (place_disc).
-    if ["iso", "img", "mdf", "chd", "rvz"].contains(&ext.as_str()) {
+    // Shared extensions need a header check after the upload (place_disc).
+    if ["o", "iso", "img", "mdf", "chd", "rvz"].contains(&ext.as_str()) {
         return Place::Unsorted;
     }
     if ext == "bin" {
@@ -737,6 +740,18 @@ fn addon(path: &Path) -> Option<&'static str> {
 fn place_disc(games: &Path, file: &str) -> Result<Place, (u16, String)> {
     let path = games.join(UNSORTED).join(file);
     let sys = match extension(file).as_str() {
+        "o" => {
+            let mut bll = [0; 11];
+            let header = fs::File::open(&path).is_ok_and(|mut f| f.read_exact(&mut bll).is_ok());
+            let start = u64::from(u16::from_be_bytes([bll[2], bll[3]]));
+            let size = u64::from(u16::from_be_bytes([bll[4], bll[5]]));
+            if !header || bll[..2] != [0x80, 8] || &bll[6..10] != b"BS93"
+                || start >= 0xfc00 || start + size > 65536 + 10 || !path.metadata().is_ok_and(|m| m.len() == size)
+            {
+                return Ok(Place::Unsorted);
+            }
+            "lynx"
+        }
         "iso" if crate::serial::xbox(&path) => "xbox",
         "iso" | "chd" if crate::serial::ps2_program(&path).is_some() => "ps2",
         "chd" if crate::serial::dreamcast(&path).is_some() => "dc",
@@ -2327,6 +2342,19 @@ mod tests {
         for file in ["Game.zip", "Game.bin", "Game.cue", "Game.ps2"] {
             assert!(check_destination("ps2", file).is_err());
         }
+        fs::remove_dir_all(games).unwrap();
+    }
+
+    #[test]
+    fn only_a_bll_program_claims_a_shared_object_suffix() {
+        let games = data::scratch("lynx-bll");
+        let waiting = games.join(UNSORTED);
+        fs::create_dir_all(&waiting).unwrap();
+        assert_eq!(place(&games, "Demo.o"), Place::Unsorted);
+        fs::write(waiting.join("Demo.o"), b"\x7fELF object").unwrap();
+        assert_eq!(place_disc(&games, "Demo.o").unwrap(), Place::Unsorted);
+        fs::write(waiting.join("Demo.o"), b"\x80\x08\x02\x00\x00\x0bBS93\xea").unwrap();
+        assert_eq!(place_disc(&games, "Demo.o").unwrap(), Place::Console("lynx", "zawartości"));
         fs::remove_dir_all(games).unwrap();
     }
 

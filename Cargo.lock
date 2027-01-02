@@ -10,6 +10,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "a7800"
+version = "0.1.0"
+dependencies = [
+ "retro",
+ "savestate",
+]
+
+[[package]]
 name = "ab_glyph"
 version = "0.2.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -747,6 +755,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lynx"
+version = "0.1.0"
+dependencies = [
+ "retro",
+ "savestate",
+]
+
+[[package]]
 name = "lzma-rust2"
 version = "0.16.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -857,6 +873,17 @@ name = "nds"
 version = "0.1.0"
 dependencies = [
  "savestate",
+]
+
+[[package]]
+name = "neogeo"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "m68k",
+ "retro",
+ "savestate",
+ "z80",
 ]
 
 [[package]]
@@ -1380,6 +1407,7 @@ name = "solhost"
 version = "0.1.0"
 dependencies = [
  "a2600",
+ "a7800",
  "archive",
  "cheevos",
  "disc",
@@ -1390,10 +1418,12 @@ dependencies = [
  "gba",
  "glow",
  "libc",
+ "lynx",
  "mars",
  "md",
  "n64",
  "nds",
+ "neogeo",
  "nes",
  "pce",
  "pico8",
@@ -1437,15 +1467,18 @@ name = "solweb"
 version = "0.1.0"
 dependencies = [
  "a2600",
+ "a7800",
  "disc",
  "dreamcast",
  "gamecube",
  "gb",
  "gba",
+ "lynx",
  "mars",
  "md",
  "n64",
  "nds",
+ "neogeo",
  "nes",
  "pce",
  "pico8",

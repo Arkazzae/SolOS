@@ -87,6 +87,9 @@ pub fn extensions(sys: &str) -> Option<&'static [&'static str]> {
         "sgx" => &["sgx"],
         "a2600" => &["a26"],
         "mars" => &["32x", "bin"],
+        "neogeo" => &["neo"],
+        "a7800" => &["a78"],
+        "lynx" => &["lyx", "o"],
         "pce" => &["pce"],
         // One core for both, which goes by the cartridge's header.
         "gb" => &["gb", "sgb", "gbc"],

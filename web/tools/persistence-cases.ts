@@ -5,6 +5,9 @@ import * as images from './resume-images.ts';
 import { segacd } from './segacd.ts';
 import { mars } from './mars.ts';
 import { pcecd } from './pcecd.ts';
+import { neogeo } from './neogeo.ts';
+import { a7800 } from './a7800.ts';
+import { lynx } from './lynx.ts';
 import { huCard } from './hucard.ts';
 import { checkMbc3Clock } from './rtc.ts';
 import { catalogEntry } from '../src/engine/gamedb.ts';
@@ -15,7 +18,7 @@ import type { FromWorker, Saved, ToWorker } from '../src/engine/protocol.ts';
 import { Session, type SessionEvents } from '../src/engine/session.ts';
 import { Speaker } from '../src/engine/sound.ts';
 import * as store from '../src/engine/store.ts';
-import { detect, probeDisc } from '../src/engine/systems.ts';
+import { detect, probeDisc, type SystemId } from '../src/engine/systems.ts';
 
 function check(value: unknown, why: string): asserts value {
   if (!value) throw new Error(why);
@@ -199,12 +202,15 @@ async function cartridgeResume(system: images.CounterSystem): Promise<void> {
 // Boot a small console-specific diagnostic. No SRAM is needed for either
 // persistent snapshot. Reopen with a fresh worker to exercise IndexedDB.
 async function resumeDiagnostic(
-  system: string, file: string, rom: Uint8Array<ArrayBuffer>, width: number, height: number,
+  system: SystemId, file: string, rom: Uint8Array<ArrayBuffer>, width: number, height: number,
 ): Promise<void> {
   check(detect(file, new Uint8Array()) === null, system + ' accepted an empty image');
   if (system === 'segacd' || system === 'pcecd') {
     check(detect('track.iso', rom) === system, system + ' ISO not identified');
     check(detect('bad.iso', rom.subarray(0, rom.length - 1)) === null, 'truncated CD track accepted');
+  }
+  if (system === 'neogeo' || system === 'a7800' || system === 'lynx') {
+    check(detect(file, rom.subarray(0, rom.length - 1)) === null, system + ' accepted truncated payload');
   }
   if (system === 'mars') check(detect('game.bin', rom) === 'mars', '32X misidentified as Mega Drive');
   const { game } = await store.add(new File([rom], file));
@@ -234,8 +240,19 @@ async function resumeDiagnostic(
       ctx.drawImage(shot, -x, -y);
       return ctx.getImageData(0, 0, 1, 1).data;
     };
-    if (system === 'sg1000' || system === 'mars') {
-      const rgb = system === 'mars' ? pixel(160, 90) : pixel(0, 0);
+    if (system === 'neogeo') {
+      const rgb = pixel(160, 112);
+      const card = await store.sram(game.id);
+      check(rgb[1]! > rgb[0]!, 'Neo Geo A did not change colour');
+      check(card?.length === 2048 && card[0] === 1, 'Neo Geo memory card did not persist');
+    }
+    if (system === 'lynx') {
+      const rgb = pixel(0, 0);
+      check(rgb[0]! > rgb[2]! && pixel(80, 51)[1]! > 200, 'Lynx A button or centre sprite lost');
+      check(detect('test.o', rom) === 'lynx', 'BS93 homebrew not identified');
+    }
+    if (system === 'sg1000' || system === 'mars' || system === 'a7800' || system === 'a2600') {
+      const rgb = system === 'mars' ? pixel(160, 90) : pixel(0, Math.floor(height / 2));
       check(rgb[1]! > rgb[0]!, system + ' button did not switch the palette');
     }
     if (system === 'segacd' || system === 'pcecd') {
@@ -1248,6 +1265,9 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['Sega CD slot and Quick Resume', () => resumeDiagnostic('segacd', 'test.SCD', segacd(), 320, 224)],
     ['Sega 32X slot and Quick Resume', () => resumeDiagnostic('mars', 'test.32X', mars(), 320, 224)],
     ['PC Engine CD slot and Quick Resume', () => resumeDiagnostic('pcecd', 'test.PCECD', pcecd(), 256, 240)],
+    ['Neo Geo slot and Quick Resume', () => resumeDiagnostic('neogeo', 'test.NEO', neogeo(), 320, 224)],
+    ['Atari 7800 slot and Quick Resume', () => resumeDiagnostic('a7800', 'test.A78', a7800(), 320, 240)],
+    ['Atari Lynx slot and Quick Resume', () => resumeDiagnostic('lynx', 'test.LYX', lynx(), 160, 102)],
     ['PICO-8 cartdata and Quick Resume', () => cartridgeResume('pico8')],
     ['worker retains uncommitted SRAM', uncommittedWorkerSave],
     ['manual save retries failed cartridge persistence', manualRetry],

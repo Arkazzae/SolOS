@@ -8,10 +8,14 @@ consoles=$("$host" --consoles)
 [ -n "$consoles" ] || fail "host has no consoles"
 all=0
 adapters=
+reference=
 case "${1:-}" in
     --fixtures)
         [ "$#" -eq 2 ] || fail "usage: $0 --fixtures DIRECTORY"
         games=$2
+        if [ -d "$games/reference" ]; then
+            reference=$games/reference
+        fi
         shift 2
         for sys in $consoles; do
             for file in "$games/$sys".*; do
@@ -72,6 +76,20 @@ check_adapter() {
     done
 }
 
+if [ -n "$reference" ]; then
+    # A display refresh must correspond to one guest frame even for
+    # 50 Hz and 75 Hz machines when comparing with the WebAssembly run.
+    export SOLHOST_PAL=60
+    [ "$SOLHOST_FRAMES" = "$(cat "$reference/frames")" ] || fail "reference set uses a different frame count"
+fi
+
+check_reference() {
+    [ -n "$reference" ] && [ -f "$reference/$sys-2" ] || return 0
+    digest=$(sha256sum "$dir/$1")
+    [ "${digest%% *}" = "$(cat "$reference/$sys-$2")" ] || fail "$sys $1 differs from WebAssembly at frame $2"
+    echo "MATCH $sys $1 at $2"
+}
+
 checked=""
 while [ "$#" -gt 0 ]; do
     sys=$1 game=$2
@@ -87,13 +105,17 @@ while [ "$#" -gt 0 ]; do
         [ -s "$dir/$file" ] || fail "missing or empty $dir/$file"
     done
     check_adapter
+    check_reference state-1 2
+    check_reference qr "$SOLHOST_FRAMES"
     run resume 1
     check_adapter
+    check_reference qr "$((2 * SOLHOST_FRAMES))"
     # The manual state has to work on its own.
     rm "$dir/qr" "$dir/qr.ppm"
     run state-1 1
     [ -s "$dir/qr" ] && [ -s "$dir/qr.ppm" ] || fail "$sys did not save after loading state-1"
     check_adapter
+    check_reference qr "$((2 + SOLHOST_FRAMES))"
     rm -rf "$SOLHOST_DATA"
     checked="$checked $sys"
     echo "PASS $sys $name"

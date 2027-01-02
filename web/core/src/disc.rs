@@ -28,6 +28,8 @@ pub extern "C" fn cd_system(len: u32) -> i32 {
         sector[start..].starts_with(magic)
     };
     if signature(0, b"SEGA SEGASATURN ") {
+        // Reuse the decompressed sector for the browser's offline catalogue.
+        crate::put_out(::disc::saturn_products(&sector).join("\n").as_bytes());
         return 1;
     }
     if signature(boot, b"SEGA SEGAKATANA ") {

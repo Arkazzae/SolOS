@@ -26,6 +26,52 @@ use std::fs::File;
 use std::io::{BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
+/// Product codes for the offline Saturn catalogue in lookup order.
+/// The input is the first raw CD sector, as returned by Image::read.
+pub fn saturn_products(sector: &[u8; SECTOR]) -> Vec<String> {
+    let start = if sector[15] == 2 { 24 } else { 16 };
+    let ip = &sector[start..];
+    if !ip.starts_with(b"SEGA SEGASATURN ") {
+        return Vec::new();
+    }
+    // IP.BIN stores ten bytes of product number before the version.
+    let Ok(product) = std::str::from_utf8(&ip[0x20..0x2a]) else {
+        return Vec::new();
+    };
+    let product = product.trim_matches([' ', '\0']);
+    if product.is_empty() || !product.bytes().all(|b| b.is_ascii_graphic() || b == b' ') {
+        return Vec::new();
+    }
+    // IP.BIN counts discs from one. Redump suffixes start at zero.
+    let number = match &ip[0x38..0x3e] {
+        [b'C', b'D', b'-', n @ b'1'..=b'9', b'/', total @ b'2'..=b'9'] if n <= total => Some(n - b'1'),
+        _ => None,
+    };
+    let mut keys = Vec::new();
+    let mut add = |code: &str| {
+        if let Some(n) = number {
+            keys.push(format!("{code}-{n}"));
+        }
+        keys.push(code.to_owned());
+    };
+    add(product);
+    // First-party USA and Europe editions can share an internal code.
+    if let Some(code) = product.strip_prefix("MK-")
+        && code.len() == 5 && code.bytes().all(|c| c.is_ascii_digit())
+    {
+        let areas = &ip[0x40..0x4a];
+        match (areas.contains(&b'U'), areas.contains(&b'E')) {
+            (true, false) => add(code),
+            (false, true) => {
+                add(&format!("MK{code}-50"));
+                add(&format!("{code}-50"));
+            }
+            _ => {}
+        }
+    }
+    keys
+}
+
 /// The Saturn's hardware ID starts the user data of the first CD sector.
 pub fn is_saturn<R: Read + Seek + Send + 'static>(reader: R) -> bool {
     let Ok(mut disc) = cd_image(reader) else { return false };

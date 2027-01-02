@@ -17,7 +17,7 @@
 
 import wasmUrl from '../../../target/wasm32-unknown-unknown/release/solweb.wasm?url';
 import { Machine, streamed } from './core.ts';
-import { catalogEntry, cartridgeCrc, dsEntry, hasCatalog, type CatalogEntry } from './gamedb.ts';
+import { catalogEntry, cartridgeCrc, dsEntry, hasCatalog, saturnEntry, type CatalogEntry } from './gamedb.ts';
 import { Remote } from './remote.ts';
 import type { Saved } from './protocol.ts';
 import { detect, extension, probeDisc, isAccessory, isSystem, nameOf, titleParts, type SystemId } from './systems.ts';
@@ -33,6 +33,7 @@ export interface Title {
   /** Cartridge checksum for the offline catalogue. The game id always covers the entire file. */
   crc?: string;
   ds?: CatalogEntry;
+  saturn?: CatalogEntry;
   /** Its own picture, where its file has one: a PICO-8 cartridge saved as a PNG is its label. */
   cover?: Blob | null;
 }
@@ -143,14 +144,14 @@ function progressOf({ played, shot, resume, slot, fav }: Game): Progress {
 }
 
 function merge(title: Title, progress: Progress | undefined): Game {
-  const metadata = title.ds ?? catalogEntry(title.system, title.crc);
+  const metadata = title.ds ?? title.saturn ?? catalogEntry(title.system, title.crc);
   const game = { cover: null, ...title, ...NO_PROGRESS, ...progress };
   return metadata ? { ...game, ...titleParts(metadata.title), metadata } : game;
 }
 
 /** Older library records have only a filename. Cache their CRC on first read so an existing
  * library can be recognised while another tab still has the same database open. */
-async function fillCartridgeCrc(title: Title, system: 'sms' | 'gg'): Promise<void> {
+async function fillCartridgeCrc(title: Title, system: Parameters<typeof cartridgeCrc>[0]): Promise<void> {
   const bytes = await rom(title.id);
   if (!bytes) return;
   title.crc = cartridgeCrc(system, bytes);
@@ -230,9 +231,12 @@ export async function add(file: File, selection: readonly File[] = []): Promise<
   if (!disc && (extension(file.name) === 'xiso' || file.size >= 2 ** 32)) throw new Error('unknown');
   const rom = disc ? new Uint8Array() : new Uint8Array(await file.arrayBuffer());
   let system: SystemId | null = disc ?? detect(file.name, rom);
-  if (system === 'ps1' && extension(file.name) === 'chd') {
+  let products: readonly string[] = [];
+  if (system === 'saturn' || (system === 'ps1' && extension(file.name) === 'chd')) {
     const module = await WebAssembly.compile(await (await fetch(wasmUrl)).arrayBuffer());
-    system = await Machine.cdSystem(module, rom);
+    const probe = await Machine.probeCd(module, rom);
+    if (system === 'ps1') system = probe.system;
+    if (probe.system === 'saturn') products = probe.products;
   }
   if (!system) throw new Error('unknown');
   const files: Record<string, Uint8Array<ArrayBuffer>> = {};
@@ -269,6 +273,7 @@ export async function add(file: File, selection: readonly File[] = []): Promise<
   const cover = extension(file.name) === 'p8.png' ? new Blob([rom], { type: 'image/png' }) : null;
   const title: Title = { id, ...nameOf(file.name), system, size: file.size, added: Date.now(), cover };
   if (system === 'nds') title.ds = await dsEntry(rom);
+  if (system === 'saturn') title.saturn = await saturnEntry(products);
   if (hasCatalog(system)) title.crc = cartridgeCrc(system, rom);
   await write(['roms', 'games'], (tx) => {
     // DS cards and disc images can exceed the serialized value limit. IndexedDB stores Blob data separately.

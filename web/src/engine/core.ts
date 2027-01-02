@@ -117,12 +117,13 @@ export class Machine {
     return machine;
   }
 
-  /** Probe a compressed CD on a fresh instance, before choosing a system. */
-  static async cdSystem(module: WebAssembly.Module, bytes: Uint8Array): Promise<'saturn' | 'ps1' | 'dc' | 'ps2'> {
+  /** Probe the disc and reuse its boot sector for the offline catalogue. */
+  static async probeCd(module: WebAssembly.Module, bytes: Uint8Array) {
     const probe = await Machine.load(module);
     probe.disc = bytes;
     const system = probe.x.cd_system(bytes.length);
-    return system === 3 ? 'ps2' : system === 2 ? 'dc' : system === 1 ? 'saturn' : 'ps1';
+    if (system === 1) return { system: 'saturn', products: probe.outText().split('\n').filter(Boolean) } as const;
+    return { system: system === 3 ? 'ps2' : system === 2 ? 'dc' : 'ps1' } as const;
   }
 
   openDisc(system: StreamedSystem, disc: DiscSource): void {

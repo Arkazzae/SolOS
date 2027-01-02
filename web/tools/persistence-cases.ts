@@ -3,6 +3,7 @@
 
 import * as images from './resume-images.ts';
 import { huCard } from './hucard.ts';
+import { catalogEntry } from '../src/engine/gamedb.ts';
 import { Pad } from '../src/engine/core.ts';
 import { touchPoint } from '../src/engine/stylus.ts';
 import { Input } from '../src/engine/input.ts';
@@ -531,6 +532,41 @@ async function dreamcast(): Promise<void> {
   } finally {
     speaker.close();
     await store.remove(game.id);
+  }
+}
+
+async function retroMetadata(): Promise<void> {
+  const game = catalogEntry('pce', 'FDE08D6D');
+  check(game?.title === '1943 Kai (Japan)' && game.studio === 'Capcom' && game.players === 2, 'missing PC Engine metadata');
+  const cart = huCard();
+  const header = new Uint8Array(512);
+  const a = await store.add(new File([cart], 'plain.pce'));
+  const b = await store.add(new File([header, cart], 'backup.pce'));
+  try {
+    check(a.game.crc && a.game.crc === b.game.crc && a.game.id !== b.game.id, 'HuCard prefix changed lookup or identity');
+  } finally {
+    await store.remove(a.game.id);
+    await store.remove(b.game.id);
+  }
+
+  const iso = images.saturn();
+  const text = new TextEncoder();
+  iso.set(text.encode('MK-81307  '), 0x20);
+  iso.set(text.encode('CD-3/4  '), 0x38);
+  iso.set(text.encode('U         '), 0x40);
+  const track = new Uint8Array(32 * 2352);
+  track.fill(0xff, 1, 11);
+  track[15] = 1;
+  track.set(iso.subarray(0, 2048), 16);
+  track[16 + 0x40] = 69; // E
+  for (const [file, region] of [[new File([iso], 'dump.iso'), 'USA'], [new File([track], 'raw.bin'), 'Europe']] as const) {
+    const { game } = await store.add(file);
+    try {
+      check(game.metadata?.title === `Panzer Dragoon Saga (${region}) (Disc 3)`, 'Saturn IP.BIN lookup failed');
+      check((await store.game(game.id))?.metadata?.title === game.metadata.title, 'Saturn metadata lost after import');
+    } finally {
+      await store.remove(game.id);
+    }
   }
 }
 
@@ -1114,6 +1150,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['database open can be retried', openRetry],
     ['v2 Sega cartridges gain metadata and keep their saves', upgradeCatalog],
     ['Sega cartridge metadata follows content and console', recognizeCartridges],
+    ['HuCard copier headers and Saturn region and disc metadata', retroMetadata],
     ['transaction abort rejects and allows retry', abortedWrite],
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],

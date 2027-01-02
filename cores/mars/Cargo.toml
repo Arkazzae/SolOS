@@ -1,0 +1,15 @@
+[package]
+name = "mars"
+version = "0.1.0"
+edition = "2024"
+description = "Sega 32X cartridge emulation core for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+m68k = { path = "../../shared/m68k" }
+md = { path = "../md" }
+retro = { path = "../../shared/retro" }
+saturn = { path = "../saturn" }
+savestate = { path = "../../shared/savestate" }
+z80 = { path = "../../shared/z80" }

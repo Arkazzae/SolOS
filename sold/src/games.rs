@@ -29,7 +29,7 @@ pub fn mounted_root() -> Result<PathBuf, String> {
 /// A PICO-8 cartridge has two extensions, .p8.png (a plain .png is none). A
 /// console's own extension is first: the Game Boys read each other's files,
 /// and an upload goes to the console it is the first of (web.rs).
-pub const CONSOLES: [(&str, &[&str], &[&str]); 19] = [
+pub const CONSOLES: [(&str, &[&str], &[&str]); 22] = [
     ("nes", &["nes", "famicom"], &["nes"]),
     ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "megadrive", "genesis"], &["md", "gen", "smd", "bin"]),
@@ -48,6 +48,9 @@ pub const CONSOLES: [(&str, &[&str], &[&str]); 19] = [
     ("gamecube", &["gamecube", "gc", "ngc"], &["gcm", "rvz", "iso"]),
     ("xbox", &["xbox"], &["xbe", "iso", "xiso"]),
     ("dc", &["dc", "dreamcast"], &["chd"]),
+    ("sg1000", &["sg1000", "sg-1000"], &["sg"]),
+    ("sgx", &["sgx", "supergrafx"], &["sgx"]),
+    ("a2600", &["a2600", "atari2600", "atari-2600"], &["a26"]),
     ("pico8", &["pico8", "pico-8", "p8"], &["p8.png", "p8"]),
 ];
 
@@ -100,6 +103,9 @@ const NAMES: [(&str, &str); CONSOLES.len()] = [
     ("gamecube", "Nintendo GameCube"),
     ("xbox", "Xbox"),
     ("dc", "Dreamcast"),
+    ("sg1000", "SG-1000"),
+    ("sgx", "SuperGrafx"),
+    ("a2600", "Atari 2600"),
     ("pico8", "PICO-8"),
 ];
 
@@ -360,7 +366,7 @@ mod tests {
         let dirs = fs::read_dir(&games).unwrap().flatten().filter(|e| e.path().is_dir());
         let mut dirs: Vec<String> = dirs.map(|e| e.file_name().into_string().unwrap()).collect();
         dirs.sort();
-        assert_eq!(dirs, ["dc", "gamecube", "gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pce", "pico8", "ps2", "psp", "psx", "saturn", "sms", "snes", "xbox"]);
+        assert_eq!(dirs, ["a2600", "dc", "gamecube", "gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pce", "pico8", "ps2", "psp", "psx", "saturn", "sg1000", "sgx", "sms", "snes", "xbox"]);
         let guide = fs::read_to_string(games.join(GUIDE)).unwrap();
         assert!(guide.contains("\n  nds       Nintendo DS           .nds .srl\n"), "{guide}");
         assert!(guide.contains("\n  psp       PlayStation Portable  .iso\n"), "{guide}");

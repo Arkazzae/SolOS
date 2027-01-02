@@ -78,6 +78,18 @@ const IDENTITY: Readonly<Record<SystemId, Identity>> = {
     hue: '#216f68',
     epic: { en: 'Pocket Arcade', pl: 'Kieszonkowy Salon Gier' },
   },
+  sg1000: {
+    hue: '#295c92',
+    epic: { en: 'Sega’s first console', pl: 'Pierwsza Sega' },
+  },
+  sgx: {
+    hue: '#365c70',
+    epic: { en: 'Dual video chips', pl: 'Dwie warstwy obrazu' },
+  },
+  a2600: {
+    hue: '#91502c',
+    epic: { en: 'One stick, one button', pl: 'Joystick i przycisk' },
+  },
   pico8: {
     hue: '#8f4869',
     epic: { en: 'The Fantasy Console', pl: 'Fantazyjna Konsola' },

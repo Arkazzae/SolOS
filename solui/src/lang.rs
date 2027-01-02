@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 860] = [
+pub static EN: [(&str, &str); 866] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -105,6 +105,7 @@ pub static EN: [(&str, &str); 860] = [
     ("Dwa procesory", "Twin Processors"),
     ("Dwa przyciski", "Two buttons"),
     ("Dwa różne zapisy", "Two different saves"),
+    ("Dwie warstwy obrazu", "Dual video chips"),
     ("Dysk SOL jest w komputerze", "The SOL drive is on the computer"),
     ("Działają też bez sieci", "They work without a network too"),
     ("Ekran", "Screen"),
@@ -170,6 +171,7 @@ pub static EN: [(&str, &str); 860] = [
     ("Gry z automatów w Twoim salonie.", "Arcade games in your living room."),
     ("Gry z gwiazdką. Gwiazdkę dodaje X w przeglądarce gier.", "Games with a star. X in the game browser gives one a star."),
     ("Gry z kart HuCard.", "HuCard games."),
+    ("Gry z kartridży SG-1000.", "SG-1000 cartridges."),
     ("Gry z płyt CD i DVD.", "Games on CD and DVD."),
     ("Gry z płyt CD.", "Games on CD."),
     ("Gry z płyt UMD na szerokim ekranie.", "UMD games on a widescreen display."),
@@ -206,6 +208,7 @@ pub static EN: [(&str, &str); 860] = [
     ("Jego zapisy, ulubione i dziennik znikną z konsoli.", "Its saves, favourites and journal will be removed from the console."),
     ("Jeszcze nie grana", "Not played yet"),
     ("Jeśli dobrze widać ten ekran, wybierz Zostaw. Za {0} s konsola wróci do {1}.", "If this screen looks right, pick Keep. In {0} s the console goes back to {1}."),
+    ("Joystick i przycisk", "One stick, one button"),
     ("Język", "Language"),
     ("Język, bateria, usypianie i zasilanie.", "Language, battery, sleep and power."),
     ("Język, usypianie i informacje o konsoli.", "Language, sleep and about the console."),
@@ -215,6 +218,8 @@ pub static EN: [(&str, &str); 860] = [
     ("Kablem USB z komputera", "With a USB cable from a computer"),
     ("Karta VMU", "VMU card"),
     ("Karta nie trafiła do komputera", "The card did not reach the computer"),
+    ("Kartridże Atari VCS.", "Atari VCS cartridges."),
+    ("Karty HuCard dla SuperGrafx.", "SuperGrafx HuCards."),
     ("Kartę wyjmuj tylko po wyłączeniu. W uśpieniu konsola nadal z niej korzysta.", "Take the card out only when switched off. Asleep, the console still uses it."),
     ("Każda gra z karty w jednym miejscu, od A do Ż.", "Every game on the card in one place, A to Z."),
     ("Każdy gracz ma własny pad. Na PlayStation i Saturnie zagrają dwie osoby, a na NES, SNES, N64, GameCube, Dreamcast, PC Engine i PICO-8 do czterech, jeśli gra na to pozwala.", "Each player has a separate pad. PlayStation and Saturn support two players. NES, SNES, N64, GameCube, Dreamcast, PC Engine and PICO-8 support up to four when the game allows it."),
@@ -399,6 +404,7 @@ pub static EN: [(&str, &str); 860] = [
     ("Panorama", "Panorama"),
     ("Parowanie nowych padów i przypisanie graczy.", "Pairing new pads and assigning players."),
     ("Paruję pad…", "Pairing pad…"),
+    ("Pierwsza Sega", "Sega’s first console"),
     ("Pierwsza konsola Microsoftu.", "Microsoft’s first console."),
     ("Pierścienie wokół gałek.", "The rings around the sticks."),
     ("Pilot telewizora też działa: OK przejdzie dalej bez pada.", "The TV remote works too: OK goes on without a pad."),

@@ -124,6 +124,9 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/pce.webp", "image/webp", include_bytes!("../web/img/pce.webp")),
     ("/img/gamecube.webp", "image/webp", include_bytes!("../web/img/gamecube.webp")),
     ("/img/dc.webp", "image/webp", include_bytes!("../web/img/dc.webp")),
+    ("/img/sg1000.webp", "image/webp", include_bytes!("../web/img/sg1000.webp")),
+    ("/img/sgx.webp", "image/webp", include_bytes!("../web/img/sgx.webp")),
+    ("/img/a2600.webp", "image/webp", include_bytes!("../web/img/a2600.webp")),
     ("/img/pico8.webp", "image/webp", include_bytes!("../web/img/pico8.webp")),
 ];
 
@@ -1792,6 +1795,9 @@ mod tests {
         assert_eq!(place(&games, "Sonic.md"), Place::Console("md", "rozszerzeniu"));
         assert_eq!(place(&games, "Sonic.bin"), Place::Unsorted);
         assert_eq!(place(&games, "Demo.PCE"), Place::Console("pce", "rozszerzeniu"));
+        for (file, id) in [("Sega.SG", "sg1000"), ("Card.SGX", "sgx"), ("Game.A26", "a2600")] {
+            assert_eq!(place(&games, file), Place::Console(id, "rozszerzeniu"));
+        }
         put("Card.zip", archive::zip(&[("Demo.pce", b"card")], false));
         assert_eq!(place_archive(&games, "Card.zip").unwrap(), Place::Console("pce", "archiwum"));
         assert!(games.join("pce/Card.zip").is_file());

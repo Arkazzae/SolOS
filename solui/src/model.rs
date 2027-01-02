@@ -45,7 +45,7 @@ const fn system(
 }
 
 /// The consoles the game host runs (host/src/core.rs CONSOLES), in their order.
-pub static SYSTEMS: [System; 19] = [
+pub static SYSTEMS: [System; 22] = [
     system("nes", "NES", "NES", "Ośmiobitowy Pionier", "Tu wszystko się zaczęło.", 0x964944, (256, 240), 288.0),
     system("snes", "SNES", "SNES", "Król 16 Bitów", "Złota era kartridży.", 0x715293, (256, 224), 152.0),
     system("md", "Mega Drive", "MD", "Błękitna Błyskawica", "Szybkość ponad wszystko.", 0x116b98, (320, 224), 288.0),
@@ -93,6 +93,21 @@ pub static SYSTEMS: [System; 19] = [
         tables: false,
         ..system("dc", "Dreamcast", "DC", "Ostatnia Sega", "Gry z automatów w Twoim salonie.", 0xa74942, (640, 480), 216.0)
     },
+    System {
+        partial: true,
+        tables: false,
+        ..system("sg1000", "SG-1000", "SG", "Pierwsza Sega", "Gry z kartridży SG-1000.", 0x295c92, (256, 192), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("sgx", "SuperGrafx", "SGX", "Dwie warstwy obrazu", "Karty HuCard dla SuperGrafx.", 0x365c70, (256, 240), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("a2600", "Atari 2600", "2600", "Joystick i przycisk", "Kartridże Atari VCS.", 0x91502c, (160, 192), 216.0)
+    },
     // A cartridge's picture is its box: 160x205.
     System {
         tables: false,
@@ -111,7 +126,7 @@ pub fn supports_states(sys: &str) -> bool {
 
 /// Each console's mark, the chip on its covers (solui's marks: its logo in one colour, white, cut down to what
 /// reads that small): the size it is drawn at, its file twice that.
-const MARKS: [(&str, (u16, u16)); 19] = [
+const MARKS: [(&str, (u16, u16)); 22] = [
     ("nes", (83, 20)),
     ("snes", (83, 14)),
     ("md", (81, 18)),
@@ -130,6 +145,9 @@ const MARKS: [(&str, (u16, u16)); 19] = [
     ("gamecube", (36, 26)),
     ("xbox", (86, 26)),
     ("dc", (86, 18)),
+    ("sg1000", (80, 20)),
+    ("sgx", (80, 20)),
+    ("a2600", (80, 20)),
     ("pico8", (78, 14)),
 ];
 

@@ -1,6 +1,40 @@
 // Small homebrew programs shared by the browser and the native host checks.
 // Keep these independent of DOM APIs so Node can prepare a board test.
 
+// SG-1000. Change the TMS9918A backdrop on vertical blank, from red to
+// green while button 1 is held. Sound a tone on PSG channel 0.
+export function sg1000(): Uint8Array<ArrayBuffer> {
+  const rom = new Uint8Array(8192);
+  const write = (value: number, port = 0xbf) => [0x3e, value, 0xd3, port];
+  const program = [
+    0xf3, 0x31, 0xf0, 0xc3,
+    ...write(0x80), ...write(0x81), ...write(8), ...write(0x87),
+    ...write(0x8e, 0x7f), ...write(0x0f, 0x7f), ...write(0x92, 0x7f),
+  ];
+  const loop = program.length;
+  rom.set([...program, 0xdb, 0xbf, 0xe6, 0x80, 0x28, 0xfa,
+    0xdb, 0xdc, 0xe6, 0x10, 0x3e, 8, 0x20, 2, 0x3e, 2,
+    0xd3, 0xbf, ...write(0x87), 0xc3, loop, 0]);
+  rom.set([0xed, 0x45], 0x66); // RETN after Pause
+  return rom;
+}
+
+// NTSC 2600. WSYNC controls the scanline count. The background increments
+// each frame and PF1 draws stripes with the TIA playfield colour.
+export function atari2600(): Uint8Array<ArrayBuffer> {
+  const rom = new Uint8Array(4096).fill(0xea);
+  const lines = (n: number) => [0xa2, n, 0x86, 2, 0xca, 0xd0, 0xfb];
+  rom.set([
+    0xa9, 2, 0x85, 0, 0x85, 1, ...lines(3), 0xa9, 0, 0x85, 0,
+    ...lines(37), 0x85, 1, 0xe6, 0x80, 0xe6, 0x80, 0xa5, 0x80, 0x85, 9,
+    0xa9, 0x4a, 0x85, 8, 0xa9, 0xaa, 0x85, 0x0e,
+    0xa9, 4, 0x85, 0x15, 0x85, 0x17, 0x85, 0x19,
+    ...lines(192), 0xa9, 2, 0x85, 1, ...lines(30), 0x4c, 0, 0xf0,
+  ]);
+  rom.set([0, 0xf0, 0, 0xf0], 4092);
+  return rom;
+}
+
 /** An NROM cartridge with battery-backed RAM that writes `value` at $6000, then loops. */
 export function cartridge(value = 0x5a): Uint8Array<ArrayBuffer> {
   const rom = new Uint8Array(16 + 16384);

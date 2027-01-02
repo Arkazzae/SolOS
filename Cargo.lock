@@ -3,6 +3,13 @@
 version = 4
 
 [[package]]
+name = "a2600"
+version = "0.1.0"
+dependencies = [
+ "savestate",
+]
+
+[[package]]
 name = "ab_glyph"
 version = "0.2.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1058,6 +1065,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "retro"
+version = "0.1.0"
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1345,6 +1356,7 @@ dependencies = [
 name = "solhost"
 version = "0.1.0"
 dependencies = [
+ "a2600",
  "archive",
  "cheevos",
  "disc",
@@ -1365,6 +1377,7 @@ dependencies = [
  "psp",
  "psp-gl",
  "psx",
+ "retro",
  "saturn",
  "sms",
  "snes",
@@ -1398,6 +1411,7 @@ dependencies = [
 name = "solweb"
 version = "0.1.0"
 dependencies = [
+ "a2600",
  "disc",
  "dreamcast",
  "gamecube",
@@ -1412,6 +1426,7 @@ dependencies = [
  "ps2",
  "psp",
  "psx",
+ "retro",
  "saturn",
  "sms",
  "snes",

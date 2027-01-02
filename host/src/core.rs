@@ -11,6 +11,7 @@ use std::path::Path;
 
 use solui::input::Action;
 
+mod atari;
 mod dc;
 mod gamecube;
 #[path = "../../cores/snes/msu_files.rs"]
@@ -184,8 +185,8 @@ fn local_unix_time() -> u64 {
 }
 
 /// The consoles the host runs, by their ids.
-pub const CONSOLES: [&str; 19] =
-    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "ps2", "psp", "n64", "pce", "saturn", "gamecube", "xbox", "dc", "pico8"];
+pub const CONSOLES: [&str; 22] =
+    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "ps2", "psp", "n64", "pce", "saturn", "gamecube", "xbox", "dc", "sg1000", "sgx", "a2600", "pico8"];
 
 /// A core for a console, by its id, with its game's file: a cartridge read
 /// whole, a disc's image (hundreds of MB) as the game reads its sectors;
@@ -228,6 +229,9 @@ pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
         "snes" => Box::new(Snes::new(open_snes(rom, path)?)),
         "n64" => Box::new(N64::new(rom)?),
         "md" => Box::new(Md(md::Md::new(rom).map_err(|e| e.to_string())?)),
+        "a2600" => Box::new(atari::Atari::new(rom)?),
+        "sg1000" => Box::new(Sms(sms::Sms::new(rom, sms::System::Sg1000).map_err(|e| e.to_string())?)),
+        "sgx" => Box::new(Pce(pce::Pce::new_sgx(rom).map_err(|e| e.to_string())?)),
         "sms" | "gg" => {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             Box::new(Sms::new(rom, sys == "gg", &[&name, &game])?)

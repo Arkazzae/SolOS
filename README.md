@@ -35,7 +35,7 @@ Each emulator core is a pure, I/O-free library crate. Give it a game and control
   <img src="docs/assets/consoles.png" alt="Eight consoles running in Sol OS for the browser" width="100%" />
 </p>
 
-`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, GameCube (experimental), Dreamcast (experimental), PlayStation, PlayStation 2 (experimental), PSP (experimental), original Xbox (experimental), Sega Saturn, PC Engine, and PICO-8 cores compiled to WebAssembly.
+`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, GameCube (experimental), Dreamcast (experimental), PlayStation, PlayStation 2 (experimental), PSP (experimental), original Xbox (experimental), Sega Saturn, PC Engine, SuperGrafx, SG-1000, Atari 2600, and PICO-8 cores compiled to WebAssembly.
 
 - **Your library stays yours.** Games, cartridge saves, PlayStation, PS2 and GameCube memory cards, PSP Memory Sticks, Xbox saves, Dreamcast VMUs, Quick Resume states, and player profiles live locally in your browser's IndexedDB storage. No accounts, no cloud lock-in.
 - **Works offline as an app.** Installs as a PWA and keeps playing without a network connection.
@@ -65,6 +65,8 @@ Every system lives in `cores/` as an independent library crate:
 | **Game Boy Advance** | `cores/gba` | ARM7TDMI with cartridge prefetch, all PPU modes (affine, windows, blending, mosaic), DMA, timers, FIFO audio, SRAM/Flash/EEPROM, RTC and rumble; built-in BIOS; passes jsmolka, FuzzARM, ARMWrestler, and 26 Tonc demos | [docs/gba.md](docs/gba.md) |
 | **Nintendo DS** | `cores/nds` | Dual ARM CPUs with ARMv7 and AArch64 recompilers, stacked screens, stylus input, 2D and 3D graphics, stereo sound, cartridge saves and Quick Resume on console and in the browser | [docs/nds.md](docs/nds.md) |
 | **Mega Drive / Genesis** | `cores/md` | 68000 and Z80 verified against SingleStepTests (821,967 68000 and 1,604,000 Z80 cases), VDP Mode 5, PSG, YM2612 (approximate FM), SRAM, 6-button pads; plays Sonic 1/2/3&K and Streets of Rage 3 | [docs/md.md](docs/md.md) |
+| **SG-1000** | `cores/sms` | Z80 with TMS video, PSG, two controllers and cartridge snapshots, checked on a diagnostic cartridge | [docs/sms.md](docs/sms.md) |
+| **Atari 2600** | `cores/a2600` | 6507, TIA and RIOT, two joysticks, NTSC video and bank switching, checked with synthetic cartridges | [docs/a2600.md](docs/a2600.md) |
 | **Master System / Game Gear** | `cores/sms` | Shared Z80, Mode 4 video, PSG sound with Game Gear stereo, Sega and Codemasters mappers, cartridge RAM, save states, and offline cartridge recognition in `web/` | [docs/sms.md](docs/sms.md) |
 | **NES** | `cores/nes` | Cycle-by-cycle CPU, PPU and APU, NROM, MMC1, UxROM, CNROM, MMC3, AxROM, Color Dreams, BNROM and NINA. Passes `nestest` and 70+ Blargg ROMs. Supports 2-player online rooms in the browser. | [docs/nes.md](docs/nes.md) |
 | **Super Nintendo** | `cores/snes` | 65C816 with bus access times and DMA/HDMA, every PPU mode up to 512×478 (interlace, pseudo-hires), SPC700 and S-DSP verified sample for sample against `snes_spc`; S-DD1, SA-1, Super FX, Cx4, DSP-1 to DSP-4, OBC1, Seta chips, SPC7110, cartridge clocks, Super Game Boy, Sufami Turbo, offline Satellaview, MSU-1 and light guns; passes `cputest`, `spctest` and GSUTest and runs Super Mario RPG, Star Ocean and Yoshi's Island | [docs/snes.md](docs/snes.md) |
@@ -77,7 +79,7 @@ Every system lives in `cores/` as an independent library crate:
 | **Original Xbox** (experimental) | `cores/xbox`, `cores/xbox-gl` | XBE and XDVDFS, x86 interpreter, software NV2A, XID input, per-game E: volume and Quick Resume. Native builds have optional AArch64 JIT and GLES acceleration. | [docs/xbox.md](docs/xbox.md) |
 | **PlayStation Portable** (experimental) | `cores/psp`, `cores/psp-gl` | UMD ISO playback, Allegrex CPU, 480×272 display, stereo audio, analog input, Memory Stick and Quick Resume on console and web | [docs/psp.md](docs/psp.md) |
 | **PICO-8** | `cores/pico8` | Compatible console with its own P8 Lua compiler, register VM, coroutines, metatables, GC, 4-channel synth, and pause menu; 200 of 200 test carts run and replay from save state | [docs/pico8.md](docs/pico8.md) |
-| **PC Engine / TurboGrafx-16** | `cores/pce` | HuC6280 with every bus cycle in the chip's own order, VDC with per-line sprite limits, raster interrupts and VRAM DMA, six-channel PSG at 48 kHz; passes all 640,000 HuC6280 SingleStepTests cases and the console-measured VDC timing tests; HuCards first — the SuperGrafx and CD-ROM² are still to come | [docs/pce.md](docs/pce.md) |
+| **PC Engine / TurboGrafx-16** | `cores/pce` | HuC6280 with every bus cycle in the chip's own order, VDC with per-line sprite limits, raster interrupts and VRAM DMA, six-channel PSG at 48 kHz; passes all 640,000 HuC6280 SingleStepTests cases and the console-measured VDC timing tests. SuperGrafx adds a second VDC, video priority controller and 32 KiB of work RAM | [docs/pce.md](docs/pce.md) |
 
 Common infrastructure lives in `shared/`:
 - `shared/savestate` for deterministic save states across cores
@@ -116,7 +118,7 @@ on `main`. Each Actions artifact contains its own `sdcard.img` and checksum file
 ### Pi 5 performance
 
 On a Pi 5 Model B, the ARM64 host passed Quick Resume and manual slot
-restoration for all 19 native systems and four additional adapter setups
+restoration for all 22 native systems and four additional adapter setups
 using offscreen EGL. The PSP hardware
 renderer ran a Tekken 6 fight at about 32 fps. PS2 performance varies greatly
 by scene. Mister Mosquito reached about 41 fields/s during startup and slowed

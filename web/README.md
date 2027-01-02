@@ -4,7 +4,7 @@ The Sol console's own emulators on a web page, with the console's interface: Sta
 driven by a pad or the keyboard. Players add their own game files; games, saves and profiles stay in their
 browser. Two-player NES rooms relay pad input and temporary emulator snapshots. Once loaded, the page works offline and can be installed as an app.
 
-Consoles: NES (`.nes`), Mega Drive (`.md`, `.gen`, `.smd`, `.bin`), Master System (`.sms`), Game Gear (`.gg`),
+Consoles: NES (`.nes`), Mega Drive (`.md`, `.gen`, `.smd`, `.bin`), Master System (`.sms`), Game Gear (`.gg`), SG-1000 (`.sg`), SuperGrafx (`.sgx`), Atari 2600 (`.a26`),
 Game Boy (`.gb`), Super Game Boy (`.sgb`), Game Boy Color (`.gbc`, `.cgb`), Game Boy Advance (`.gba`), Nintendo DS (`.nds`, `.srl`), Nintendo 64 (`.z64`, `.n64`, `.v64`, `.u64`), PC Engine / TurboGrafx-16 HuCards (`.pce`) and PICO-8 (`.p8`, `.p8.png`).
 Super Nintendo accepts `.sfc`, `.smc`, `.swc`, `.fig`, Sufami Turbo (`.st`) and Satellaview (`.bs`).
 

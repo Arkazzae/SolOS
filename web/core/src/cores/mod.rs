@@ -2,6 +2,7 @@
 //! sit on the console's own pad, and the picture a TV (or the handheld's
 //! screen) showed, as RGBA for the browser.
 
+mod atari;
 pub(super) mod dc;
 pub(super) mod gamecube;
 mod gb;
@@ -90,6 +91,9 @@ pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, Strin
         "nes" => Box::new(nes::Nes::new(rom)?),
         "gb" | "gbc" => Box::new(gb::Gb::new(rom)?),
         "gba" => Box::new(gba::Gba::new(rom)?),
+        "a2600" => Box::new(atari::Atari::new(rom)?),
+        "sg1000" => Box::new(sms::Sms::new(rom, ::sms::System::Sg1000)?),
+        "sgx" => Box::new(pce::Pce::new_sgx(rom)?),
         "sms" => Box::new(sms::Sms::new(rom, ::sms::System::MasterSystem)?),
         "gg" => Box::new(sms::Sms::new(rom, ::sms::System::GameGear)?),
         "md" => Box::new(md::Md::new(rom)?),
@@ -161,11 +165,11 @@ mod tests {
         let files = Media::new();
         let open = |sys: &str, rom: &[u8]| super::open(sys, rom, &files);
         assert!(open("unregistered", &[0; 1024]).is_err());
-        for sys in ["sms", "gg"] {
+        for sys in ["sms", "gg", "sg1000"] {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "pico8"] {
+        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "sgx", "a2600", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

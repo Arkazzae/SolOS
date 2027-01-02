@@ -4,6 +4,7 @@
 [workspace]
 members = [
     "cheevos",
+    "cores/a2600",
     "cores/dreamcast",
     "cores/gamecube",
     "cores/gamecube-gl",
@@ -31,6 +32,7 @@ members = [
     "shared/disc",
     "shared/egl",
     "shared/m68k",
+    "shared/retro",
     "shared/savestate",
     "shared/z80",
     "solui",

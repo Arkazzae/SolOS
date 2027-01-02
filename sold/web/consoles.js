@@ -71,6 +71,12 @@ const CONSOLES = [
     epic: 'Zielony Iks', tagline: 'Pierwsza konsola Microsoftu.', hue: '#327339', mark: [86, 26], res: [720, 480], tile: 288, status: 'active', partial: true },
   { id: 'dc', folders: ['dc', 'dreamcast'], exts: ['chd'], name: 'Dreamcast', short: 'DC',
     epic: 'Ostatnia Sega', tagline: 'Gry z automatów w Twoim salonie.', hue: '#a74942', mark: [86, 18], res: [640, 480], tile: 216, status: 'active', partial: true },
+  { id: 'sg1000', folders: ['sg1000', 'sg-1000'], exts: ['sg'], name: 'SG-1000', short: 'SG',
+    epic: 'Pierwsza Sega', tagline: 'Gry z kartridży SG-1000.', hue: '#295c92', mark: [80, 20], res: [256, 192], tile: 216, status: 'active', partial: true, tables: false },
+  { id: 'sgx', folders: ['sgx', 'supergrafx'], exts: ['sgx'], name: 'SuperGrafx', short: 'SGX',
+    epic: 'Dwie warstwy obrazu', tagline: 'Karty HuCard dla SuperGrafx.', hue: '#365c70', mark: [80, 20], res: [256, 240], tile: 216, status: 'active', partial: true, tables: false },
+  { id: 'a2600', folders: ['a2600', 'atari2600', 'atari-2600'], exts: ['a26'], name: 'Atari 2600', short: '2600',
+    epic: 'Joystick i przycisk', tagline: 'Kartridże Atari VCS.', hue: '#91502c', mark: [80, 20], res: [160, 192], tile: 216, status: 'active', partial: true, tables: false },
   { id: 'pico8', folders: ['pico8', 'pico-8', 'p8'], exts: ['p8.png', 'p8'], name: 'PICO-8', short: 'P8',
     epic: 'Fantazyjna Konsola', tagline: '128 na 128 pikseli i szesnaście kolorów.', hue: '#8f4869', mark: [78, 14], res: [128, 128], tile: 276, status: 'active', tables: false },
 ];

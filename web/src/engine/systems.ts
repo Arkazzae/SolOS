@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'sg1000' | 'sgx' | 'a2600' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -114,6 +114,18 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     id: 'pce', short: 'PCE', name: 'PC Engine', full: 'PC Engine / TurboGrafx-16', extensions: ['pce'], players: 4,
     buttons: [[Pad.south, 'II'], [Pad.east, 'I'], [Pad.start, 'Run'], [Pad.select, 'Select']],
   },
+  sg1000: {
+    id: 'sg1000', short: 'SG', name: 'SG-1000', full: 'Sega SG-1000', extensions: ['sg'], players: 2,
+    buttons: [[Pad.south, '1'], [Pad.east, '2'], [Pad.start, 'Pause']],
+  },
+  sgx: {
+    id: 'sgx', short: 'SGX', name: 'SuperGrafx', full: 'NEC SuperGrafx', extensions: ['sgx'], players: 4,
+    buttons: [[Pad.south, 'II'], [Pad.east, 'I'], [Pad.start, 'Run'], [Pad.select, 'Select']],
+  },
+  a2600: {
+    id: 'a2600', short: '2600', name: 'Atari 2600', full: 'Atari 2600', extensions: ['a26'], players: 2,
+    buttons: [[Pad.south, 'Fire'], [Pad.start, 'Reset'], [Pad.select, 'Select']],
+  },
   pico8: {
     id: 'pico8', short: 'PICO-8', name: 'PICO-8', full: 'PICO-8', extensions: ['p8.png', 'p8'], players: 4,
     buttons: [[Pad.south, 'O'], [Pad.east, 'X'], [Pad.start, 'Pause']],
@@ -121,7 +133,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'sg1000', 'sgx', 'a2600', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
@@ -225,10 +237,12 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
     const magic = new DataView(rom.buffer, rom.byteOffset, 4).getUint32(0);
     return [0x80371240, 0x37804012, 0x40123780].includes(magic) ? 'n64' : null;
   }
-  if (ext === 'pce') {
+  if (ext === 'sg') return rom.length > 0 && rom.length <= 48 * 1024 ? 'sg1000' : null;
+  if (ext === 'a26') return [2048, 4096, 8192, 16384, 32768].includes(rom.length) ? 'a2600' : null;
+  if (ext === 'pce' || ext === 'sgx') {
     // HuCards may start with a 512-byte copier header. Match the core's size limits.
     const size = rom.length - (rom.length % 0x2000 === 512 ? 512 : 0);
-    return size >= 0x2000 && size <= 0x280000 ? 'pce' : null;
+    return size >= 0x2000 && size <= 0x280000 ? ext : null;
   }
   if (ext === 'sgb') return 'sgb';
   if (SYSTEMS.snes.extensions.includes(ext)) return 'snes';

@@ -53,6 +53,9 @@ function prepare(dir: string) {
   add('nds', 'nds', images.ds());
   add('n64', 'z64', images.n64());
   add('ps1', 'iso', images.playStation());
+  add('sg1000', 'sg', images.sg1000());
+  add('sgx', 'sgx', huCard(true));
+  add('a2600', 'a26', images.atari2600());
   add('pce', 'pce', huCard());
   add('saturn', 'iso', images.saturn());
   add('gamecube', 'iso', images.gameCube());

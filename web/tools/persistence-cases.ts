@@ -193,13 +193,59 @@ async function cartridgeResume(system: images.CounterSystem): Promise<void> {
   }
 }
 
-async function pcEngine(): Promise<void> {
-  const rom = huCard();
+// Boot a small console-specific diagnostic. No SRAM is needed for either
+// persistent snapshot. Reopen with a fresh worker to exercise IndexedDB.
+async function resumeDiagnostic(
+  system: string, file: string, rom: Uint8Array<ArrayBuffer>, width: number, height: number,
+): Promise<void> {
+  check(detect(file, new Uint8Array()) === null, system + ' accepted an empty image');
+  const { game } = await store.add(new File([rom], file));
+  check(game.system === system, system + ' imported on the wrong shelf');
+  const speaker = await Speaker.start();
+  try {
+    const first = await openSession(game, speaker);
+    try {
+      await drive(first.session, 200);
+      check(await first.session.saveSlot(), system + ' could not save a slot');
+      await drive(first.session, 200, Pad.south);
+      check(await first.session.leave() && !first.said.failed.length, system + ' failed on exit');
+    } finally {
+      first.done();
+    }
+    const saved = await store.game(game.id);
+    check(saved?.resume && saved.shot, system + ' missing Quick Resume or preview');
+    const shot = await createImageBitmap(saved.shot);
+    check(shot.width === width && shot.height === height, system + ' wrong preview dimensions');
+    if (system === 'sg1000') {
+      const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+      ctx.drawImage(shot, 0, 0);
+      const pixel = ctx.getImageData(0, 0, 1, 1).data;
+      check(pixel[1]! > pixel[0]!, 'SG-1000 button 1 did not change the backdrop');
+    }
+    shot.close();
+    const next = await openSession(saved, speaker);
+    try {
+      check(next.session.resumed, system + ' restarted on load');
+      await drive(next.session, 150);
+      check(await next.session.loadSlot(), system + ' failed to restore a slot');
+      await drive(next.session, 100);
+      check(await next.session.leave() && !next.said.failed.length, system + ' failed after restore');
+    } finally {
+      next.done();
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
+}
+
+async function pcEngine(sgx = false): Promise<void> {
+  const rom = huCard(sgx);
   check(detect('empty.pce', new Uint8Array()) === null, 'empty HuCard accepted');
   const prefixed = new Uint8Array(512 + rom.length);
   prefixed.set(rom, 512);
-  const { game } = await store.add(new File([prefixed], 'diagnostic.PCE'));
-  check(game.system === 'pce', 'HuCard selected the wrong console');
+  const { game } = await store.add(new File([prefixed], sgx ? 'diagnostic.SGX' : 'diagnostic.PCE'));
+  check(game.system === (sgx ? 'sgx' : 'pce'), 'HuCard selected the wrong console');
   const speaker = await Speaker.start();
   try {
     const first = await openSession(game, speaker);
@@ -213,6 +259,7 @@ async function pcEngine(): Promise<void> {
     }
     const ram = await store.sram(game.id);
     check(ram?.length === 32768 && ram[0] === 1 && ram[1] === 0, 'boot count or Run bit lost');
+    if (sgx) check(ram[2] === 0x42, 'SuperGrafx RAM pages alias');
     const saved = await store.game(game.id);
     check(saved?.resume && saved.shot, 'missing PC Engine resume');
     const shot = await createImageBitmap(saved.shot);
@@ -1165,6 +1212,9 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['Saturn ISO, BIN, backup RAM, slot and Quick Resume', saturn],
     ['PlayStation disc, memory card, restart, slot and Quick Resume', playStation],
     ['Nintendo 64 input, byte orders, video, SRAM, slot and Quick Resume', nintendo64],
+    ['SG-1000 controller, slot and Quick Resume', () => resumeDiagnostic('sg1000', 'backdrop.SG', images.sg1000(), 256, 192)],
+    ['Atari 2600 cartridge, slot and Quick Resume', () => resumeDiagnostic('a2600', 'stripes.A26', images.atari2600(), 160, 192)],
+    ['SuperGrafx RAM mapping, Run, slot and Quick Resume', () => pcEngine(true)],
     ['PC Engine HuCard, Run, SRAM, slot and Quick Resume', pcEngine],
     ['Nintendo DS import, two screens, touch, slot and resume', dsCartridge],
     ['SNES, Super Game Boy, Sufami Turbo and Satellaview import and resume', nintendoAdapters],

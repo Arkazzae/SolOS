@@ -795,7 +795,9 @@ impl Apu {
     fn step_frame_counter(&mut self) -> u8 {
         let mut clocked = 0;
         if let Some((value, delay)) = self.pending_frame {
-            if delay == 0 {
+            // The final tick is the reset itself, before the next CPU
+            // write. Two STA $4017 instructions may be four ticks apart.
+            if delay <= 1 {
                 self.pending_frame = None;
                 self.five_step = value & 0x80 != 0;
                 self.frame_cycle = 0;
@@ -804,9 +806,11 @@ impl Apu {
                     self.half_frame();
                     clocked = QUARTER | HALF;
                 }
-            } else {
-                self.pending_frame = Some((value, delay - 1));
+                // Both modes start at zero and reach their first clock after 7457 ticks.
+                self.next_step = STEPS_4[0];
+                return clocked;
             }
+            self.pending_frame = Some((value, delay - 1));
         }
         self.frame_cycle += 1;
         match (self.five_step, self.frame_cycle) {
@@ -875,5 +879,35 @@ impl Apu {
         }
         // Twice the full mix's swing, which loud games come near.
         self.samples.push((x * 65536.0).clamp(-32768.0, 32767.0) as i16);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn back_to_back_frame_writes_clock_the_length_twice_on_either_phase() {
+        for extra in [false, true] {
+            let mut apu = Apu::new();
+            apu.write(0x4015, 1);
+            apu.tick();
+            apu.write(0x4003, 0x18); // length 2
+            apu.tick();
+            if extra {
+                apu.tick();
+            }
+            for start in [2, 1] {
+                apu.write(0x4017, 0x80);
+                // STA absolute takes four cycles. On the late phase the
+                // previous write matures just before the next bus access.
+                for elapsed in 1..=4 {
+                    apu.tick();
+                    let delay = if extra { 4 } else { 3 };
+                    assert_eq!(apu.pulse[0].length.count, start - u8::from(elapsed >= delay));
+                }
+            }
+            assert_eq!(apu.read_status() & 1, 0);
+        }
     }
 }

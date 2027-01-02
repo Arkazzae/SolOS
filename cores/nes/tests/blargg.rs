@@ -2,8 +2,8 @@
 //! test runs, $81 when it wants the reset button pressed, then its result
 //! (0 for a pass); $DE $B0 $61 at $6001-$6003 shows the protocol is in use,
 //! and the result's text starts at $6004. His older tests (2005) only show
-//! the result, and keep its code at $F8: 1 for a pass, or the number of the
-//! check that failed, explained in each suite's readme.
+//! the result, and keep its code at $F0 (early APU and PPU suites) or
+//! $F8 (later suites). Only 1 means the test passed.
 
 use nes::Nes;
 
@@ -41,7 +41,7 @@ fn run(path: &str) -> Option<(u8, String)> {
 }
 
 /// Runs one of the older tests for some seconds, then reads its result.
-fn run_old(path: &str, seconds: u32) -> Option<(u8, String)> {
+fn run_old(path: &str, seconds: u32, result: u16) -> Option<(u8, String)> {
     let Ok(rom) = std::fs::read(format!("{ROMS}{path}")) else {
         eprintln!("skipped: run tests/roms/fetch.sh");
         return None;
@@ -50,7 +50,9 @@ fn run_old(path: &str, seconds: u32) -> Option<(u8, String)> {
     for _ in 0..60 * seconds {
         nes.run_frame([0, 0]);
     }
-    match nes.peek(0xf8) {
+    match nes.peek(result) {
+        // Zero cannot pass through as the newer protocol's success code.
+        0 => panic!("{path}: no result at ${result:02X}"),
         1 => Some((0, "passed".into())),
         code => Some((code, format!("check {code} failed"))),
     }
@@ -62,8 +64,8 @@ fn suite(dir: &str, roms: &[&str]) {
 }
 
 /// The same for the older tests, given the time they take.
-fn suite_old(dir: &str, roms: &[&str], seconds: u32) {
-    suite_with(dir, roms, |path| run_old(path, seconds));
+fn suite_old(dir: &str, roms: &[&str], seconds: u32, result: u16) {
+    suite_with(dir, roms, |path| run_old(path, seconds, result));
 }
 
 fn suite_with(dir: &str, roms: &[&str], run: impl Fn(&str) -> Option<(u8, String)>) {
@@ -123,13 +125,13 @@ fn sprite_hit() {
             "01.basics", "02.alignment", "03.corners", "04.flip", "05.left_clip", "06.right_edge", "07.screen_bottom",
             "08.double_height", "09.timing_basics", "10.timing_order", "11.edge_timing",
         ],
-        15,
+        15, 0xf8,
     );
 }
 
 #[test]
 fn sprite_overflow() {
-    suite_old("sprite_overflow_tests", &["1.Basics", "2.Details", "3.Timing", "4.Obscure", "5.Emulator"], 15);
+    suite_old("sprite_overflow_tests", &["1.Basics", "2.Details", "3.Timing", "4.Obscure", "5.Emulator"], 15, 0xf8);
 }
 
 #[test]
@@ -140,7 +142,7 @@ fn vbl_nmi_timing() {
             "1.frame_basics", "2.vbl_timing", "3.even_odd_frames", "4.vbl_clear_timing", "5.nmi_suppression",
             "6.nmi_disable", "7.nmi_timing",
         ],
-        20,
+        20, 0xf8,
     );
 }
 
@@ -149,7 +151,7 @@ fn ppu_2005() {
     suite_old(
         "blargg_ppu_tests_2005.09.15b",
         &["palette_ram", "sprite_ram", "vbl_clear_time", "vram_access"],
-        10,
+        10, 0xf0,
     );
 }
 
@@ -174,7 +176,7 @@ fn apu() {
         &["01.len_ctr", "02.len_table", "03.irq_flag", "04.clock_jitter", "05.len_timing_mode0",
             "06.len_timing_mode1", "07.irq_flag_timing", "08.irq_timing", "09.reset_timing", "10.len_halt_timing",
             "11.len_reload_timing"],
-        10,
+        10, 0xf0,
     );
 }
 

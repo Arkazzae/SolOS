@@ -2180,7 +2180,10 @@ mod tests {
         let web = web(games.clone());
         web.sessions.lock().unwrap().push(Session { token: "abc".into(), browser: "test".into(), at: 0 });
         let (mut sender, receiver) = sockets();
-        let request = "PUT /api/upload?name=Big.nes HTTP/1.1\r\nCookie: sol=abc\r\nContent-Length: 1099511627776\r\n\r\n";
+        // A fixed 1 TiB can fit on a large test volume. Exceed its entire
+        // capacity so changes in free space cannot affect the response.
+        let length = space(&games).1.saturating_add(1);
+        let request = format!("PUT /api/upload?name=Big.nes HTTP/1.1\r\nCookie: sol=abc\r\nContent-Length: {length}\r\n\r\n");
         std::thread::scope(|scope| {
             let server = scope.spawn(|| serve(&web, receiver).map_err(|e| e.to_string()));
             sender.write_all(request.as_bytes()).unwrap();

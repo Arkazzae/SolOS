@@ -51,7 +51,7 @@ test -s "$root/usr/share/sol/gamedb/gamecube.tsv"
 test -s "$root/usr/share/sol/gamedb/dreamcast.tsv"
 test -s "$root/usr/share/sol/gamedb/pce.tsv"
 test -s "$root/usr/share/sol/gamedb/saturn.tsv"
-systems=(nes snes md sms gb gbc gba nds gg ps1 psp n64 pce saturn gamecube dc ps2 xbox pico8)
+systems=(nes snes md sms gb gbc gba nds gg ps1 psp n64 pce saturn gamecube dc ps2 xbox sg1000 sgx a2600 segacd mars pcecd neogeo a7800 lynx ws vb n3ds wii pico8)
 for system in "${systems[@]}"; do
 	for group in platforms console-marks console-logos; do
 		test -s "$root/usr/share/solui/$group/$system.webp"

@@ -37,7 +37,7 @@ impl Core for Sms {
     }
 
     fn run_frame(&mut self, pads: [u32; 4]) {
-        let second = if self.0.system() == System::MasterSystem { buttons(pads[1], &MAP) } else { 0 };
+        let second = if self.0.system() != System::GameGear { buttons(pads[1], &MAP) } else { 0 };
         self.0.run_frame([buttons(pads[0], &MAP), second]);
     }
 

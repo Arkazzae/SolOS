@@ -16,6 +16,16 @@ the display, speaks to it over a control socket and carries the pad across as `p
 and draws a cursor on the lower one. Move it with either stick or LT and the D-pad. RT touches
 the screen. Images over 128 MiB use a read-only file mapping.
 
+[Sega CD](segacd.md) and [PC Engine CD](pcecd.md) take an unpacked data track.
+The host owns small tracks in memory and maps tracks above 128 MiB read-only.
+It reads the whole track once to identify the disc. Keep the file available
+and unchanged while the game is running. Save states exclude the track.
+
+[Nintendo 3DS](n3ds.md) runs plain `.3dsx` homebrew from `games/n3ds`.
+Hold LT and use the D-pad to steer the stylus, then press RT to touch the lower screen.
+
+[Wii](wii.md) runs plain `.dol` homebrew from `games/wii` with SI gamepads.
+
 [PlayStation Portable](psp.md) reads uncompressed UMD images from `games/psp`.
 [PlayStation 2](ps2.md) reads ELF, ISO and CHD files from `games/ps2`.
 [Original Xbox](xbox.md) reads XBE, ISO and XISO files from `games/xbox`.
@@ -37,9 +47,11 @@ multiples or the whole height, the pixels' original aspect, letterboxed on black
 single-pass GLES 2 shaders written for the VideoCore IV and Mali (`shaders.rs`: sharp
 bandlimited bilinear, or the 5-tap edge-directed upscale). `backdrop.rs` fills the bars with
 the frame itself: averaged down on the CPU, blurred, eased frame to frame so a flash doesn't
-flicker the sides. `pace.rs` is Przyspieszenie and Licznik wydajności: a refresh runs as many
-core frames as the speed asks — the last one shown and heard — and at "fast" a frame runs only
-while it still ends before the refresh must be drawn, so the display keeps every refresh.
+flicker the sides. `pace.rs` tracks fractional frame rates on the 60 Hz display.
+A 50 Hz console runs five frames per six refreshes. WonderSwan runs about 75.47 frames/s,
+so some refreshes include two frames. The host displays the last picture and plays
+both frames' audio at normal speed. Fast forward drops intermediate audio and stops
+running extra frames when the display deadline approaches.
 `sound.rs` talks to ALSA with raw PCM ioctls (the image carries no alsa-lib): the handheld's
 codec, or the vc4 HDMI controller, whose IEC 958 subframes — sync preamble, 24 bits of sound,
 status bit and parity in a 32-bit word — the host builds itself.
@@ -63,6 +75,8 @@ without the front, the host still runs a game from a shell.
 
 ## Tools and verification
 
+The [homebrew guide](diagnostics.md) explains how to generate a card-ready test set for the experimental systems.
+
 `tools/gpu-probe/` asks a board's drivers what they really expose (EGL/GLES and Vulkan, pure
 Rust, loading the vendor libraries at run time). `tools/pi-run.sh` builds the host for a Pi
 with [solui's cross-linker](../solui/tools/pi-build.sh), waits for no other run to hold the
@@ -81,12 +95,28 @@ the board build of `solhost` into one directory on the board, then run
 `SOLHOST=./solhost sh check-resume.sh --fixtures games-test`.
 
 Copy the entire directory, including `adapters/`. The generated set checks
-all 19 native console IDs plus four adapter configurations under `gb` and
+all 32 native console IDs plus four adapter configurations under `gb` and
 `snes`. Super Game Boy runs once with the built-in adapter and once with a
 synthetic SNES base image. The test checks the state headers and TV preview
 size so both paths must work. It also checks a Sufami Turbo slot B read and
 a BS-X pack label in the battery saves. All inputs are generated locally.
 Older fixture sets without `adapters/` still run the console checks.
+
+For deterministic homebrew, generate reference digests from the WebAssembly build.
+Run both commands with the same frame count (default 12). The shell script uses
+`sha256sum` to compare four complete machine snapshots per supported system with
+one uninterrupted run in WebAssembly. At five frames per process, the manual slot
+captures frame 2, the first exit frame 5, the resumed exit frame 10 and the exit
+after loading the manual slot frame 7. A reference mismatch fails the test.
+In reference mode the script sets `SOLHOST_ONE_FRAME=1` with `SOLHOST_FRAMES`, so
+one guest frame runs per refresh regardless of the machine's normal rate.
+
+```sh
+cargo build --locked --release --target wasm32-unknown-unknown -p solweb
+SOLWEB_REFERENCE=target/wasm32-unknown-unknown/release/solweb.wasm FRAMES=5 \
+    node web/tools/check-resume.ts --write games-reference
+FRAMES=5 SOLHOST=./solhost sh check-resume.sh --fixtures games-reference
+```
 
 Run `host/tools/check-resume.sh` on the board or a Linux machine with EGL. Give
 it a console id and game path for each case. Add `--all` to require coverage

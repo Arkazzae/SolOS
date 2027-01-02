@@ -1,7 +1,7 @@
 //! How fast the game runs (Przyspieszenie in the game's menu) and what Licznik wydajności shows of
 //! it. A refresh runs as many of the core's frames as the speed asks: one at the game's own speed
 //! (none on a 50 Hz console's sixth refresh), up to two or four times as many fast, or as many as
-//! fit with no limit; only the last is shown and heard. Fast, a frame runs only while it still ends
+//! fit with no limit. All frames contribute audio at normal speed. Fast, a frame runs only while it still ends
 //! before the refresh has to be drawn, so the display keeps every refresh and a core too slow for
 //! more runs as it did.
 
@@ -62,25 +62,33 @@ impl Speed {
     }
 }
 
+/// At normal speed the PAL option affects only machines running at about 50 Hz.
+pub fn playback_rate(native: f64, pal_60: bool, one_per_refresh: bool) -> f64 {
+    if one_per_refresh || (pal_60 && native.round() == 50.0) { 60.0 } else { native }
+}
+
 /// Which refreshes run frames, and how many: a console at `hz` frames a second on a 60 Hz display.
 pub struct Pace {
-    hz: u32,
+    milli_hz: u32,
     phase: u32,
 }
 
 impl Pace {
     /// Its first refresh runs a frame.
-    pub fn new(hz: u32) -> Pace {
-        let hz = hz.clamp(1, 60);
-        Pace { hz, phase: 60 - hz }
+    pub fn new(hz: impl Into<f64>) -> Pace {
+        // WonderSwan's 12,000/159 Hz can require two complete frames
+        // per refresh. Keep the fractional part without accumulating
+        // floating point error, including on long sessions.
+        let milli_hz = (hz.into() * 1000.0).round().clamp(1000.0, 120_000.0) as u32;
+        Pace { milli_hz, phase: 60_000u32.saturating_sub(milli_hz) }
     }
 
     /// The frames due this refresh at `speed`. Those a refresh had no time for are not owed.
     pub fn due(&mut self, speed: Speed) -> u32 {
-        self.phase += self.hz * speed.times();
-        let n = self.phase / 60;
-        self.phase %= 60;
-        n
+        self.phase += self.milli_hz * speed.times();
+        let n = self.phase / 60_000;
+        self.phase %= 60_000;
+        n.min(MOST)
     }
 }
 
@@ -125,8 +133,8 @@ pub struct Meter {
 
 impl Meter {
     /// For a console of `hz` frames a second: its own, not the 60 a PAL game may be made to run at.
-    pub fn new(hz: u32) -> Meter {
-        Meter { hz: f64::from(hz.max(1)), since: Instant::now(), shown: 0, ran: 0, core: Duration::ZERO, reading: None }
+    pub fn new(hz: f64) -> Meter {
+        Meter { hz: hz.max(1.0), since: Instant::now(), shown: 0, ran: 0, core: Duration::ZERO, reading: None }
     }
 
     /// A refresh shown, with the core's frames it ran and their time; true when the reading changed.
@@ -170,6 +178,25 @@ mod tests {
     }
 
     #[test]
+    fn only_a_fixed_length_probe_can_override_the_wonderswan_refresh_rate() {
+        let rate = 12_000.0 / 159.0;
+        assert_eq!(playback_rate(rate, true, false), rate);
+        assert_eq!(playback_rate(rate, false, true), 60.0);
+        assert_eq!(playback_rate(49.7, true, false), 60.0);
+        assert_eq!(playback_rate(49.7, false, false), 49.7);
+        assert_eq!(playback_rate(59.18, true, false), 59.18);
+    }
+
+    #[test]
+    fn wonderswan_can_run_two_frames_in_one_refresh() {
+        let rate = 12_000.0 / 159.0;
+        let due = refreshes(&mut Pace::new(rate), Speed::Normal, 4770);
+        assert!(due.iter().all(|n| (1..=2).contains(n)));
+        assert_eq!(due.iter().sum::<u32>(), 6000);
+        assert_eq!(refreshes(&mut Pace::new(rate), Speed::Unlimited, 3), [MOST; 3]);
+    }
+
+    #[test]
     fn fast_it_runs_as_many_times_as_many_frames_and_with_no_limit_up_to_the_most() {
         assert_eq!(refreshes(&mut Pace::new(60), Speed::Times(2), 3), [2; 3]);
         assert_eq!(refreshes(&mut Pace::new(60), Speed::Times(4), 3), [4; 3]);
@@ -205,7 +232,7 @@ mod tests {
 
     #[test]
     fn the_meter_reads_once_a_second_against_the_consoles_own_speed() {
-        let mut meter = Meter::new(50);
+        let mut meter = Meter::new(50.0);
         let start = meter.since;
         // A PAL game made to run at 60: 60 frames a second, 120 % of its console.
         for i in 1..60 {

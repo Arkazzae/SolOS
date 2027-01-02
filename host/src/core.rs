@@ -11,6 +11,8 @@ use std::path::Path;
 
 use solui::input::Action;
 
+mod atari;
+mod standard;
 mod dc;
 mod gamecube;
 #[path = "../../cores/snes/msu_files.rs"]
@@ -50,6 +52,10 @@ pub trait Core {
     /// runs five frames in six of the display's 60 refreshes.
     fn frame_hz(&self) -> u32 {
         60
+    }
+    /// Preserve fractional rates when distributing frames across display refreshes.
+    fn frame_rate(&self) -> f64 {
+        f64::from(self.frame_hz())
     }
     /// Runs a frame with these buttons held (Input::pad's bits).
     fn run_frame(&mut self, pad: u32);
@@ -184,8 +190,8 @@ fn local_unix_time() -> u64 {
 }
 
 /// The consoles the host runs, by their ids.
-pub const CONSOLES: [&str; 19] =
-    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "ps2", "psp", "n64", "pce", "saturn", "gamecube", "xbox", "dc", "pico8"];
+pub const CONSOLES: [&str; 32] =
+    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "ps2", "psp", "n64", "pce", "saturn", "gamecube", "xbox", "dc", "sg1000", "sgx", "a2600", "segacd", "mars", "pcecd", "neogeo", "a7800", "lynx", "ws", "vb", "n3ds", "wii", "pico8"];
 
 /// A core for a console, by its id, with its game's file: a cartridge read
 /// whole, a disc's image (hundreds of MB) as the game reads its sectors;
@@ -215,6 +221,9 @@ pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
     if sys == "nds" {
         return Ok(Box::new(Nds::open(path)?));
     }
+    if matches!(sys, "segacd" | "pcecd") {
+        return open_track(sys, path);
+    }
     let (rom, game) = cartridge(sys, path)?;
     let rom = rom.as_slice();
     Ok(match sys {
@@ -228,6 +237,17 @@ pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
         "snes" => Box::new(Snes::new(open_snes(rom, path)?)),
         "n64" => Box::new(N64::new(rom)?),
         "md" => Box::new(Md(md::Md::new(rom).map_err(|e| e.to_string())?)),
+        "mars" => Box::new(standard::Console(Box::new(mars::Mars::new(rom)?))),
+        "neogeo" => Box::new(standard::Console(Box::new(neogeo::NeoGeo::new(rom)?))),
+        "a7800" => Box::new(standard::Console(Box::new(a7800::A7800::new(rom)?))),
+        "lynx" => Box::new(standard::Console(Box::new(lynx::Lynx::new(rom)?))),
+        "ws" => Box::new(standard::Console(Box::new(ws::WonderSwan::new(rom)?))),
+        "vb" => Box::new(standard::Console(Box::new(vb::VirtualBoy::new(rom)?))),
+        "n3ds" => Box::new(standard::Console(Box::new(n3ds::ThreeDs::new(rom)?))),
+        "wii" => Box::new(standard::Console(Box::new(wii::Wii::new(rom)?))),
+        "a2600" => Box::new(atari::Atari::new(rom)?),
+        "sg1000" => Box::new(Sms(sms::Sms::new(rom, sms::System::Sg1000).map_err(|e| e.to_string())?)),
+        "sgx" => Box::new(Pce(pce::Pce::new_sgx(rom).map_err(|e| e.to_string())?)),
         "sms" | "gg" => {
             let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             Box::new(Sms::new(rom, sys == "gg", &[&name, &game])?)
@@ -813,10 +833,37 @@ fn stylus_step(at: (f32, f32), left: (f32, f32), right: (f32, f32), mut pad: u32
     ((x.clamp(0.0, nds::WIDTH as f32 - 1.0), y.clamp(0.0, nds::HEIGHT as f32 - 1.0)), pad)
 }
 
-/// Images above this are mapped from their file instead of read in: the biggest DS cartridge
+/// The two CD add-ons use a single data track. Fingerprinting touches all the
+/// pages once, but the kernel can discard them as it goes on low-memory boards.
+fn open_track(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
+    use std::io::Read;
+    fn boot(sys: &str, image: impl std::ops::Deref<Target = [u8]> + Send + Sync + 'static) -> Result<Box<dyn Core>, String> {
+        match sys {
+            "segacd" => Ok(Box::new(standard::Console(Box::new(segacd::SegaCd::with_track(image)?)))),
+            "pcecd" => Ok(Box::new(Pce(pce::Pce::with_cd_track(image)?))),
+            _ => unreachable!(),
+        }
+    }
+    let failed = |e: std::io::Error| format!("{}: {e}", path.display());
+    let mut file = std::fs::File::open(path).map_err(failed)?;
+    let len = file.metadata().map_err(failed)?.len();
+    let max = if sys == "segacd" { 450_000 * 2352 } else { 449_849 * 2048 };
+    if len > max {
+        return Err(format!("{}: too large for a {sys} data track", path.display()));
+    }
+    if len > MAP_ABOVE {
+        boot(sys, MappedRom::map(&file, len).map_err(failed)?)
+    } else {
+        let mut image = Vec::with_capacity(len as usize);
+        file.read_to_end(&mut image).map_err(failed)?;
+        boot(sys, image)
+    }
+}
+
+/// Large single-track CDs and DS images share this limit. The biggest DS cartridge
 /// is 512 MiB, as much as the Zero 2 W's whole RAM. Smaller ones stay in memory, where a read
 /// can never wait for the card or fault because a USB disk was pulled.
-const NDS_MAP_ABOVE: u64 = 128 << 20;
+const MAP_ABOVE: u64 = 128 << 20;
 
 /// A cartridge image mapped from its file: the kernel pages in what the game reads and can drop
 /// it again under memory pressure.
@@ -846,6 +893,13 @@ impl MappedRom {
     }
 }
 
+impl std::ops::Deref for MappedRom {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        nds::Rom::bytes(self)
+    }
+}
+
 impl nds::Rom for MappedRom {
     fn bytes(&self) -> &[u8] {
         // Safety: `len` readable bytes for as long as `self` lives.
@@ -866,7 +920,7 @@ impl Nds {
         let failed = |e: std::io::Error| format!("{}: {e}", path.display());
         let mut file = std::fs::File::open(path).map_err(failed)?;
         let size = file.metadata().map_err(failed)?.len();
-        let rom: std::sync::Arc<dyn nds::Rom> = if size > NDS_MAP_ABOVE {
+        let rom: std::sync::Arc<dyn nds::Rom> = if size > MAP_ABOVE {
             // Falling back to a full read after a failed mapping can exhaust the board's RAM.
             std::sync::Arc::new(MappedRom::map(&file, size).map_err(failed)?)
         } else {

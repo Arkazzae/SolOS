@@ -1,0 +1,11 @@
+[package]
+name = "vb"
+version = "0.1.0"
+edition = "2024"
+description = "Nintendo Virtual Boy homebrew emulation core for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+retro = { path = "../../shared/retro" }
+savestate = { path = "../../shared/savestate" }

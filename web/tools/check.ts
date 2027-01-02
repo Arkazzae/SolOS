@@ -6,12 +6,14 @@
 //
 //     pnpm check                        the test ROMs, 600 frames each
 //     pnpm check -- nes=game.nes 1800   one game, 1800 frames
+//     pnpm check -- --homebrew 110     generated diagnostics, including Start at frame 100
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { homebrew } from './homebrew.ts';
 import { huCard } from './hucard.ts';
 import { Machine, Pad } from '../src/engine/core.ts';
 
@@ -88,10 +90,12 @@ async function inWasm(module: WebAssembly.Module, sys: string, rom: Uint8Array, 
   }
   const fps = frames / (spent / 1000);
   const state = machine.saveState();
+  const { width, height } = machine;
   // A state goes back in and the machine runs on from it.
   machine.loadState(state);
   machine.runFrame([0]);
-  return { picture, audio, state: state.length, width: machine.width, height: machine.height, fps };
+  machine.close();
+  return { picture, audio, state: state.length, width, height, fps };
 }
 
 function natively(sys: string, path: string, frames: number): Run {
@@ -107,6 +111,13 @@ const frames = Number(args.find((arg) => /^\d+$/.test(arg)) ?? 600);
 const given = args
   .filter((arg) => arg.includes('='))
   .map((arg) => `${arg.slice(0, arg.indexOf('='))}=${resolve(arg.slice(arg.indexOf('=') + 1))}`);
+if (args.includes('--homebrew')) {
+  for (const [id, ext, bytes] of homebrew()) {
+    const path = join(scratch, id + '.' + ext);
+    writeFileSync(path, bytes, { flag: 'wx' });
+    given.push(id + '=' + path);
+  }
+}
 if (given.length === 0) {
   writeFileSync(pceRom, huCard());
   execFileSync('cargo', ['run', '--release', '-q', '-p', 'md', '--example', 'make-test-rom', '--', mdRom], { cwd: root, stdio: 'inherit' });
@@ -127,7 +138,8 @@ try {
     const rom = new Uint8Array(readFileSync(path));
     const web = await inWasm(module, sys, rom, frames);
     const native = natively(sys, path, frames);
-    const same = web.picture === native.picture && web.audio === native.audio && web.state === native.state;
+    const same = web.picture === native.picture && web.audio === native.audio && web.state === native.state
+      && web.width === native.width && web.height === native.height;
     if (!same) failed++;
     const name = path.slice(path.lastIndexOf('/') + 1);
     console.log(

@@ -124,6 +124,19 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/pce.webp", "image/webp", include_bytes!("../web/img/pce.webp")),
     ("/img/gamecube.webp", "image/webp", include_bytes!("../web/img/gamecube.webp")),
     ("/img/dc.webp", "image/webp", include_bytes!("../web/img/dc.webp")),
+    ("/img/sg1000.webp", "image/webp", include_bytes!("../web/img/sg1000.webp")),
+    ("/img/sgx.webp", "image/webp", include_bytes!("../web/img/sgx.webp")),
+    ("/img/a2600.webp", "image/webp", include_bytes!("../web/img/a2600.webp")),
+    ("/img/segacd.webp", "image/webp", include_bytes!("../web/img/segacd.webp")),
+    ("/img/mars.webp", "image/webp", include_bytes!("../web/img/mars.webp")),
+    ("/img/pcecd.webp", "image/webp", include_bytes!("../web/img/pcecd.webp")),
+    ("/img/neogeo.webp", "image/webp", include_bytes!("../web/img/neogeo.webp")),
+    ("/img/a7800.webp", "image/webp", include_bytes!("../web/img/a7800.webp")),
+    ("/img/lynx.webp", "image/webp", include_bytes!("../web/img/lynx.webp")),
+    ("/img/ws.webp", "image/webp", include_bytes!("../web/img/ws.webp")),
+    ("/img/vb.webp", "image/webp", include_bytes!("../web/img/vb.webp")),
+    ("/img/n3ds.webp", "image/webp", include_bytes!("../web/img/n3ds.webp")),
+    ("/img/wii.webp", "image/webp", include_bytes!("../web/img/wii.webp")),
     ("/img/pico8.webp", "image/webp", include_bytes!("../web/img/pico8.webp")),
 ];
 
@@ -605,6 +618,12 @@ fn check_destination(sys: &str, file: &str) -> Result<(), (u16, String)> {
     if sys == "dc" && extension(file) != "chd" {
         return Err((415, "Dreamcast obsługuje tylko obrazy .chd.".into()));
     }
+    if sys == "segacd" && !matches!(extension(file).as_str(), "scd" | "iso" | "bin" | "img") {
+        return Err((415, "Sega CD obsługuje ścieżki danych .scd, .iso, .bin i .img.".into()));
+    }
+    if sys == "pcecd" && !matches!(extension(file).as_str(), "pcecd" | "iso") {
+        return Err((415, "PC Engine CD obsługuje ścieżki danych .pcecd i .iso.".into()));
+    }
     if sys == "saturn" && !matches!(extension(file).as_str(), "iso" | "bin" | "chd") {
         return Err((415, "Sega Saturn obsługuje tylko obrazy .iso, .bin i .chd.".into()));
     }
@@ -635,8 +654,8 @@ fn place(games: &Path, file: &str) -> Place {
         return beside.map_or(Place::Unsorted, |&(sys, ..)| Place::Part(sys));
     }
     let ext = extension(file);
-    // A disc image of another console has the same name: looked into once it is here (place_disc).
-    if ["iso", "img", "mdf", "chd", "rvz"].contains(&ext.as_str()) {
+    // Shared extensions need a header check after the upload (place_disc).
+    if ["o", "iso", "img", "mdf", "chd", "rvz"].contains(&ext.as_str()) {
         return Place::Unsorted;
     }
     if ext == "bin" {
@@ -666,8 +685,9 @@ fn place_archive(games: &Path, file: &str) -> Result<Place, (u16, String)> {
     let carts = || CONSOLES.iter().filter(|(sys, ..)| archive::extensions(sys).is_some());
     // A .bin is a Mega Drive cartridge as often as a disc's track or anything else's dump, so it does not
     // decide a console (a Mega Drive's own .md, .gen and .smd do).
+    // A .o can be an unrelated object file. Only a loose BLL image is probed here.
     fn decisive<'a>(exts: &[&'a str]) -> Vec<&'a str> {
-        exts.iter().copied().filter(|e| *e != "bin").collect()
+        exts.iter().copied().filter(|e| !matches!(*e, "bin" | "o")).collect()
     }
     if let Some(&(sys, ..)) =
         carts().find(|(_, _, exts)| holds(&exts[..1])).or_else(|| carts().find(|(_, _, exts)| holds(&decisive(exts))))
@@ -682,7 +702,7 @@ fn place_archive(games: &Path, file: &str) -> Result<Place, (u16, String)> {
         let _ = fs::remove_file(&path);
         return Err((415, NDS_FILES.into()));
     }
-    if holds(&["cue", "chd", "pbp", "iso", "img", "m3u", "mdf", "gcm", "rvz"]) {
+    if holds(&["scd", "pcecd", "cue", "chd", "pbp", "iso", "img", "m3u", "mdf", "gcm", "rvz"]) {
         let _ = fs::remove_file(&path);
         return Err((415, ARCHIVED_DISC.into()));
     }
@@ -698,11 +718,45 @@ fn follow_parts(parts: Vec<PathBuf>, dir: &Path) {
     }
 }
 
+/// Only the first two sectors distinguish these add-ons. A shared suffix
+/// alone cannot identify a track or a Mega Drive cartridge.
+fn addon(path: &Path) -> Option<&'static str> {
+    let mut file = fs::File::open(path).ok()?;
+    let size = file.metadata().ok()?.len();
+    let mut header = [0; 0x840];
+    if size < 0x400 {
+        return None;
+    }
+    let len = size.min(header.len() as u64) as usize;
+    file.read_exact(&mut header[..len]).ok()?;
+    let sega = |at: usize| header[at..].starts_with(b"SEGADISCSYSTEM");
+    match extension(path.file_name()?.to_str()?).as_str() {
+        "iso" | "img" | "bin" if size % 2048 == 0 && sega(0) => Some("segacd"),
+        "bin" | "img" if size % 2352 == 0 && (sega(16) || sega(24)) => Some("segacd"),
+        "iso" if size % 2048 == 0 && header[0x820..].starts_with(b"PC Engine CD-ROM SYSTEM") => Some("pcecd"),
+        "bin" if (0x802..=0x40_0000).contains(&size) && size % 2 == 0
+            && (header[0x100..0x110].windows(3).any(|s| s == b"32X") || &header[0x3c0..0x3c4] == b"MARS") => Some("mars"),
+        _ => None,
+    }
+}
+
 /// PlayStation, PSP, Saturn, GameCube and Dreamcast share extensions. Check the image before
 /// moving it, including RVZ which can also contain a Wii disc.
 fn place_disc(games: &Path, file: &str) -> Result<Place, (u16, String)> {
     let path = games.join(UNSORTED).join(file);
     let sys = match extension(file).as_str() {
+        "o" => {
+            let mut bll = [0; 11];
+            let header = fs::File::open(&path).is_ok_and(|mut f| f.read_exact(&mut bll).is_ok());
+            let start = u64::from(u16::from_be_bytes([bll[2], bll[3]]));
+            let size = u64::from(u16::from_be_bytes([bll[4], bll[5]]));
+            if !header || bll[..2] != [0x80, 8] || &bll[6..10] != b"BS93"
+                || start >= 0xfc00 || start + size > 65536 + 10 || !path.metadata().is_ok_and(|m| m.len() == size)
+            {
+                return Ok(Place::Unsorted);
+            }
+            "lynx"
+        }
         "iso" if crate::serial::xbox(&path) => "xbox",
         "iso" | "chd" if crate::serial::ps2_program(&path).is_some() => "ps2",
         "chd" if crate::serial::dreamcast(&path).is_some() => "dc",
@@ -711,6 +765,10 @@ fn place_disc(games: &Path, file: &str) -> Result<Place, (u16, String)> {
         "iso" if crate::serial::psp(&path).is_some() => "psp",
         "iso" | "rvz" if disc::gamecube::Disc::open(&path).is_ok() => "gamecube",
         "iso" | "img" | "mdf" | "bin" if crate::serial::ps1(&path).is_some() => "ps1",
+        "iso" | "img" | "bin" => match addon(&path) {
+            Some(sys) => sys,
+            None => return Ok(Place::Unsorted),
+        },
         _ => return Ok(Place::Unsorted),
     };
     if data::shared_save(sys, stem(file)) {
@@ -770,7 +828,7 @@ fn how_known(web: &Web, sys: &'static str, file: &str, known: Option<&BTreeMap<S
         () if sys == "pico8" => "cart",
         () if fact("chosen") == "1" => "chosen",
         () if fact("name").is_empty() => "none",
-        () if matches!(sys, "ps1" | "ps2" | "psp" | "xbox" | "saturn" | "gamecube" | "dc") => "disc",
+        () if matches!(sys, "ps1" | "ps2" | "psp" | "xbox" | "saturn" | "gamecube" | "dc" | "segacd" | "pcecd") => "disc",
         () if stem(file) == fact("name") => "named",
         () if u32::from_str_radix(fact("crc"), 16).is_ok_and(|crc| web.knows_crc(sys, crc)) => "crc",
         () => "name",
@@ -1792,6 +1850,9 @@ mod tests {
         assert_eq!(place(&games, "Sonic.md"), Place::Console("md", "rozszerzeniu"));
         assert_eq!(place(&games, "Sonic.bin"), Place::Unsorted);
         assert_eq!(place(&games, "Demo.PCE"), Place::Console("pce", "rozszerzeniu"));
+        for (file, id) in [("Sega.SG", "sg1000"), ("Card.SGX", "sgx"), ("Game.A26", "a2600")] {
+            assert_eq!(place(&games, file), Place::Console(id, "rozszerzeniu"));
+        }
         put("Card.zip", archive::zip(&[("Demo.pce", b"card")], false));
         assert_eq!(place_archive(&games, "Card.zip").unwrap(), Place::Console("pce", "archiwum"));
         assert!(games.join("pce/Card.zip").is_file());
@@ -1812,6 +1873,18 @@ mod tests {
             put("Game.zip", archive::zip(&[(file, b"disc")], false));
             assert_eq!(place_archive(&games, "Game.zip").unwrap_err().0, 415);
         }
+        for (file, id) in [
+            ("Demo.NEO", "neogeo"), ("Demo.a78", "a7800"), ("Demo.lyx", "lynx"),
+            ("Mono.WS", "ws"), ("Colour.wsc", "ws"), ("Red.VB", "vb"), ("Red.vboy", "vb"),
+            ("Upper.3DSX", "n3ds"), ("Test.DOL", "wii"),
+        ] {
+            assert_eq!(place(&games, file), Place::Console(id, "rozszerzeniu"));
+            let zip = format!("{file}.zip");
+            put(&zip, archive::zip(&[(file, b"homebrew")], false));
+            assert_eq!(place_archive(&games, &zip).unwrap(), Place::Console(id, "archiwum"));
+        }
+        put("Object.zip", archive::zip(&[("Object.o", b"unrelated object")], false));
+        assert_eq!(place_archive(&games, "Object.zip").unwrap(), Place::Unsorted);
         put("Stuff.zip", archive::zip(&[("dump.bin", b"what")], false));
         assert_eq!(place_archive(&games, "Stuff.zip").unwrap(), Place::Unsorted);
         // The later part of a set goes where its first did, whichever came first. A .zip's bytes
@@ -2285,6 +2358,44 @@ mod tests {
         }
         for file in ["Game.zip", "Game.bin", "Game.cue", "Game.ps2"] {
             assert!(check_destination("ps2", file).is_err());
+        }
+        fs::remove_dir_all(games).unwrap();
+    }
+
+    #[test]
+    fn only_a_bll_program_claims_a_shared_object_suffix() {
+        let games = data::scratch("lynx-bll");
+        let waiting = games.join(UNSORTED);
+        fs::create_dir_all(&waiting).unwrap();
+        assert_eq!(place(&games, "Demo.o"), Place::Unsorted);
+        fs::write(waiting.join("Demo.o"), b"\x7fELF object").unwrap();
+        assert_eq!(place_disc(&games, "Demo.o").unwrap(), Place::Unsorted);
+        fs::write(waiting.join("Demo.o"), b"\x80\x08\x02\x00\x00\x0bBS93\xea").unwrap();
+        assert_eq!(place_disc(&games, "Demo.o").unwrap(), Place::Console("lynx", "zawartości"));
+        fs::remove_dir_all(games).unwrap();
+    }
+
+    #[test]
+    fn add_ons_share_extensions_with_other_systems() {
+        let games = data::scratch("add-on-media");
+        let waiting = games.join(UNSORTED);
+        fs::create_dir_all(&waiting).unwrap();
+        for (file, id) in [("CD.SCD", "segacd"), ("CD.PCECD", "pcecd"), ("D.32X", "mars")] {
+            assert_eq!(place(&games, file), Place::Console(id, "rozszerzeniu"));
+        }
+        for (file, size, offset, tag, id) in [
+            ("MD.iso", 4096, 0, "SEGADISCSYSTEM", "segacd"),
+            ("Raw.bin", 4704, 16, "SEGADISCSYSTEM", "segacd"),
+            ("Track.img", 4704, 24, "SEGADISCSYSTEM", "segacd"),
+            ("SCD.iso", 4096, 0x820, "PC Engine CD-ROM SYSTEM", "pcecd"),
+            ("Shooter.bin", 8192, 0x100, "SEGA 32X", "mars"),
+        ] {
+            let mut disc = vec![0; size];
+            disc[offset..offset+tag.len()].copy_from_slice(tag.as_bytes());
+            fs::write(waiting.join(file), &disc[..size-1]).unwrap();
+            assert_eq!(place_disc(&games, file).unwrap(), Place::Unsorted);
+            fs::write(waiting.join(file), &disc).unwrap();
+            assert_eq!(place_disc(&games, file).unwrap(), Place::Console(id, "zawartości"));
         }
         fs::remove_dir_all(games).unwrap();
     }

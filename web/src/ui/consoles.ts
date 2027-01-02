@@ -78,6 +78,58 @@ const IDENTITY: Readonly<Record<SystemId, Identity>> = {
     hue: '#216f68',
     epic: { en: 'Pocket Arcade', pl: 'Kieszonkowy Salon Gier' },
   },
+  sg1000: {
+    hue: '#295c92',
+    epic: { en: 'Sega’s first console', pl: 'Pierwsza Sega' },
+  },
+  sgx: {
+    hue: '#365c70',
+    epic: { en: 'Dual video chips', pl: 'Dwie warstwy obrazu' },
+  },
+  a2600: {
+    hue: '#91502c',
+    epic: { en: 'One stick, one button', pl: 'Joystick i przycisk' },
+  },
+  segacd: {
+    hue: '#365595',
+    epic: { en: 'Mega Drive with CD drive', pl: 'Mega Drive z napędem CD' },
+  },
+  mars: {
+    hue: '#774b8b',
+    epic: { en: 'Twin SH-2 processors', pl: 'Dwa procesory SH-2' },
+  },
+  pcecd: {
+    hue: '#984031',
+    epic: { en: 'Discs for PC Engine', pl: 'Płyty dla PC Engine' },
+  },
+  neogeo: {
+    hue: '#826326',
+    epic: { en: 'The arcade at home', pl: 'Salon gier w domu' },
+  },
+  a7800: {
+    hue: '#6c5058',
+    epic: { en: 'Twin fire buttons', pl: 'Dwa przyciski akcji' },
+  },
+  lynx: {
+    hue: '#405686',
+    epic: { en: 'Atari in colour', pl: 'Kolorowy ekran Atari' },
+  },
+  ws: {
+    hue: '#485c89',
+    epic: { en: 'Two directional pads', pl: 'Dwa zestawy kierunków' },
+  },
+  vb: {
+    hue: '#af322b',
+    epic: { en: 'Red display', pl: 'Czerwony obraz' },
+  },
+  n3ds: {
+    hue: '#8a3853',
+    epic: { en: 'Dual screens', pl: 'Dwa ekrany 3DS' },
+  },
+  wii: {
+    hue: '#306887',
+    epic: { en: 'Four controllers', pl: 'Cztery kontrolery' },
+  },
   pico8: {
     hue: '#8f4869',
     epic: { en: 'The Fantasy Console', pl: 'Fantazyjna Konsola' },

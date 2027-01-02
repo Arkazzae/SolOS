@@ -1,0 +1,13 @@
+[package]
+name = "n3ds"
+version = "0.1.0"
+edition = "2024"
+description = "Nintendo 3DS homebrew interpreter for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+crc32fast = "1"
+nds = { path = "../nds" }
+retro = { path = "../../shared/retro" }
+savestate = { path = "../../shared/savestate" }

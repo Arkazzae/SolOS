@@ -190,6 +190,9 @@ pub(crate) struct Pair {
     words: u64,
     valid: bool,
     skip_lower: bool,
+    // The operation fits in the padding beside Wait. A VIF write that
+    // changes either opcode expires this field along with the read masks.
+    arithmetic: Option<(Op, Source)>,
 }
 
 impl Vu {
@@ -373,13 +376,25 @@ impl Vu {
             self.vf[index] = vector(value);
             return;
         }
-        let mut old = lanes(self.vf[index]);
-        for i in 0..4 {
-            if selected(mask, i) {
-                old[i] = value[i];
+        // The instruction mask is XYZW with X the high bit, whereas the
+        // packed register has X at the least significant end.
+        const LANES: [u128; 16] = {
+            let mut table = [0; 16];
+            let mut m = 0;
+            while m < 16 {
+                let mut lane = 0;
+                while lane < 4 {
+                    if m & (8 >> lane) != 0 {
+                        table[m] |= (u32::MAX as u128) << (lane * 32);
+                    }
+                    lane += 1;
+                }
+                m += 1;
             }
-        }
-        self.vf[index] = vector(old);
+            table
+        };
+        let enabled = LANES[mask as usize];
+        self.vf[index] = (self.vf[index] & !enabled) | (vector(value) & enabled);
     }
     fn read_vi(&self, index: usize) -> u16 {
         if index & 15 == 0 {
@@ -511,7 +526,7 @@ impl Vu {
                 },
                 0,
             );
-            self.upper(w)?;
+            self.upper(w, decode_arithmetic(w))?;
         }
         self.advance(1);
         e.cycles = (self.cycle - begin) as u32;
@@ -618,6 +633,7 @@ impl Vu {
             wait: inputs.wait,
             valid: true,
             skip_lower,
+            arithmetic: decode_arithmetic(upper),
         })
     }
 
@@ -650,7 +666,7 @@ impl Vu {
         self.end_pending = upper & (1 << 30) != 0;
         let mut e = Effects::default();
         if upper & 0x7ff != 0x2ff {
-            self.upper(upper)?;
+            self.upper(upper, pair.arithmetic)?;
         }
         if upper >> 31 != 0 {
             self.vi[21] = lower;
@@ -723,7 +739,7 @@ impl Vu {
         };
         Ok((vf_mask(fs, fs_mask) | vf_mask(ft, ft_mask), dest))
     }
-    fn upper(&mut self, w: u32) -> Result<(), VuError> {
+    fn upper(&mut self, w: u32, arithmetic: Option<(Op, Source)>) -> Result<(), VuError> {
         let (ft, fs, fd, mask) = fields(w);
         let primary = w & 63;
         let sub = if primary >= 0x3c { subop(w) } else { primary };
@@ -789,10 +805,10 @@ impl Vu {
                 (Op::Msub, zxy(a), yzx(b), mask & 14)
             }
         } else {
-            let (op, source) = decode_arithmetic(sub).ok_or_else(|| unsupported(w, true))?;
+            let (op, source) = arithmetic.ok_or_else(|| unsupported(w, true))?;
             let rhs = match source {
                 Source::Vector => b,
-                Source::Broadcast(c) => [b[c]; 4],
+                Source::Broadcast(c) => [b[c as usize]; 4],
                 Source::Q => [self.vi[22]; 4],
                 Source::I => [self.vi[21]; 4],
             };
@@ -1250,19 +1266,21 @@ impl Vu {
 #[derive(Clone, Copy)]
 enum Source {
     Vector,
-    Broadcast(usize),
+    Broadcast(u8),
     Q,
     I,
 }
-fn decode_arithmetic(op: u32) -> Option<(Op, Source)> {
+fn decode_arithmetic(word: u32) -> Option<(Op, Source)> {
+    let primary = word & 63;
+    let op = if primary >= 0x3c { subop(word) } else { primary };
     let (kind, source) = match op {
-        0x00..=0x03 => (Op::Add, Source::Broadcast((op & 3) as usize)),
-        0x04..=0x07 => (Op::Sub, Source::Broadcast((op & 3) as usize)),
-        0x08..=0x0b => (Op::Madd, Source::Broadcast((op & 3) as usize)),
-        0x0c..=0x0f => (Op::Msub, Source::Broadcast((op & 3) as usize)),
-        0x10..=0x13 => (Op::Max, Source::Broadcast((op & 3) as usize)),
-        0x14..=0x17 => (Op::Min, Source::Broadcast((op & 3) as usize)),
-        0x18..=0x1b => (Op::Mul, Source::Broadcast((op & 3) as usize)),
+        0x00..=0x03 => (Op::Add, Source::Broadcast((op & 3) as u8)),
+        0x04..=0x07 => (Op::Sub, Source::Broadcast((op & 3) as u8)),
+        0x08..=0x0b => (Op::Madd, Source::Broadcast((op & 3) as u8)),
+        0x0c..=0x0f => (Op::Msub, Source::Broadcast((op & 3) as u8)),
+        0x10..=0x13 => (Op::Max, Source::Broadcast((op & 3) as u8)),
+        0x14..=0x17 => (Op::Min, Source::Broadcast((op & 3) as u8)),
+        0x18..=0x1b => (Op::Mul, Source::Broadcast((op & 3) as u8)),
         0x1c => (Op::Mul, Source::Q),
         0x1d => (Op::Max, Source::I),
         0x1e => (Op::Mul, Source::I),
@@ -1291,4 +1309,45 @@ fn ilw_lane(mask: u32) -> usize {
     // In particular .yz/.xyzw and mask zero all select W.
     // Captures: https://github.com/PCSX2/pcsx2/issues/14919
     [3, 3, 2, 2, 1, 1, 3, 3, 0, 0, 2, 2, 1, 1, 3, 3][mask as usize]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cached_vu1_arithmetic_tracks_opcode_changes_and_masked_lanes() {
+        let mut slot = [Pair::default()];
+        let mut data = [0; 0x4000];
+        let mut code = [0; 8];
+        code[..4].copy_from_slice(&0x8000_033cu32.to_le_bytes()); // lower NOP
+        for mask in 0..16u32 {
+            for op in [0x00, 0x03, 0x18, 0x2a, 0x2c] {
+                let mut vu = Vu::new(1);
+                vu.set_vector(1, vector([1., 2., 3., 4.].map(f32::to_bits)));
+                vu.set_vector(2, vector([2., 4., 6., 8.].map(f32::to_bits)));
+                vu.set_vector(3, u128::MAX);
+                vu.start_micro(0).unwrap();
+                // Only change the upper word. An old cached broadcast
+                // would select the wrong operand on the next visit.
+                let word = (mask << 21) | (2 << 16) | (1 << 11) | (3 << 6) | op;
+                code[4..].copy_from_slice(&word.to_le_bytes());
+                let mut reference = vu.clone();
+                let expected = reference.step_micro(&code, &mut data).unwrap();
+                assert_eq!(vu.step_cached(&code, &mut data, &mut slot).unwrap(), expected);
+                assert_eq!(vu, reference);
+                for (i, bits) in lanes(vu.vector(3)).into_iter().enumerate() {
+                    let x = i as f32 + 1.;
+                    let result = match op {
+                        0x00 => x + 2.,
+                        0x03 => x + 8.,
+                        0x18 => x * 2.,
+                        0x2a => x * (2. * x),
+                        _ => -x,
+                    };
+                    assert_eq!(bits, if mask & (8 >> i) == 0 { u32::MAX } else { result.to_bits() });
+                }
+            }
+        }
+    }
 }

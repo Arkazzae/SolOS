@@ -3,6 +3,21 @@
 version = 4
 
 [[package]]
+name = "a2600"
+version = "0.1.0"
+dependencies = [
+ "savestate",
+]
+
+[[package]]
+name = "a7800"
+version = "0.1.0"
+dependencies = [
+ "retro",
+ "savestate",
+]
+
+[[package]]
 name = "ab_glyph"
 version = "0.2.32"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -740,6 +755,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "lynx"
+version = "0.1.0"
+dependencies = [
+ "retro",
+ "savestate",
+]
+
+[[package]]
 name = "lzma-rust2"
 version = "0.16.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -756,6 +779,18 @@ name = "m68k"
 version = "0.1.0"
 dependencies = [
  "savestate",
+]
+
+[[package]]
+name = "mars"
+version = "0.1.0"
+dependencies = [
+ "m68k",
+ "md",
+ "retro",
+ "saturn",
+ "savestate",
+ "z80",
 ]
 
 [[package]]
@@ -827,6 +862,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "n3ds"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "nds",
+ "retro",
+ "savestate",
+]
+
+[[package]]
 name = "n64"
 version = "0.1.0"
 dependencies = [
@@ -838,6 +883,17 @@ name = "nds"
 version = "0.1.0"
 dependencies = [
  "savestate",
+]
+
+[[package]]
+name = "neogeo"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "m68k",
+ "retro",
+ "savestate",
+ "z80",
 ]
 
 [[package]]
@@ -1058,6 +1114,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "retro"
+version = "0.1.0"
+
+[[package]]
 name = "ring"
 version = "0.17.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1154,6 +1214,17 @@ dependencies = [
  "bincode",
  "crc32fast",
  "serde",
+]
+
+[[package]]
+name = "segacd"
+version = "0.1.0"
+dependencies = [
+ "m68k",
+ "md",
+ "retro",
+ "savestate",
+ "z80",
 ]
 
 [[package]]
@@ -1345,6 +1416,8 @@ dependencies = [
 name = "solhost"
 version = "0.1.0"
 dependencies = [
+ "a2600",
+ "a7800",
  "archive",
  "cheevos",
  "disc",
@@ -1355,9 +1428,13 @@ dependencies = [
  "gba",
  "glow",
  "libc",
+ "lynx",
+ "mars",
  "md",
+ "n3ds",
  "n64",
  "nds",
+ "neogeo",
  "nes",
  "pce",
  "pico8",
@@ -1365,10 +1442,15 @@ dependencies = [
  "psp",
  "psp-gl",
  "psx",
+ "retro",
  "saturn",
+ "segacd",
  "sms",
  "snes",
  "solui",
+ "vb",
+ "wii",
+ "ws",
  "xbox",
  "xbox-gl",
 ]
@@ -1398,23 +1480,34 @@ dependencies = [
 name = "solweb"
 version = "0.1.0"
 dependencies = [
+ "a2600",
+ "a7800",
  "disc",
  "dreamcast",
  "gamecube",
  "gb",
  "gba",
+ "lynx",
+ "mars",
  "md",
+ "n3ds",
  "n64",
  "nds",
+ "neogeo",
  "nes",
  "pce",
  "pico8",
  "ps2",
  "psp",
  "psx",
+ "retro",
  "saturn",
+ "segacd",
  "sms",
  "snes",
+ "vb",
+ "wii",
+ "ws",
  "xbox",
 ]
 
@@ -1639,6 +1732,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8c0a043c9540bae7c578c88f91dda8bd82e59ae27c21baca69c8b191aaf5a6e"
 
 [[package]]
+name = "vb"
+version = "0.1.0"
+dependencies = [
+ "retro",
+ "savestate",
+]
+
+[[package]]
 name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1721,6 +1822,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
 dependencies = [
  "rustls-pki-types",
+]
+
+[[package]]
+name = "wii"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "retro",
+ "savestate",
 ]
 
 [[package]]
@@ -1825,6 +1935,14 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
+
+[[package]]
+name = "ws"
+version = "0.1.0"
+dependencies = [
+ "retro",
+ "savestate",
+]
 
 [[package]]
 name = "xbox"

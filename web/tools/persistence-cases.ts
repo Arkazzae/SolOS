@@ -2,6 +2,16 @@
 // worker and module, and a tiny homebrew NES cartridge made here, which writes its battery RAM.
 
 import * as images from './resume-images.ts';
+import { segacd } from './segacd.ts';
+import { mars } from './mars.ts';
+import { pcecd } from './pcecd.ts';
+import { neogeo } from './neogeo.ts';
+import { a7800 } from './a7800.ts';
+import { lynx } from './lynx.ts';
+import { ws } from './ws.ts';
+import { vb } from './vb.ts';
+import { n3ds } from './n3ds.ts';
+import { wii } from './wii.ts';
 import { huCard } from './hucard.ts';
 import { checkMbc3Clock } from './rtc.ts';
 import { catalogEntry } from '../src/engine/gamedb.ts';
@@ -12,7 +22,7 @@ import type { FromWorker, Saved, ToWorker } from '../src/engine/protocol.ts';
 import { Session, type SessionEvents } from '../src/engine/session.ts';
 import { Speaker } from '../src/engine/sound.ts';
 import * as store from '../src/engine/store.ts';
-import { detect, probeDisc } from '../src/engine/systems.ts';
+import { detect, probeDisc, type SystemId } from '../src/engine/systems.ts';
 
 function check(value: unknown, why: string): asserts value {
   if (!value) throw new Error(why);
@@ -193,13 +203,153 @@ async function cartridgeResume(system: images.CounterSystem): Promise<void> {
   }
 }
 
-async function pcEngine(): Promise<void> {
-  const rom = huCard();
+// Boot a small console-specific diagnostic. No SRAM is needed for either
+// persistent snapshot. Reopen with a fresh worker to exercise IndexedDB.
+async function resumeDiagnostic(
+  system: SystemId, file: string, rom: Uint8Array<ArrayBuffer>, width: number, height: number,
+): Promise<void> {
+  check(detect(file, new Uint8Array()) === null, system + ' accepted an empty image');
+  if (system === 'segacd' || system === 'pcecd') {
+    check(detect('track.iso', rom) === system, system + ' ISO not identified');
+    check(detect('bad.iso', rom.subarray(0, rom.length - 1)) === null, 'truncated CD track accepted');
+  }
+  if (system === 'neogeo' || system === 'a7800' || system === 'lynx' || system === 'ws' || system === 'vb') {
+    check(detect(file, rom.subarray(0, rom.length - 1)) === null, system + ' accepted truncated payload');
+  }
+  if (system === 'n3ds') {
+    check(!detect(file, rom.subarray(0, 32)), '3DSX accepted a missing relocation table');
+    check(touchPoint(200, 239, 400, 480, system) === null, '3DS upper screen accepted touch');
+    check(touchPoint(39, 240, 400, 480, system) === null, '3DS left border accepted touch');
+    check(touchPoint(360, 240, 400, 480, system) === null, '3DS right border accepted touch');
+    check(touchPoint(40, 240, 400, 480, system)?.join() === '0,0', '3DS lower screen origin');
+    check(touchPoint(719, 959, 800, 960, system)?.join() === '319,239', '3DS scaled lower corner');
+  }
+  if (system === 'wii') {
+    const broken = rom.slice();
+    new DataView(broken.buffer).setUint32(0xe0, 0x80000001);
+    check(detect(file, broken) === null, 'Wii DOL accepted an unaligned entry point');
+    const header = new DataView(broken.buffer);
+    header.setUint32(0xe0, new DataView(rom.buffer).getUint32(0xe0));
+    // Mirror the first text section into a data slot at the same address.
+    for (const at of [0, 0x48, 0x90]) header.setUint32(at + 7 * 4, header.getUint32(at));
+    check(detect(file, broken) === null, 'Wii DOL accepted overlapping sections');
+    check(detect(file, rom.subarray(0, 0x100)) === null, 'Wii DOL accepted missing sections');
+  }
+  if (system === 'n3ds' || system === 'vb' || system === 'wii') {
+    const target = new EventTarget();
+    const input = new Input(target);
+    input.system = system;
+    input.keyboard = true;
+    for (const code of ['Digit1', 'Digit3']) target.dispatchEvent(new KeyboardEvent('keydown', { code }));
+    const poll = input.poll();
+    check(poll.pads[0] === (Pad.l2 | Pad.r2) && !poll.fast, system + ' lost a trigger');
+    input.keyboard = false;
+  }
+  if (system === 'mars') check(detect('game.bin', rom) === 'mars', '32X misidentified as Mega Drive');
+  const { game } = await store.add(new File([rom], file));
+  check(game.system === system, system + ' imported on the wrong shelf');
+  if (system === 'segacd' || system === 'pcecd') {
+    check(await store.storedImage(game.id) instanceof Blob, system + ' must store the track as a Blob');
+  }
+  const speaker = await Speaker.start();
+  try {
+    const first = await openSession(game, speaker);
+    try {
+      await drive(first.session, 200);
+      check(await first.session.saveSlot(), system + ' could not save a slot');
+      if (system === 'n3ds') {
+        // Hold the stylus near the bottom right, past both DS limits.
+        const { canvas } = first;
+        canvas.style.cssText = 'width: 400px; height: 480px';
+        canvas.setPointerCapture = () => {};
+        const box = canvas.getBoundingClientRect();
+        canvas.dispatchEvent(new PointerEvent('pointerdown', {
+          pointerId: 7, clientX: box.left + 350, clientY: box.top + 470,
+        }));
+      }
+      await drive(first.session, 200, system === 'pcecd' ? Pad.start : Pad.south);
+      check(await first.session.leave() && !first.said.failed.length, system + ' failed on exit');
+    } finally {
+      first.done();
+    }
+    const saved = await store.game(game.id);
+    check(saved?.resume && saved.shot, system + ' missing Quick Resume or preview');
+    const shot = await createImageBitmap(saved.shot);
+    check(shot.width === width && shot.height === height, system + ' wrong preview dimensions');
+    if (system === 'pcecd' || system === 'segacd') {
+      const ram = await store.sram(game.id);
+      check(ram?.length === (system === 'pcecd' ? 2048 : 8192) && ram[0] === 1, system + ' backup RAM');
+      if (system === 'pcecd') check(ram[1] === 0 && ram[2] === 0x42, 'CD sector read or Run failed');
+    }
+    const pixel = (x: number, y: number) => {
+      const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+      ctx.drawImage(shot, -x, -y);
+      return ctx.getImageData(0, 0, 1, 1).data;
+    };
+    if (system === 'n3ds') {
+      const touch = pixel(40, 240);
+      check(touch[0]! > 200 && touch[1]! > 200 && touch[2]! < 32, '3DS touch did not reach lower screen');
+      check(pixel(0, 0)[0]! > 200, '3DS B button did not switch the upper screen');
+    }
+    if (system === 'wii') {
+      const rgb = pixel(0, 0);
+      check(rgb[0]! > 220 && rgb[1]! > 220 && rgb[2]! > 220, 'Wii pad did not switch XFB colour');
+    }
+    if (system === 'ws') {
+      check(pixel(0, 0)[0]! < 32, 'WonderSwan A did not switch to night');
+      check(detect('test.wsc', rom) === 'ws', 'WonderSwan Color extension not identified');
+    }
+    if (system === 'vb') {
+      const rgb = pixel(192, 112);
+      check(rgb[0]! > 200 && rgb[1]! < 32, 'Virtual Boy A did not change brightness');
+      check(detect('test.vboy', rom) === 'vb', 'Virtual Boy extension not identified');
+    }
+    if (system === 'neogeo') {
+      const rgb = pixel(160, 112);
+      const card = await store.sram(game.id);
+      check(rgb[1]! > rgb[0]!, 'Neo Geo A did not change colour');
+      check(card?.length === 2048 && card[0] === 1, 'Neo Geo memory card did not persist');
+    }
+    if (system === 'lynx') {
+      const rgb = pixel(0, 0);
+      check(rgb[0]! > rgb[2]! && pixel(80, 51)[1]! > 200, 'Lynx A button or centre sprite lost');
+      check(detect('test.o', rom) === 'lynx', 'BS93 homebrew not identified');
+    }
+    if (system === 'sg1000' || system === 'mars' || system === 'a7800' || system === 'a2600') {
+      const rgb = system === 'mars' ? pixel(160, 90) : pixel(0, Math.floor(height / 2));
+      check(rgb[1]! > rgb[0]!, system + ' button did not switch the palette');
+    }
+    if (system === 'segacd' || system === 'pcecd') {
+      const rgb = system === 'segacd' ? pixel(155, 106) : pixel(0, 0);
+      check(rgb[0]! > rgb[2]!, system + ' pad did not switch the palette');
+    }
+    shot.close();
+    const next = await openSession(saved, speaker);
+    try {
+      check(next.session.resumed, system + ' restarted on load');
+      await drive(next.session, 150);
+      check(await next.session.loadSlot(), system + ' failed to restore a slot');
+      await drive(next.session, 100);
+      check(await next.session.leave() && !next.said.failed.length, system + ' failed after restore');
+      if (system === 'pcecd' || system === 'segacd') {
+        check((await store.sram(game.id))?.[0] === 1, system + ' cold booted after loading a slot');
+      }
+    } finally {
+      next.done();
+    }
+  } finally {
+    speaker.close();
+    await store.remove(game.id);
+  }
+}
+
+async function pcEngine(sgx = false): Promise<void> {
+  const rom = huCard(sgx);
   check(detect('empty.pce', new Uint8Array()) === null, 'empty HuCard accepted');
   const prefixed = new Uint8Array(512 + rom.length);
   prefixed.set(rom, 512);
-  const { game } = await store.add(new File([prefixed], 'diagnostic.PCE'));
-  check(game.system === 'pce', 'HuCard selected the wrong console');
+  const { game } = await store.add(new File([prefixed], sgx ? 'diagnostic.SGX' : 'diagnostic.PCE'));
+  check(game.system === (sgx ? 'sgx' : 'pce'), 'HuCard selected the wrong console');
   const speaker = await Speaker.start();
   try {
     const first = await openSession(game, speaker);
@@ -213,6 +363,7 @@ async function pcEngine(): Promise<void> {
     }
     const ram = await store.sram(game.id);
     check(ram?.length === 32768 && ram[0] === 1 && ram[1] === 0, 'boot count or Run bit lost');
+    if (sgx) check(ram[2] === 0x42, 'SuperGrafx RAM pages alias');
     const saved = await store.game(game.id);
     check(saved?.resume && saved.shot, 'missing PC Engine resume');
     const shot = await createImageBitmap(saved.shot);
@@ -1165,6 +1316,9 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['Saturn ISO, BIN, backup RAM, slot and Quick Resume', saturn],
     ['PlayStation disc, memory card, restart, slot and Quick Resume', playStation],
     ['Nintendo 64 input, byte orders, video, SRAM, slot and Quick Resume', nintendo64],
+    ['SG-1000 controller, slot and Quick Resume', () => resumeDiagnostic('sg1000', 'backdrop.SG', images.sg1000(), 256, 192)],
+    ['Atari 2600 cartridge, slot and Quick Resume', () => resumeDiagnostic('a2600', 'stripes.A26', images.atari2600(), 160, 192)],
+    ['SuperGrafx RAM mapping, Run, slot and Quick Resume', () => pcEngine(true)],
     ['PC Engine HuCard, Run, SRAM, slot and Quick Resume', pcEngine],
     ['Nintendo DS import, two screens, touch, slot and resume', dsCartridge],
     ['SNES, Super Game Boy, Sufami Turbo and Satellaview import and resume', nintendoAdapters],
@@ -1172,6 +1326,16 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['Game Boy Color SRAM and Quick Resume', () => cartridgeResume('gbc')],
     ['Game Boy Advance SRAM and Quick Resume', () => cartridgeResume('gba')],
     ['Mega Drive SRAM and Quick Resume', () => cartridgeResume('md')],
+    ['Sega CD slot and Quick Resume', () => resumeDiagnostic('segacd', 'test.SCD', segacd(), 320, 224)],
+    ['Sega 32X slot and Quick Resume', () => resumeDiagnostic('mars', 'test.32X', mars(), 320, 224)],
+    ['PC Engine CD slot and Quick Resume', () => resumeDiagnostic('pcecd', 'test.PCECD', pcecd(), 256, 240)],
+    ['Neo Geo slot and Quick Resume', () => resumeDiagnostic('neogeo', 'test.NEO', neogeo(), 320, 224)],
+    ['Atari 7800 slot and Quick Resume', () => resumeDiagnostic('a7800', 'test.A78', a7800(), 320, 240)],
+    ['Atari Lynx slot and Quick Resume', () => resumeDiagnostic('lynx', 'test.LYX', lynx(), 160, 102)],
+    ['WonderSwan slot and Quick Resume', () => resumeDiagnostic('ws', 'test.WS', ws(), 224, 144)],
+    ['Virtual Boy slot and Quick Resume', () => resumeDiagnostic('vb', 'test.VB', vb(), 384, 224)],
+    ['Nintendo 3DS slot and Quick Resume', () => resumeDiagnostic('n3ds', 'test.3DSX', n3ds(), 400, 480)],
+    ['Wii slot and Quick Resume', () => resumeDiagnostic('wii', 'test.DOL', wii(), 320, 240)],
     ['PICO-8 cartdata and Quick Resume', () => cartridgeResume('pico8')],
     ['worker retains uncommitted SRAM', uncommittedWorkerSave],
     ['manual save retries failed cartridge persistence', manualRetry],

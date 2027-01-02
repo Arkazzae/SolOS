@@ -1,12 +1,15 @@
 // The same centred fit as Screen.present, in CSS pixels. Only the bottom half is touch-sensitive.
 type Point = [number, number];
+type Handheld = 'nds' | 'n3ds';
 
-export function touchPoint(x: number, y: number, width: number, height: number): Point | null {
-  const scale = Math.min(width / 256, height / 384);
+export function touchPoint(x: number, y: number, width: number, height: number, system: Handheld = 'nds'): Point | null {
+  // The 320-pixel lower screen is centred under a 400-pixel upper screen on 3DS.
+  const [frameWidth, touchWidth, touchHeight] = system === 'n3ds' ? [400, 320, 240] as const : [256, 256, 192] as const;
+  const scale = Math.min(width / frameWidth, height / (2 * touchHeight));
   if (scale <= 0) return null;
-  const u = Math.floor((x - width / 2) / scale + 128);
+  const u = Math.floor((x - width / 2) / scale + touchWidth / 2);
   const v = Math.floor((y - height / 2) / scale);
-  return u >= 0 && u < 256 && v >= 0 && v < 192 ? [u, v] : null;
+  return u >= 0 && u < touchWidth && v >= 0 && v < touchHeight ? [u, v] : null;
 }
 
 /** One pen, whether a mouse, finger or stylus. Sample with the rest of the input so a
@@ -17,11 +20,11 @@ export class Stylus {
   private pending: Point | null = null;
   private readonly events = new AbortController();
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, system: Handheld) {
     const options = { signal: this.events.signal };
     const position = (event: PointerEvent) => {
       const box = canvas.getBoundingClientRect();
-      return touchPoint(event.clientX - box.left, event.clientY - box.top, box.width, box.height);
+      return touchPoint(event.clientX - box.left, event.clientY - box.top, box.width, box.height, system);
     };
     canvas.addEventListener('pointerdown', (event) => {
       if (this.id !== null || event.button !== 0) return;

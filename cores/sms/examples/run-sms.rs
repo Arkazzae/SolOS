@@ -7,7 +7,7 @@ use std::{
 
 use sms::{Region, Sms, System};
 
-const USAGE: &str = "usage: run-sms ROM FRAMES OUT.ppm [EVERY] [--system sms|gg] [--region japan|usa|europe] \
+const USAGE: &str = "usage: run-sms ROM FRAMES OUT.ppm [EVERY] [--system sg|sms|gg] [--region japan|usa|europe] \
 [--press [2:]BUTTON@FRAME[:DURATION]] [--wav OUT.wav] [--save SRAM] [--load-state STATE] [--save-state STATE] \
 [--warmup FRAMES] [--ram HEXADDRESS:LENGTH] [--vdp OUT.bin] [--bios]\nbuttons: up down left right 1 2 start";
 
@@ -108,9 +108,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             "--system" => {
                 system = Some(match value()?.as_str() {
+                    "sg" | "sg1000" => System::Sg1000,
                     "sms" => System::MasterSystem,
                     "gg" => System::GameGear,
-                    _ => return Err("system is sms or gg".into()),
+                    _ => return Err("system is sg, sms or gg".into()),
                 })
             }
             "--region" => {
@@ -180,16 +181,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rom = fs::read(&source)?;
     // The header names the console and the region; the file extension and the options override it.
     let (header_system, header_region) = sms::detect(&rom);
-    let by_extension = match source.extension().and_then(|e| e.to_str()) {
-        Some("gg") => Some(System::GameGear),
-        Some("sms") => Some(System::MasterSystem),
+    let extension = source
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or_default();
+    let by_extension = match extension.to_ascii_lowercase().as_str() {
+        "sg" | "sg1000" => Some(System::Sg1000),
+        "gg" => Some(System::GameGear),
+        "sms" => Some(System::MasterSystem),
         _ => None,
     };
     let system = system.or(by_extension).unwrap_or(header_system);
     let mut sms = if bios {
         Sms::bios(&rom, region.unwrap_or(header_region))?
     } else {
-        Sms::with_region(&rom, system, region.unwrap_or(header_region))?
+        let default = if system == System::Sg1000 {
+            Region::Japan
+        } else {
+            header_region
+        };
+        Sms::with_region(&rom, system, region.unwrap_or(default))?
     };
     if let Some(path) = &save {
         match fs::read(path) {
@@ -235,10 +246,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
     ppm(&picture, &sms)?;
     if let Some((at, len)) = ram {
-        // Work RAM is 8 KiB at $C000, mirrored at $E000.
+        let mask = sms.ram().len() - 1;
         for row in (0..len).step_by(16) {
             let bytes: Vec<String> = (row..len.min(row + 16))
-                .map(|i| format!("{:02x}", sms.ram()[(at + i).wrapping_sub(0xc000) & 0x1fff]))
+                .map(|i| format!("{:02x}", sms.ram()[(at + i).wrapping_sub(0xc000) & mask]))
                 .collect();
             eprintln!("{:04x}: {}", at + row, bytes.join(" "));
         }

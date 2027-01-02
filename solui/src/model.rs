@@ -45,7 +45,7 @@ const fn system(
 }
 
 /// The consoles the game host runs (host/src/core.rs CONSOLES), in their order.
-pub static SYSTEMS: [System; 19] = [
+pub static SYSTEMS: [System; 32] = [
     system("nes", "NES", "NES", "Ośmiobitowy Pionier", "Tu wszystko się zaczęło.", 0x964944, (256, 240), 288.0),
     system("snes", "SNES", "SNES", "Król 16 Bitów", "Złota era kartridży.", 0x715293, (256, 224), 152.0),
     system("md", "Mega Drive", "MD", "Błękitna Błyskawica", "Szybkość ponad wszystko.", 0x116b98, (320, 224), 288.0),
@@ -93,6 +93,71 @@ pub static SYSTEMS: [System; 19] = [
         tables: false,
         ..system("dc", "Dreamcast", "DC", "Ostatnia Sega", "Gry z automatów w Twoim salonie.", 0xa74942, (640, 480), 216.0)
     },
+    System {
+        partial: true,
+        tables: false,
+        ..system("sg1000", "SG-1000", "SG", "Pierwsza Sega", "Gry z kartridży SG-1000.", 0x295c92, (256, 192), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("sgx", "SuperGrafx", "SGX", "Dwie warstwy obrazu", "Karty HuCard dla SuperGrafx.", 0x365c70, (256, 240), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("a2600", "Atari 2600", "2600", "Joystick i przycisk", "Kartridże Atari VCS.", 0x91502c, (160, 192), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("segacd", "Sega CD", "SCD", "Mega Drive z napędem CD", "Obrazy ścieżek danych Mega-CD.", 0x365595, (320, 224), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("mars", "Sega 32X", "32X", "Dwa procesory SH-2", "Kartridże rozszerzenia 32X.", 0x774b8b, (320, 224), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("pcecd", "PC Engine CD", "PCE CD", "Płyty dla PC Engine", "Ścieżki danych CD-ROM².", 0x984031, (256, 240), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("neogeo", "Neo Geo", "NG", "Salon gier w domu", "Kartridże Neo Geo AES w formacie NEO.", 0x826326, (320, 224), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("a7800", "Atari 7800", "7800", "Dwa przyciski akcji", "Kartridże ProSystem w standardzie NTSC.", 0x6c5058, (320, 240), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("lynx", "Atari Lynx", "Lynx", "Kolorowy ekran Atari", "Programy BLL z nagłówkiem BS93.", 0x405686, (160, 102), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("ws", "WonderSwan", "WS", "Dwa zestawy kierunków", "Kartridże WonderSwan i WonderSwan Color.", 0x485c89, (224, 144), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("vb", "Virtual Boy", "VB", "Czerwony obraz", "Obraz z lewego wyświetlacza Virtual Boy.", 0xaf322b, (384, 224), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("n3ds", "Nintendo 3DS", "3DS", "Dwa ekrany 3DS", "Programy homebrew w formacie 3DSX.", 0x8a3853, (400, 480), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("wii", "Wii", "Wii", "Cztery kontrolery", "Programy homebrew w formacie DOL.", 0x306887, (320, 240), 216.0)
+    },
     // A cartridge's picture is its box: 160x205.
     System {
         tables: false,
@@ -111,7 +176,7 @@ pub fn supports_states(sys: &str) -> bool {
 
 /// Each console's mark, the chip on its covers (solui's marks: its logo in one colour, white, cut down to what
 /// reads that small): the size it is drawn at, its file twice that.
-const MARKS: [(&str, (u16, u16)); 19] = [
+const MARKS: [(&str, (u16, u16)); 32] = [
     ("nes", (83, 20)),
     ("snes", (83, 14)),
     ("md", (81, 18)),
@@ -130,6 +195,19 @@ const MARKS: [(&str, (u16, u16)); 19] = [
     ("gamecube", (36, 26)),
     ("xbox", (86, 26)),
     ("dc", (86, 18)),
+    ("sg1000", (80, 20)),
+    ("sgx", (80, 20)),
+    ("a2600", (80, 20)),
+    ("segacd", (80, 20)),
+    ("mars", (80, 20)),
+    ("pcecd", (80, 20)),
+    ("neogeo", (80, 20)),
+    ("a7800", (80, 20)),
+    ("lynx", (80, 20)),
+    ("ws", (80, 20)),
+    ("vb", (80, 20)),
+    ("n3ds", (80, 20)),
+    ("wii", (80, 20)),
     ("pico8", (78, 14)),
 ];
 

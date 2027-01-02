@@ -240,7 +240,7 @@ struct Channel {
 state!(Channel { previous });
 
 #[derive(Clone)]
-pub(crate) struct Sound {
+pub struct Sound {
     psg: Psg,
     registers: [u8; 512],
     address: [u8; 2],

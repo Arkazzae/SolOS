@@ -83,6 +83,17 @@ pub fn extensions(sys: &str) -> Option<&'static [&'static str]> {
         // Game Gear's Master System mode .sms.
         "sms" => &["sms"],
         "gg" => &["gg", "sms"],
+        "sg1000" => &["sg"],
+        "sgx" => &["sgx"],
+        "a2600" => &["a26"],
+        "mars" => &["32x", "bin"],
+        "neogeo" => &["neo"],
+        "a7800" => &["a78"],
+        "lynx" => &["lyx", "o"],
+        "ws" => &["ws", "wsc"],
+        "vb" => &["vb", "vboy"],
+        "n3ds" => &["3dsx"],
+        "wii" => &["dol"],
         "pce" => &["pce"],
         // One core for both, which goes by the cartridge's header.
         "gb" => &["gb", "sgb", "gbc"],

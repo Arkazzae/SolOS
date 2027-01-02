@@ -13,6 +13,10 @@ mod vdp;
 
 use savestate::{BadState, State, state};
 
+// The add-ons use the same video, sound and controller hardware.
+pub use io::Io;
+pub use sound::Sound;
+pub use vdp::Vdp;
 pub use sound::SAMPLE_HZ;
 pub use vdp::{HEIGHT, WIDTH};
 

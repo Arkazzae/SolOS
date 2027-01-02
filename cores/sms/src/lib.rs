@@ -1,7 +1,8 @@
-//! Sega Master System and Game Gear: a native Rust core with no host I/O. A host supplies the cartridge bytes and
+//! Sega SG-1000, Master System and Game Gear: a native Rust core with no host I/O. A host supplies the cartridge bytes and
 //! the pads, then takes RGB565 frames, interleaved stereo PCM and portable Quick Resume states.
 //!
-//! One Z80 at 3.58 MHz, 8 KiB of RAM, the VDP with its PSG and the cartridge. No BIOS is needed: a cartridge starts
+//! The SG-1000 has a Z80, 1 KiB of RAM, TMS9918A video, a discrete PSG and a linear cartridge. The later
+//! machines use 8 KiB of RAM and the VDP with its PSG. No BIOS is needed: a Master System cartridge starts
 //! the way the BIOS leaves it, and a BIOS image with a game in it (the Master System II's Sonic) runs in the BIOS
 //! slot with the cartridge slot empty. The Game Gear is the same machine with a Start button, 12-bit colours, a
 //! stereo PSG and a 160x144 window onto the picture; in its Master System mode, which some of its cartridges
@@ -24,7 +25,7 @@ pub const RIGHT: u16 = 8;
 pub const BUTTON_1: u16 = 16;
 /// The right fire button (TR).
 pub const BUTTON_2: u16 = 32;
-/// The Game Gear's Start button, and the Master System's Pause button (an NMI).
+/// Start on the Game Gear and Pause (NMI) on both home consoles.
 pub const START: u16 = 64;
 
 /// Z80 cycles in a scanline, and the point at which the VDP is done drawing one (256 of the line's 342 pixels).
@@ -35,6 +36,8 @@ const ACTIVE_END: u32 = 172;
 pub enum System {
     MasterSystem,
     GameGear,
+    /// State kind bits 1 and 2 already identify BIOS and compatibility modes.
+    Sg1000 = 8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,10 +53,9 @@ impl Region {
     }
 }
 
-/// Whether the machine runs 313 lines at 50 Hz: only a European Master System does. The region still tells a
-/// Game Gear's port $00 whether to say Japanese.
+/// A European home console uses PAL timing. The Game Gear always uses NTSC timing.
 fn is_pal(system: System, region: Region) -> bool {
-    system == System::MasterSystem && region.pal()
+    system != System::GameGear && region.pal()
 }
 
 /// The Game Gear cartridges that put the console in its Master System mode (a pin of the cartridge does), by their
@@ -84,9 +86,9 @@ impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NotRom => {
-                f.write_str("not a supported Master System or Game Gear cartridge image")
+                f.write_str("not a supported SG-1000, Master System or Game Gear cartridge image")
             }
-            Self::BadState => f.write_str("damaged or incompatible Master System save state"),
+            Self::BadState => f.write_str("damaged or incompatible Sega 8-bit save state"),
             Self::OtherGame => f.write_str("save state belongs to another cartridge"),
             Self::SaveSize => f.write_str("save RAM size does not match the cartridge"),
         }
@@ -99,6 +101,7 @@ impl From<BadState> for Error {
     }
 }
 
+/// SG-1000 has no required header, so select that machine explicitly.
 /// What a cartridge's header and mapper say it was made for: the Game Gear when the header's region code is 5
 /// to 7, else the Master System; a Japanese header means Japan, a Codemasters cartridge for the Master System
 /// Europe (those games want a PAL console; no Game Gear is PAL) and anything else the USA. A cartridge without a
@@ -186,11 +189,8 @@ impl Hardware {
         Self {
             cart,
             ram: vec![0; 0x2000].into_boxed_slice().try_into().unwrap(),
-            vdp: vdp::Vdp::new(
-                system == System::GameGear && !sms_mode,
-                is_pal(system, region),
-            ),
-            sound: sound::Sound::new(is_pal(system, region)),
+            vdp: vdp::Vdp::for_system(system, sms_mode, is_pal(system, region)),
+            sound: sound::Sound::for_system(system, is_pal(system, region)),
             mem_ctl: mem_ctl_at_start(bios),
             io_ctl: 0xff,
             link: [0x7f, 0xff, 0x00, 0xff, 0x00],
@@ -229,6 +229,13 @@ impl Hardware {
     }
     fn ram_enabled(&self) -> bool {
         self.mem_ctl & 0x10 == 0
+    }
+    fn ram_mask(&self) -> usize {
+        if self.system == System::Sg1000 {
+            0x03ff
+        } else {
+            0x1fff
+        }
     }
     fn japanese(&self) -> bool {
         self.region == Region::Japan
@@ -280,6 +287,11 @@ impl Hardware {
 
     fn io_read(&self, port: u8) -> u8 {
         match self.system {
+            System::Sg1000 => {
+                if !matches!(port, 0xdc..=0xdf) {
+                    return 0xff;
+                }
+            }
             System::MasterSystem => {
                 // Bit 2 of the memory control switches the I/O chip off.
                 if self.mem_ctl & 0x04 != 0 {
@@ -309,7 +321,7 @@ impl z80::Bus for Hardware {
                 0xff
             }
         } else if self.ram_enabled() {
-            self.ram[usize::from(addr & 0x1fff)]
+            self.ram[usize::from(addr) & self.ram_mask()]
         } else {
             0xff
         }
@@ -323,10 +335,11 @@ impl z80::Bus for Hardware {
             return;
         }
         if self.ram_enabled() {
-            self.ram[usize::from(addr & 0x1fff)] = value;
+            let at = usize::from(addr) & self.ram_mask();
+            self.ram[at] = value;
         }
         // The mapper's registers sit in the RAM mirror, which keeps what was written as well.
-        if addr >= 0xfffc {
+        if self.system != System::Sg1000 && addr >= 0xfffc {
             self.cart.mapper_write(addr, value);
         }
     }
@@ -341,6 +354,7 @@ impl z80::Bus for Hardware {
                     0xff
                 }
             }
+            0x40..=0x7f if self.system == System::Sg1000 => 0xff,
             0x40..=0x7f => {
                 if port & 1 == 0 {
                     self.vdp.v_counter(self.cycle)
@@ -362,6 +376,8 @@ impl z80::Bus for Hardware {
     fn output(&mut self, port: u16, value: u8) {
         let port = port as u8;
         match port {
+            // The SG-1000 has no SMS memory or pin-direction control registers.
+            0x00..=0x3f if self.system == System::Sg1000 => {}
             0x00..=0x3f => {
                 if self.system == System::GameGear && port <= 6 {
                     match port {
@@ -422,8 +438,11 @@ state!(Sms {
 });
 
 impl Sms {
-    /// A cartridge in the given console, in the region its header names (see `detect`).
+    /// A cartridge in the given console. SG-1000 images have no required header and default to Japan.
     pub fn new(rom: &[u8], system: System) -> Result<Self, Error> {
+        if system == System::Sg1000 {
+            return Self::with_region(rom, system, Region::Japan);
+        }
         let cart = cart::Cart::parse(rom)?;
         let region = detect_cart(&cart).1;
         Ok(Self::cartridge(cart, system, region))
@@ -433,7 +452,12 @@ impl Sms {
     /// game in it goes in a Master System's BIOS slot (`bios`), and a Game Gear cartridge of the Master System
     /// mode puts the Game Gear in that mode (`master_system_mode`).
     pub fn with_region(rom: &[u8], system: System, region: Region) -> Result<Self, Error> {
-        Ok(Self::cartridge(cart::Cart::parse(rom)?, system, region))
+        let cart = if system == System::Sg1000 {
+            cart::Cart::sg1000(rom)?
+        } else {
+            cart::Cart::parse(rom)?
+        };
+        Ok(Self::cartridge(cart, system, region))
     }
 
     fn cartridge(cart: cart::Cart, system: System, region: Region) -> Self {
@@ -483,10 +507,12 @@ impl Sms {
         sms
     }
 
-    /// The state a cartridge finds when the BIOS is done.
+    /// The SG-1000 starts directly at reset. Later machines start after BIOS setup.
     fn power_on(&mut self) {
         self.z80 = Z80::new();
-        self.z80.sp = 0xdff0;
+        if self.hw.system != System::Sg1000 {
+            self.z80.sp = 0xdff0;
+        }
         self.pause_held = false;
     }
 
@@ -495,8 +521,8 @@ impl Sms {
         hw.cart.reset();
         hw.ram.fill(0);
         let pal = is_pal(hw.system, hw.region);
-        hw.vdp = vdp::Vdp::new(hw.system == System::GameGear && !hw.sms_mode, pal);
-        hw.sound = sound::Sound::new(pal);
+        hw.vdp = vdp::Vdp::for_system(hw.system, hw.sms_mode, pal);
+        hw.sound = sound::Sound::for_system(hw.system, pal);
         hw.mem_ctl = mem_ctl_at_start(hw.bios);
         hw.io_ctl = 0xff;
         hw.link = [0x7f, 0xff, 0x00, 0xff, 0x00];
@@ -522,7 +548,7 @@ impl Sms {
     pub fn bios_slot(&self) -> bool {
         self.hw.bios
     }
-    /// Whether it runs 313 lines at 50 Hz (a European Master System) rather than 262 at 60: what a frontend
+    /// Whether it runs 313 lines at 50 Hz (a European home console) rather than 262 at 60: what a frontend
     /// paces its frames by. The region alone does not say it, as a Game Gear is never PAL.
     pub fn pal(&self) -> bool {
         is_pal(self.hw.system, self.hw.region)
@@ -574,7 +600,7 @@ impl Sms {
         self.hw.sound.begin_frame();
         // The Pause button (and a Game Gear's Start in its Master System mode) is wired to the NMI pin: pressing it
         // is the interrupt, holding it is nothing.
-        let pause = (self.hw.system == System::MasterSystem || self.hw.sms_mode)
+        let pause = (self.hw.system != System::GameGear || self.hw.sms_mode)
             && (pads[0] | pads[1]) & START != 0;
         if pause && !self.pause_held {
             self.z80.nmi = true;
@@ -607,7 +633,7 @@ impl Sms {
         self.hw.cart.ram_used.then_some(self.hw.cart.ram.as_slice())
     }
     pub fn load_save_data(&mut self, data: &[u8]) -> Result<(), Error> {
-        if data.len() != self.hw.cart.ram.len() {
+        if self.hw.system == System::Sg1000 || data.len() != self.hw.cart.ram.len() {
             return Err(Error::SaveSize);
         }
         self.hw.cart.ram.copy_from_slice(data);
@@ -665,9 +691,9 @@ impl Sms {
         Ok(())
     }
 
-    /// The 8 KiB of work RAM, at $C000 (and again at $E000), for tools that read a program's results.
+    /// Work RAM at $C000. The SG-1000 mirrors 1 KiB, the later systems mirror 8 KiB.
     pub fn ram(&self) -> &[u8] {
-        &self.hw.ram[..]
+        &self.hw.ram[..=self.hw.ram_mask()]
     }
 
     /// The video chip's memories for tools: 16 KiB of VRAM, then the colour RAM as 32 little-endian words, then

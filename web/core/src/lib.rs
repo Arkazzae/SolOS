@@ -29,24 +29,7 @@ pub use cores::{Clock, Core};
 /// the Xbox pad's layout. Each core puts them where they sit on the
 /// console's own pad: the bottom face button is the Nintendo pads' bottom
 /// one (B), the right one their right one (A).
-pub mod pad {
-    pub const SOUTH: u32 = 1 << 0;
-    pub const EAST: u32 = 1 << 1;
-    pub const WEST: u32 = 1 << 2;
-    pub const NORTH: u32 = 1 << 3;
-    pub const L1: u32 = 1 << 4;
-    pub const R1: u32 = 1 << 5;
-    pub const L2: u32 = 1 << 6;
-    pub const R2: u32 = 1 << 7;
-    pub const SELECT: u32 = 1 << 8;
-    pub const START: u32 = 1 << 9;
-    pub const L3: u32 = 1 << 10;
-    pub const R3: u32 = 1 << 11;
-    pub const UP: u32 = 1 << 12;
-    pub const DOWN: u32 = 1 << 13;
-    pub const LEFT: u32 = 1 << 14;
-    pub const RIGHT: u32 = 1 << 15;
-}
+pub use retro::pad;
 
 /// The running machine, and its last picture as RGBA, 4 bytes a pixel.
 struct Machine {
@@ -154,6 +137,17 @@ pub unsafe extern "C" fn open(sys: *const u8, sys_len: usize, rom: *const u8, ro
     })
 }
 
+/// Open a complete Sega CD or PC Engine CD data track without a second copy.
+///
+/// # Safety
+/// Pass the live pointer returned by alloc(len), exactly once. This call
+/// consumes the allocation even on error. Do not call free on it.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub unsafe extern "C" fn open_track(ptr: *mut u8, len: usize, sega: u32) -> i32 {
+    let rom = unsafe { Vec::from_raw_parts(ptr, len, len) };
+    power_on(|_| cores::open_track(rom, sega != 0))
+}
+
 /// A DS cartridge can be 512 MiB. Transfer its buffer to the emulator
 /// instead of copying the whole image a second time in wasm memory.
 ///
@@ -250,12 +244,12 @@ pub extern "C" fn run_frame(pad1: u32, pad2: u32, pad3: u32, pad4: u32) {
     with(|m| m.core.run_frame([pad1, pad2, pad3, pad4]))
 }
 
-/// A touch in the DS's lower screen (256 × 192). An out-of-bounds
+/// A touch on the lower screen. Each core checks its own bounds. An invalid
 /// position, including (-1, -1), lifts the stylus.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn stylus(x: i32, y: i32) {
-    let inside = (0..nds::WIDTH as i32).contains(&x) && (0..nds::HEIGHT as i32).contains(&y);
-    with(|m| m.core.stylus(inside.then_some((x as u16, y as u16))));
+    let at = u16::try_from(x).ok().zip(u16::try_from(y).ok());
+    with(|m| m.core.stylus(at));
 }
 
 /// Zero while the machine is healthy, otherwise the length of the UTF-8

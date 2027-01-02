@@ -1,4 +1,4 @@
-//! The SN76489 inside the VDP: three square waves and a noise channel, with the Game Gear's per-channel stereo
+//! The discrete SN76489 or its VDP counterpart: three square waves and a noise channel, with the Game Gear's per-channel stereo
 //! switches (port $06). It runs on the Z80's clock (one step every 16 cycles) and each output sample is the
 //! average of the steps that fall into it, so a fast square wave does not alias into the host's band.
 
@@ -30,6 +30,9 @@ pub(crate) struct Sound {
     sum: [i32; 2],
     steps: i32,
     pal: bool,
+    /// The discrete PSG in an SG-1000 has a 15-stage noise register. This
+    /// follows the console kind in the snapshot header.
+    discrete: bool,
     // Output belongs to the current frame, and is regenerated after resume.
     samples: Vec<i16>,
 }
@@ -51,6 +54,15 @@ state!(Sound {
 });
 
 impl Sound {
+    pub fn for_system(system: crate::System, pal: bool) -> Self {
+        let mut sound = Self::new(pal);
+        if system == crate::System::Sg1000 {
+            sound.discrete = true;
+            sound.lfsr = 0x4000;
+        }
+        sound
+    }
+
     pub fn new(pal: bool) -> Self {
         Self {
             period: [0; 3],
@@ -66,6 +78,7 @@ impl Sound {
             sum: [0; 2],
             steps: 0,
             pal,
+            discrete: false,
             samples: Vec::with_capacity(2000),
         }
     }
@@ -92,7 +105,11 @@ impl Sound {
             && self.divider < 16
             && self.sample_phase < self.clock()
             && (0..=16 * 8).contains(&self.steps)
-            && self.sum.iter().all(|n| n.abs() <= 16 * 8 * 4 * 2400)
+            && self
+                .sum
+                .iter()
+                .all(|n| n.unsigned_abs() <= 16 * 8 * 4 * 2400)
+            && (!self.discrete || (self.lfsr < 0x8000 && self.stereo == 0xff))
     }
 
     pub fn write(&mut self, n: u8) {
@@ -111,18 +128,20 @@ impl Sound {
             };
         } else {
             self.noise = n & 7;
-            self.lfsr = 0x8000;
+            self.lfsr = if self.discrete { 0x4000 } else { 0x8000 };
             self.outputs[3] = false;
         }
     }
 
     fn shift_noise(&mut self) {
         let feedback = if self.noise & 4 != 0 {
-            (self.lfsr ^ (self.lfsr >> 3)) & 1
+            let tap = if self.discrete { 1 } else { 3 };
+            (self.lfsr ^ (self.lfsr >> tap)) & 1
         } else {
             self.lfsr & 1
         };
-        self.lfsr = (self.lfsr >> 1) | (feedback << 15);
+        let high = if self.discrete { 14 } else { 15 };
+        self.lfsr = (self.lfsr >> 1) | (feedback << high);
         self.outputs[3] = self.lfsr & 1 != 0;
     }
 
@@ -131,7 +150,11 @@ impl Sound {
         for ch in 0..3 {
             self.counters[ch] = self.counters[ch].saturating_sub(1);
             if self.counters[ch] == 0 {
-                self.counters[ch] = self.period[ch].max(1);
+                self.counters[ch] = if self.discrete && self.period[ch] == 0 {
+                    1024
+                } else {
+                    self.period[ch].max(1)
+                };
                 self.outputs[ch] = !self.outputs[ch];
                 if ch == 2 && self.noise & 3 == 3 && !self.outputs[ch] {
                     self.shift_noise();
@@ -147,7 +170,7 @@ impl Sound {
         }
         for ch in 0..4 {
             // Ultrasonic tone periods are how games play samples through the volume, and would only alias.
-            if ch < 3 && self.period[ch] < 2 {
+            if ch < 3 && (self.period[ch] == 1 || (!self.discrete && self.period[ch] == 0)) {
                 continue;
             }
             let level =
@@ -187,6 +210,24 @@ impl Sound {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn discrete_psg_has_a_fifteen_bit_noise_register_and_zero_divides_by_1024() {
+        let mut s = Sound::for_system(crate::System::Sg1000, false);
+        s.write(0xe0);
+        for _ in 0..14 {
+            s.shift_noise();
+        }
+        assert_eq!(s.lfsr, 1);
+        s.shift_noise();
+        assert_eq!(s.lfsr, 0x4000);
+        s.write(0xe4);
+        s.lfsr = 2;
+        s.shift_noise();
+        assert_eq!(s.lfsr, 0x4001);
+        s.step();
+        assert_eq!(s.counters[0], 1024);
+    }
 
     #[test]
     fn silence_and_the_sample_count_of_a_second() {

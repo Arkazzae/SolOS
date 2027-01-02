@@ -2,6 +2,8 @@
 //! sit on the console's own pad, and the picture a TV (or the handheld's
 //! screen) showed, as RGBA for the browser.
 
+mod atari;
+mod standard;
 pub(super) mod dc;
 pub(super) mod gamecube;
 mod gb;
@@ -20,6 +22,15 @@ pub(super) mod saturn;
 mod sms;
 mod snes;
 pub(crate) use snes::Media;
+
+/// Take ownership of the track buffer already allocated in WebAssembly.
+pub fn open_track(rom: Vec<u8>, sega: bool) -> Result<Box<dyn Core>, String> {
+    if sega {
+        Ok(Box::new(standard::Console(Box::new(segacd::SegaCd::with_track(rom)?))))
+    } else {
+        Ok(Box::new(pce::Pce::with_track(rom)?))
+    }
+}
 
 /// The time now, as the page gives it: seconds since 1970 in UTC, and the
 /// same in the player's time zone.
@@ -46,7 +57,7 @@ pub trait Core {
     fn run_frame(&mut self, pads: [u32; 4]);
     /// Second stick and trigger travel for analog controllers.
     fn pad_axes(&mut self, _players: u32, _axes: [u32; 4]) {}
-    /// Touch coordinates relative to the DS's lower screen, or a release.
+    /// Touch coordinates relative to the lower screen, or a release.
     fn stylus(&mut self, _at: Option<(u16, u16)>) {}
     /// The guest stopped, or the cartridge could not accept its save.
     fn fault(&self) -> Option<String> {
@@ -90,6 +101,19 @@ pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, Strin
         "nes" => Box::new(nes::Nes::new(rom)?),
         "gb" | "gbc" => Box::new(gb::Gb::new(rom)?),
         "gba" => Box::new(gba::Gba::new(rom)?),
+        "segacd" => Box::new(standard::Console(Box::new(segacd::SegaCd::new(rom)?))),
+        "mars" => Box::new(standard::Console(Box::new(mars::Mars::new(rom)?))),
+        "neogeo" => Box::new(standard::Console(Box::new(neogeo::NeoGeo::new(rom)?))),
+        "a7800" => Box::new(standard::Console(Box::new(a7800::A7800::new(rom)?))),
+        "lynx" => Box::new(standard::Console(Box::new(lynx::Lynx::new(rom)?))),
+        "ws" => Box::new(standard::Console(Box::new(ws::WonderSwan::new(rom)?))),
+        "vb" => Box::new(standard::Console(Box::new(vb::VirtualBoy::new(rom)?))),
+        "n3ds" => Box::new(standard::Console(Box::new(n3ds::ThreeDs::new(rom)?))),
+        "wii" => Box::new(standard::Console(Box::new(wii::Wii::new(rom)?))),
+        "a2600" => Box::new(atari::Atari::new(rom)?),
+        "sg1000" => Box::new(sms::Sms::new(rom, ::sms::System::Sg1000)?),
+        "sgx" => Box::new(pce::Pce::new_sgx(rom)?),
+        "pcecd" => Box::new(pce::Pce::new_cd(rom)?),
         "sms" => Box::new(sms::Sms::new(rom, ::sms::System::MasterSystem)?),
         "gg" => Box::new(sms::Sms::new(rom, ::sms::System::GameGear)?),
         "md" => Box::new(md::Md::new(rom)?),
@@ -161,11 +185,11 @@ mod tests {
         let files = Media::new();
         let open = |sys: &str, rom: &[u8]| super::open(sys, rom, &files);
         assert!(open("unregistered", &[0; 1024]).is_err());
-        for sys in ["sms", "gg"] {
+        for sys in ["sms", "gg", "sg1000"] {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "pico8"] {
+        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "sgx", "segacd", "mars", "pcecd", "neogeo", "a7800", "lynx", "ws", "vb", "n3ds", "wii", "a2600", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

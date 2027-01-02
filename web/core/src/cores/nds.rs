@@ -57,6 +57,7 @@ impl Core for Nds {
     }
 
     fn stylus(&mut self, at: Option<(u16, u16)>) {
+        let at = at.filter(|&(x, y)| (x as usize) < nds::WIDTH && (y as usize) < nds::HEIGHT);
         self.down = at.is_some();
         if let Some(position) = at {
             self.position = position;

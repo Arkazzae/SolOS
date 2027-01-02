@@ -269,9 +269,15 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (mut frames, mut menus) = (0u64, 0u32);
     // A 50 Hz console runs five frames in six refreshes; the first refresh runs one. SOLHOST_PAL=60
     // runs it at 60 (Settings › Obraz › Gry PAL: Zawsze 60 Hz), faster than it was made for.
-    let hz = if std::env::var("SOLHOST_PAL").as_deref() == Ok("60") { 60 } else { core.frame_hz() };
-    let mut pace = pace::Pace::new(hz);
-    let mut meter = pace::Meter::new(core.frame_hz());
+    let native_rate = core.frame_rate();
+    let force_pal = std::env::var("SOLHOST_PAL").as_deref() == Ok("60");
+    // Match a fixed-length reference run on another platform. This is
+    // separate from the PAL setting, which must not slow down a WonderSwan.
+    let one_per_refresh = limit.is_some() && std::env::var("SOLHOST_ONE_FRAME").as_deref() == Ok("1");
+    let rate = pace::playback_rate(native_rate, force_pal, one_per_refresh);
+    let hz = rate.round() as u32;
+    let mut pace = pace::Pace::new(rate);
+    let mut meter = pace::Meter::new(native_rate);
     // When the last refresh went to the screen, what its sound and picture took after the core,
     // and the core's last frame: when a fast refresh has to stop running frames.
     let (mut flipped, mut after_core, mut one_frame) = (Instant::now(), Duration::ZERO, Duration::ZERO);
@@ -476,8 +482,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         // Fast forward held on a pad (Xbox with RB or RT, the handheld's Menu with R1 or R2): as fast
         // as it goes while it is, then the menu's speed again.
         let speed = if input.fast_forward() { pace::Speed::Unlimited } else { speed };
-        // The frames due: one, or none on a 50 Hz console's sixth refresh; fast, more, each while
-        // it still ends before this refresh has to be drawn (pace.rs).
+        // Zero, one or two guest frames at normal speed. When fast forwarding,
+        // extra frames only run while there is time before the refresh deadline.
         let due = pace.due(speed);
         // The field clock: a field may start at most one refresh before its time (where nothing
         // waits for the display after a field not drawn), and one behind by more than two does not
@@ -509,7 +515,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             } else {
                 game_buttons(pads, input.builtin_player(), letters && core.lettered())
             };
-            while ran < due && (ran == 0 || pace::fits(Instant::now(), one_frame, by)) {
+            while ran < due && (!speed.fast() || ran == 0 || pace::fits(Instant::now(), one_frame, by)) {
                 let started = Instant::now();
                 let complete = core.run_slice(pads);
                 if let Some(outcome) = core.outcome() {
@@ -549,6 +555,12 @@ fn main() -> Result<(), Box<dyn Error>> {
                     }
                     continue 'play;
                 }
+                // Normal speed can require two emulated frames in one
+                // refresh. Queue the earlier sound before it is replaced.
+                if !speed.fast() && ran + 1 < due && let Some(out) = &mut sound_out {
+                    let (samples, stereo) = core.audio();
+                    out.play(samples, stereo, 60.0 / rate);
+                }
                 // After every emulated frame, fast forward's too, and in the frame's time.
                 if let Some(cheevos) = &mut cheevos {
                     cheevos.frame(core.as_ref(), &mut unlocks);
@@ -575,7 +587,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let per = if stereo { 1600 } else { 800 };
                 out.play(&samples[..samples.len().min(per)], stereo, 1.0);
             } else {
-                out.play(samples, stereo, 60.0 / f64::from(hz));
+                out.play(samples, stereo, 60.0 / rate);
             }
         }
         let ts = Instant::now();

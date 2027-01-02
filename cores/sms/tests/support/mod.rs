@@ -138,3 +138,61 @@ pub fn sms_rom() -> Vec<u8> {
 pub fn gg_rom() -> Vec<u8> {
     rom(true, 6)
 }
+
+/// SG-1000 diagnostic. A white stripe in the first tile uses graphics I.
+/// The remaining pixels use register 7, changed in the frame ISR by pad 1.
+pub fn sg_rom() -> Vec<u8> {
+    let mut rom = vec![0; 8192];
+    rom[..9].copy_from_slice(&[0xf3, 0xed, 0x56, 0x31, 0xf0, 0xc3, 0xc3, 0, 1]);
+    rom[0x38..0x3b].copy_from_slice(&[0xc3, 0, 2]);
+    // Pause NMI: preserve HL and AF and count rising edges.
+    let nmi = [0xe5, 0xf5, 0x21, 4, 0xc0, 0x34, 0xf1, 0xe1, 0xed, 0x45];
+    rom[0x66..0x66 + nmi.len()].copy_from_slice(&nmi);
+
+    let mut main = Asm(Vec::new());
+    for (r, v) in [
+        (0, 0),
+        (1, 0x80),
+        (2, 6),
+        (3, 0x80),
+        (4, 0),
+        (5, 0x36),
+        (7, 8),
+    ] {
+        main.vdp_register(r, v);
+    }
+    for (addr, data) in [
+        (0x0008u16, &[0xf0; 8][..]),
+        (0x1800, &[1][..]),
+        (0x1b00, &[208][..]),
+        (0x2000, &[0xf0][..]),
+    ] {
+        main.out(OUT_CONTROL, addr as u8);
+        main.out(OUT_CONTROL, 0x40 | (addr >> 8) as u8);
+        for &v in data {
+            main.out(OUT_DATA, v);
+        }
+    }
+    // Read the name of the first tile through the other VDP port aliases.
+    main.out(0x81, 0);
+    main.out(0x81, 0x18);
+    main.put(&[0xdb, 0x80, 0x32, 5, 0xc4]); // $C405 mirrors $C005
+    for v in [0x8e, 0x0f, 0x92] {
+        main.out(0x7f, v);
+    }
+    main.vdp_register(1, 0xe0);
+    main.put(&[0xfb, 0x76, 0x18, 0xfd]); // EI; HALT; loop
+    rom[0x100..0x100 + main.0.len()].copy_from_slice(&main.0);
+    let irq = [
+        0xf5, 0xe5, // PUSH AF, HL
+        0xdb, 0xbf, 0x32, 1, 0xc0, // Acknowledge and save VDP status
+        0x21, 0, 0xc0, 0x34, // INC ($C000)
+        0xdb, 0xdd, 0x32, 3, 0xc0, // Pad 2
+        0xdb, 0xdc, 0x32, 2, 0xc0, // Pad 1 and pad 2 up/down
+        0xe6, 0x10, 0x3e, 8, 0x20, 2, 0x3e, 2, // Pad 1 TL: green, otherwise red
+        0xd3, 0xbf, 0x3e, 0x87, 0xd3, 0xbf, // Write register 7
+        0xe1, 0xf1, 0xfb, 0xed, 0x4d, // POP HL, AF; EI; RETI
+    ];
+    rom[0x200..0x200 + irq.len()].copy_from_slice(&irq);
+    rom
+}

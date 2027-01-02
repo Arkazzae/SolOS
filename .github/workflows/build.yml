@@ -54,9 +54,13 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Check Quick Resume and manual states across native cores
-        run: node web/tools/check-resume.ts
+      - name: Check native Quick Resume and manual slots against WebAssembly
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --locked --release --target wasm32-unknown-unknown -p solweb
+          node web/tools/check-resume.ts
         env:
+          SOLWEB_REFERENCE: ./target/wasm32-unknown-unknown/release/solweb.wasm
           SOLHOST: ./target/debug/solhost
           FRAMES: "4"
           LIBGL_ALWAYS_SOFTWARE: "1"

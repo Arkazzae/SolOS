@@ -7,7 +7,7 @@ pub const WIDTH: usize = 320;
 pub const HEIGHT: usize = 240;
 
 #[derive(Clone)]
-pub(crate) struct Vdp {
+pub struct Vdp {
     pub regs: [u8; 24],
     vram: Vec<u8>,
     cram: [u16; 64],
@@ -547,6 +547,17 @@ impl Vdp {
     /// Render the current visible line, including linked sprites. Sprite
     /// priority is resolved within the sprite layer before plane priority.
     pub fn render_line(&mut self) {
+        self.draw_line(None);
+    }
+
+    /// The 32X mixer needs the backdrop signal before palette lookup.
+    /// A sprite or plane can have exactly the same colour as the backdrop.
+    pub fn render_line_with_mask(&mut self, opaque: &mut [bool; WIDTH]) {
+        opaque.fill(false);
+        self.draw_line(Some(opaque));
+    }
+
+    fn draw_line(&mut self, opaque: Option<&mut [bool; WIDTH]>) {
         let (width, height) = self.dimensions();
         let y = usize::from(self.line);
         if y >= height {
@@ -670,6 +681,7 @@ impl Vdp {
                         brightness[x] = 0;
                     } else {
                         colors[x] = color;
+                        ranks[x] = rank;
                         // Color 14 in any sprite palette is always normal.
                         brightness[x] =
                             u8::from(brightness[x] != 0 || sprite_high[x] || color & 15 == 14);
@@ -680,7 +692,13 @@ impl Vdp {
         if self.regs[0] & 0x20 != 0 {
             for x in 0..8.min(width) {
                 colors[x] = background;
+                ranks[x] = 0;
                 brightness[x] = 1;
+            }
+        }
+        if let Some(opaque) = opaque {
+            for x in 0..width {
+                opaque[x] = ranks[x] != 0;
             }
         }
         if self.lut_cram != self.cram {
@@ -982,6 +1000,30 @@ mod tests {
             *p = 0x33;
         }
         v
+    }
+
+    #[test]
+    fn mixer_reports_coverage_even_when_colours_match() {
+        let mut v = visible();
+        let mut mask = [true; WIDTH];
+        v.regs[7] = 1;
+        v.vram[0xc001] = 1;
+        v.start_line(0, false);
+        v.render_line_with_mask(&mut mask);
+        assert_eq!(v.frame()[0], v.frame()[8]);
+        assert!(mask[..8].iter().all(|&p| p));
+        assert!(mask[8..].iter().all(|&p| !p));
+        v.regs[0] |= 0x20;
+        v.render_line_with_mask(&mut mask);
+        assert!(!mask.contains(&true));
+        v.vram[0xa001] = 128;
+        v.vram[0xa005] = 1;
+        v.vram[0xa007] = 136;
+        v.render_line_with_mask(&mut mask);
+        assert!(mask[8] && !mask[7] && !mask[16]);
+        v.start_line(245, false);
+        v.render_line_with_mask(&mut mask);
+        assert!(!mask.contains(&true));
     }
 
     #[test]

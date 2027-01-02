@@ -1,0 +1,14 @@
+[package]
+name = "segacd"
+version = "0.1.0"
+edition = "2024"
+description = "Sega CD / Mega-CD emulation core for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+m68k = { path = "../../shared/m68k" }
+md = { path = "../md" }
+retro = { path = "../../shared/retro" }
+savestate = { path = "../../shared/savestate" }
+z80 = { path = "../../shared/z80" }

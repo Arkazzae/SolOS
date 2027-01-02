@@ -30,6 +30,13 @@ compare 60 refreshes with no input, with `--pad-at 0 lx=32767`, and with
 runs showed the player running through water and swinging a sword. Input
 in these checks came from the benchmark's emulated XID pad.
 
+On a Raspberry Pi 5 the run through water from refresh 24,009 took 120.7 s
+for 60 refreshes with JIT and GLES enabled, compared with 160.5 s before
+sharing DXT reads and testing depth earlier. Both runs executed 186,772,670
+steps. Final states matched byte for byte, as did the CPU counters, input,
+video and audio hashes per refresh. Of 29,626 draws only 60 ran on V3D.
+The remaining work still makes this scene too slow for real-time play.
+
 ## Playing
 
 Put a standalone `.xbe` or an Xbox `.iso` or `.xiso` in `/games/xbox`.

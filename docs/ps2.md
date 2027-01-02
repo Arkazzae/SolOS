@@ -4,6 +4,12 @@ PS2 emulation is experimental. The EE and IOP run in software. Some games stop
 during boot or run well below real time with gaps in the audio. The core boots
 the program directly and uses built-in system services.
 
+On a Pi 5, two runs of the first 1,980 fields of Mister Mosquito averaged
+27.8 and 28.1 fields/s. The last 60 fields, at the title screen, ran at
+2.53 and 2.55 fields/s. The vector unit caches arithmetic decoding and
+merges masked writes in a single register update. The measured improvement
+is small, and these boot measurements do not predict in-game speed.
+
 ## Playing
 
 Put a PS2 ISO, CHD v5 disc image or standalone MIPS ELF in `/games/ps2`.

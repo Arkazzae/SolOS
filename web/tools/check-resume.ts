@@ -1,9 +1,12 @@
 // Run the browser diagnostics through solhost, or write a portable test set for a board.
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { Machine } from '../src/engine/core.ts';
+import { homebrew } from './homebrew.ts';
 import { huCard } from './hucard.ts';
 import * as images from './resume-images.ts';
 
@@ -34,7 +37,36 @@ function dreamcastChd() {
   return chd;
 }
 
-function prepare(dir: string) {
+// Run the same number of frames without a restart in WebAssembly.
+// The native host opens a fresh process for each of the three runs.
+// Keep just the digests so the set still fits a board's temporary disk.
+async function references(dir: string, modulePath: string, carts: Map<string, Uint8Array>) {
+  const count = Number(process.env.FRAMES ?? 12);
+  if (!Number.isSafeInteger(count) || count < 3) throw new Error('need at least three frames');
+  const wasm = await WebAssembly.compile(readFileSync(modulePath));
+  const folder = join(dir, 'reference');
+  mkdirSync(folder);
+  writeFileSync(join(folder, 'frames'), String(count));
+  writeFileSync(join(folder, 'systems'), Array.from(carts.keys()).join(' ') + '\n');
+  for (const [id, image] of carts) {
+    const machine = await Machine.load(wasm);
+    machine.open(id, image);
+    try {
+      for (let frame = 1; frame <= count * 2; frame++) {
+        machine.runFrame([]);
+        if (![2, count, 2 + count, 2 * count].includes(frame)) continue;
+        const state = machine.saveState();
+        if (!state.length) throw new Error(id + ' produced an empty snapshot');
+        writeFileSync(join(folder, id + '-' + frame), createHash('sha256').update(state).digest('hex'));
+      }
+    } finally {
+      machine.close();
+    }
+  }
+}
+
+async function prepare(dir: string) {
+  const carts = new Map<string, Uint8Array>();
   function add(id: string, ext: string, bytes: Uint8Array) {
     const file = join(dir, id + '.' + ext);
     writeFileSync(file, bytes, { flag: 'wx' });
@@ -53,6 +85,10 @@ function prepare(dir: string) {
   add('nds', 'nds', images.ds());
   add('n64', 'z64', images.n64());
   add('ps1', 'iso', images.playStation());
+  for (const [id, ext, bytes] of homebrew()) {
+    add(id, ext, bytes);
+    carts.set(id, bytes);
+  }
   add('pce', 'pce', huCard());
   add('saturn', 'iso', images.saturn());
   add('gamecube', 'iso', images.gameCube());
@@ -69,20 +105,31 @@ function prepare(dir: string) {
   add('adapters/sufami', 'rom', bios);
   add('adapters/pack', 'bs', pack);
   add('adapters/bsx', 'rom', bsx);
+  if (process.env.SOLWEB_REFERENCE) {
+    await references(dir, process.env.SOLWEB_REFERENCE, carts);
+  }
 }
 
-if (process.argv.length === 4 && process.argv[2] === '--write') {
+if (process.argv.length === 4 && process.argv[2] === '--homebrew') {
   const dir = resolve(process.argv[3]!);
   mkdirSync(dir);
-  prepare(dir);
+  for (const [id, ext, bytes] of homebrew()) {
+    const folder = join(dir, 'games', id);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'Sol Test - ' + id + '.' + ext), bytes, { flag: 'wx' });
+  }
+} else if (process.argv.length === 4 && process.argv[2] === '--write') {
+  const dir = resolve(process.argv[3]!);
+  mkdirSync(dir);
+  await prepare(dir);
 } else if (process.argv.length === 2) {
   const dir = mkdtempSync(join(tmpdir(), 'sol-images-'));
   try {
-    prepare(dir);
+    await prepare(dir);
     execFileSync('sh', [script, '--fixtures', dir], { stdio: 'inherit' });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 } else {
-  throw new Error('usage: node tools/check-resume.ts [--write NEW_DIRECTORY]');
+  throw new Error('usage: node tools/check-resume.ts [--write NEW_DIRECTORY | --homebrew NEW_DIRECTORY]');
 }

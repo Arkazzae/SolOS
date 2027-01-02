@@ -51,9 +51,30 @@ const SYSTEMS: &[(&str, &str)] = &[
     ("n64", "Nintendo - Nintendo 64"),
     ("gamecube", "Nintendo - GameCube"),
     ("dc", "Sega - Dreamcast"),
+    ("sg1000", "Sega - SG-1000"),
+    ("sgx", "NEC - PC Engine SuperGrafx"),
+    ("a2600", "Atari - 2600"),
+    ("segacd", "Sega - Mega-CD - Sega CD"),
+    ("mars", "Sega - 32X"),
+    ("pcecd", "NEC - PC Engine CD - TurboGrafx-CD"),
+    ("neogeo", "SNK - Neo Geo"),
+    ("a7800", "Atari - 7800"),
+    ("lynx", "Atari - Lynx"),
+    ("ws", "Bandai - WonderSwan"),
+    ("vb", "Nintendo - Virtual Boy"),
+    ("n3ds", "Nintendo - Nintendo 3DS"),
+    ("wii", "Nintendo - Wii"),
     ("pce", "NEC - PC Engine - TurboGrafx 16"),
     ("saturn", "Sega - Saturn"),
 ];
+
+fn thumbnail_system(sys: &str, file: &str) -> Option<&'static str> {
+    // The Color model shares the shelf but has a separate thumbnail library.
+    if sys == "ws" && games::is_game(&["wsc"], file) {
+        return Some("Bandai - WonderSwan Color");
+    }
+    SYSTEMS.iter().find(|(id, _)| *id == sys).map(|&(_, name)| name)
+}
 
 /// The kinds of pictures, as the card's folders and libretro-thumbnails'
 /// name them: box art, a frame of the game, its title screen, its logo (on a
@@ -113,7 +134,7 @@ pub fn run(kinds: &[&str]) -> Res<()> {
         if ["png", "webp"].iter().any(|ext| dir.join(format!("{stem}.{ext}")).exists()) {
             continue;
         }
-        let Some(&(_, system)) = SYSTEMS.iter().find(|(sys, _)| *sys == game.sys) else { continue };
+        let Some(system) = thumbnail_system(game.sys, &game.file) else { continue };
         let table = loaded.entry(game.sys).or_insert_with(|| Table::load(&tables, game.sys));
         let names = entry.as_ref().map_or_else(|| vec![stem], |e| table.names_of(&e.name));
         match fetch(&agent, system, folder, &names) {
@@ -407,13 +428,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_console_except_pico8_has_one_thumbnail_directory() {
+    fn every_console_except_pico8_has_one_default_thumbnail_directory() {
         for (sys, ..) in games::CONSOLES {
             let folders = SYSTEMS.iter().filter(|(s, _)| *s == sys).count();
             assert_eq!(folders, usize::from(sys != "pico8"), "{sys}");
         }
         assert!(SYSTEMS.contains(&("pce", "NEC - PC Engine - TurboGrafx 16")));
         assert!(SYSTEMS.contains(&("saturn", "Sega - Saturn")));
+        assert_eq!(thumbnail_system("ws", "Mono.ws"), Some("Bandai - WonderSwan"));
+        assert_eq!(thumbnail_system("ws", "Colour.WSC"), Some("Bandai - WonderSwan Color"));
     }
 
     /// A pack as tools/covers.py makes it, of pictures by dump name.

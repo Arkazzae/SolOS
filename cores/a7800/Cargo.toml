@@ -1,0 +1,11 @@
+[package]
+name = "a7800"
+version = "0.1.0"
+edition = "2024"
+description = "Atari 7800 NTSC emulation core for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+retro = { path = "../../shared/retro" }
+savestate = { path = "../../shared/savestate" }

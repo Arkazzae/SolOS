@@ -1,0 +1,10 @@
+[package]
+name = "a2600"
+version = "0.1.0"
+edition = "2024"
+description = "Atari 2600 NTSC emulation core for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+savestate = { path = "../../shared/savestate" }

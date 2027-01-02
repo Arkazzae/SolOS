@@ -33,6 +33,11 @@ VDP2 graphics, and the SCSP with a 68000 sound CPU in `shared/m68k`. Audio is st
 44.1 kHz. The renderer and sound emulation are experimental. Speed depends on the game
 and the device. No performance measurements on ARM boards are available for this port.
 
+VDP2 supports the [mosaic effect](https://antime.kapsi.fi/sega/files/ST-058-R2-060194.pdf#page=135)
+on NBG0–3 and horizontal mosaic on RBG0. Each enabled plane repeats the upper-left
+dot of each block. Windows and sprites retain their original resolution. Quick Resume
+uses the existing VDP2 registers, so older snapshots need no conversion.
+
 Run `cargo test -p saturn -p m68k` for the machine tests. The native integration test
 in `host/tests/saturn.rs` generates an ISO and checks saves across four host processes.
 The [browser tests](web.md) use a boot counter to verify backup RAM and state restores.

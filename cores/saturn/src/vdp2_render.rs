@@ -4,8 +4,8 @@
 //! back screen. Each layer gives, for a pixel, a colour or nothing, and the layer with the highest priority that gives
 //! one wins (ties go sprite, NBG0, NBG1, NBG2, NBG3, as on the chip).
 //!
-//! The first rotation plane (RBG0) is drawn from its parameter table with a coefficient table; RBG1 and the mixing of
-//! two parameter sets are not. Not yet drawn either: mosaic, shadows.
+//! The first rotation plane (RBG0) is drawn from its parameter table with a coefficient table.
+//! RBG1, mixing two parameter sets and shadows are still missing.
 use crate::vdp1::Vdp1;
 use crate::vdp2::{self, Vdp2};
 
@@ -47,7 +47,7 @@ struct Nbg {
     ls: [bool; 3],
     ls_shift: u32,
     ls_table: u32,
-    /// Vertical cell scroll: the table, if this plane uses it, and the entry its first column has.
+    /// Vertical cell scroll is unavailable on a plane using mosaic.
     vcs: bool,
 }
 
@@ -308,7 +308,7 @@ impl Vdp2 {
             ls,
             ls_shift,
             ls_table,
-            vcs,
+            vcs: vcs && self.reg(0x22) >> n & 1 == 0,
         }
     }
 
@@ -815,12 +815,19 @@ pub fn render_line(v: &mut Vdp2, vdp1: &Vdp1, line: u32) {
     let rot = rbg.as_ref().map(|r| v.rot_line(r, line));
     let rbg_ratio = ccrt(0x10c, 0);
     let vcs_table = ((v.reg(0x9c) & 7) << 16 | v.reg(0x9e)) * 2;
+    // VDP2 manual §4.11. Each enabled plane samples the upper-left dot of a
+    // screen-space block. RBG0 still advances its rotation table on every line.
+    let mzctl = v.reg(0x22);
+    let mosaic_width = ((mzctl >> 8) & 15) + 1;
+    let mosaic_height = (mzctl >> 12) + 1;
+    let mosaic_y = line - line % mosaic_height;
     let mut line_params = [(0u32, 0u32, 0u32); 4];
     for (i, g) in nbgs.iter().enumerate() {
+        let y = if mzctl >> i & 1 != 0 { mosaic_y } else { line };
         let (mut sx, mut sy, mut zx) = (g.scroll_x, g.scroll_y, g.zoom_x);
         if g.ls.iter().any(|b| *b) {
             let count = g.ls.iter().filter(|b| **b).count() as u32;
-            let mut at = g.ls_table + (line >> g.ls_shift) * 4 * count;
+            let mut at = g.ls_table + (y >> g.ls_shift) * 4 * count;
             if g.ls[0] {
                 sx = sx.wrapping_add(v.vram_u32(at) >> 8 & 0x7ffff);
                 at += 4;
@@ -834,15 +841,22 @@ pub fn render_line(v: &mut Vdp2, vdp1: &Vdp1, line: u32) {
                 zx = if z == 0 { 0x100 } else { z };
             }
         }
-        line_params[i] = (sx, sy, zx);
+        line_params[i] = (sx, (sy + y * g.zoom_y) >> 8, zx);
     }
     let mask = layer_mask();
     // the character each plane is in, per line (the planes' RAM can change between lines)
     let mut tiles = [Tile::default(); 4];
     let mut rbg_tile = Tile::default();
     let mut out = vec![0u32; width];
+    let mut mosaic_x = 0;
     for (x, px) in out.iter_mut().enumerate() {
         let x = x as u32;
+        // Walk the shared block grid without a division per dot. Windows and
+        // sprites continue to use the actual screen coordinates.
+        if x == mosaic_x + mosaic_width {
+            mosaic_x = x;
+        }
+        let sample_x = |layer: usize| if mzctl >> layer & 1 != 0 { mosaic_x } else { x };
         let (mut top, mut second) = (back, None::<Cand>);
         if let Some(sp) = v.sprite_pixel(vdp1, x, line).filter(|_| mask & 0x20 != 0 && v.window_valid(wctl_sprite, x, line, &wins)) {
             let cond = match ccctl >> 12 & 3 {
@@ -862,7 +876,7 @@ pub fn render_line(v: &mut Vdp2, vdp1: &Vdp1, line: u32) {
         if let (Some(r), Some(l)) = (&rbg, &rot)
             && mask & 0x10 != 0
             && v.window_valid(wctl_rbg, x, line, &wins)
-            && let Some(c) = v.rbg_pixel(r, l, x, &mut rbg_tile)
+            && let Some(c) = v.rbg_pixel(r, l, sample_x(4), &mut rbg_tile)
         {
             offer(&mut top, &mut second, Cand { prio: r.g.priority, order: 5, color: c, layer: 4, cc: ccctl >> 4 & 1 != 0, ratio: rbg_ratio });
         }
@@ -871,9 +885,8 @@ pub fn render_line(v: &mut Vdp2, vdp1: &Vdp1, line: u32) {
                 continue;
             }
             // coordinates in the plane: scroll plus the screen position times the zoom increment
-            let (sx, sy, zx) = line_params[i];
-            let bx = (sx + x * zx) >> 8;
-            let mut by = (sy + line * g.zoom_y) >> 8;
+            let (sx, mut by, zx) = line_params[i];
+            let bx = (sx + sample_x(i) * zx) >> 8;
             if g.vcs {
                 // vertical cell scroll: one entry per 8-pixel column of the screen
                 let col = (x * g.zoom_x) >> 11;
@@ -1240,6 +1253,94 @@ mod tests {
         assert_eq!(px(&v, 0, 0), 0xff0000, "line 0 shows char 1 at x = 0");
         assert_eq!(px(&v, 0, 1), 0x00ff00, "line 1 shows the second char there");
         assert_eq!(px(&v, 0, 2), 0x080000, "line 2 shows a blank char: the back screen");
+    }
+
+    #[test]
+    fn mosaic_samples_the_block_origin_before_line_scroll_and_zoom() {
+        let (mut v, d) = setup();
+        v.regs[0x20 / 2] = 1;
+        v.regs[0x22 / 2] = 0x1201; // 3 by 2, NBG0
+        v.regs[0x28 / 2] = 0x12; // 512 by 256, one byte per dot
+        v.regs[0xf8 / 2] = 4;
+        v.regs[0x70 / 2] = 1;
+        v.regs[0x78 / 2] = 2;
+        v.regs[0x9a / 2] = 2; // horizontal line scroll
+        v.regs[0xa2 / 2] = 0x2000;
+        put32(&mut v, 0x4000, 1 << 16);
+        put32(&mut v, 0x4004, 4 << 16);
+        v.vram[2] = 1;
+        v.vram[8] = 2;
+        v.vram[2 * 512 + 1] = 3;
+        cram(&mut v, 1, 0x001f);
+        cram(&mut v, 2, 0x03e0);
+        cram(&mut v, 3, 0x7c00);
+        // Rendering a line independently must also work after a snapshot restore.
+        render_line(&mut v, &d, 1);
+        assert_eq!(&v.frame[320..326], &[0xff0000, 0xff0000, 0xff0000, 0x00ff00, 0x00ff00, 0x00ff00]);
+        render_line(&mut v, &d, 2);
+        assert_eq!(px(&v, 2, 2), 0x0000ff);
+    }
+
+    #[test]
+    fn mosaic_disables_vertical_cell_scroll_only_on_the_selected_plane() {
+        let (mut v, d) = setup();
+        v.regs[0x20 / 2] = 2;
+        v.regs[0x28 / 2] = 0x1200; // NBG1 bitmap
+        v.regs[0xf8 / 2] = 0x0400;
+        v.regs[0x9a / 2] = 0x0100;
+        v.regs[0x9e / 2] = 0x4000;
+        put32(&mut v, 0x8000, 3 << 16);
+        v.vram[0] = 1;
+        v.vram[3 * 512] = 2;
+        v.vram[16] = 3;
+        cram(&mut v, 1, 0x001f);
+        cram(&mut v, 2, 0x03e0);
+        cram(&mut v, 3, 0x7c00);
+        v.regs[0x22 / 2] = 0xff01; // NBG0 only
+        render_line(&mut v, &d, 0);
+        assert_eq!(px(&v, 0, 0), 0x00ff00);
+        v.regs[0x22 / 2] = 0xff02; // 16 by 16, NBG1
+        render_line(&mut v, &d, 15);
+        assert_eq!(px(&v, 0, 15), 0xff0000);
+        assert_eq!(px(&v, 15, 15), 0xff0000);
+        assert_eq!(px(&v, 16, 15), 0x0000ff);
+    }
+
+    #[test]
+    fn mosaic_leaves_windows_and_the_plane_under_transparent_blocks_at_dot_resolution() {
+        let (mut v, d) = setup();
+        v.regs[0x20 / 2] = 0x0c;
+        v.regs[0x22 / 2] = 0x0104; // 2 by 1, NBG2
+        v.regs[0x34 / 2] = 0x8000;
+        v.regs[0x36 / 2] = 0x8000;
+        v.regs[0x4c / 2] = 1;
+        v.regs[0xfa / 2] = 0x0102; // NBG2 over NBG3
+        put16(&mut v, 0, 1);
+        put16(&mut v, 0x2000, 2);
+        v.vram[0x20..0x23].copy_from_slice(&[0x10, 0x20, 0x01]);
+        v.vram[0x40..0x43].copy_from_slice(&[0x23, 0x33, 0x12]);
+        cram(&mut v, 1, 0x001f);
+        cram(&mut v, 2, 0x7c00);
+        cram(&mut v, 3, 0x03e0);
+        v.regs[0xc0 / 2] = 2;
+        v.regs[0xc4 / 2] = 11;
+        v.regs[0xd2 / 2] = 1; // show NBG2 at x = 1..5
+        render_line(&mut v, &d, 0);
+        assert_eq!(&v.frame[..6], &[0x0000ff, 0xff0000, 0x0000ff, 0x0000ff, 0xff0000, 0x0000ff]);
+        v.regs[0x22 / 2] |= 8; // mosaic also on NBG3
+        render_line(&mut v, &d, 0);
+        assert_eq!(px(&v, 5, 0), 0xff0000);
+    }
+
+    #[test]
+    fn mosaic_on_the_rotation_plane_is_horizontal_only() {
+        let (mut v, d) = rotation_setup();
+        v.regs[0x22 / 2] = 0x1110;
+        render_line(&mut v, &d, 0);
+        render_line(&mut v, &d, 1);
+        assert_eq!(px(&v, 1, 0), 0x848484, "dot zero is transparent");
+        assert_eq!(px(&v, 3, 0), 0x0000ff, "repeat dot two");
+        assert_eq!(px(&v, 3, 1), 0x848484, "the rotation table advances every line");
     }
 
     #[test]

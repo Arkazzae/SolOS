@@ -170,11 +170,20 @@ impl Psg {
     }
 
     /// Runs the chip through this many of its clocks.
-    pub fn advance(&mut self, mut clocks: u32) {
+    #[cfg(test)]
+    pub fn advance(&mut self, clocks: u32) {
+        self.advance_with_input(clocks, 0)
+    }
+
+    /// The CD unit's mono ADPCM output shares the PSG sample clock.
+    pub fn advance_with_input(&mut self, mut clocks: u32, mono: i32) {
         while clocks > 0 {
             let to_sample = (CLOCK - self.phase).div_ceil(SAMPLE_HZ);
             let run = clocks.min(to_sample);
             self.run(run as i32);
+            for sum in &mut self.sum {
+                *sum += mono * run as i32;
+            }
             clocks -= run;
             self.phase += run * SAMPLE_HZ;
             if self.phase >= CLOCK {

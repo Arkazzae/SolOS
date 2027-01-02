@@ -81,9 +81,13 @@ impl Cart {
             let offset = block[bank >> 4] * BLOCK + ((bank & 15) << 13);
             *entry = (offset % rom.len()) as u32;
         }
-        let hash = rom.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3));
+        let hash = Self::hash(&rom);
         let ram = vec![0; if is_populous { 0x8000 } else { 0 }];
         Ok(Self { rom: rom.into(), map, is_sf2, is_populous, sf2_bank: 0, ram, hash, reversed })
+    }
+
+    pub fn hash(image: &[u8]) -> u64 {
+        image.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
     }
 
     pub fn reset(&mut self) {

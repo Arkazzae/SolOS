@@ -1,4 +1,4 @@
-//! PC Engine (TurboGrafx-16) and SuperGrafx: a native Rust core with no host I/O. A host supplies the HuCard and pads,
+//! PC Engine (TurboGrafx-16), CD-ROM² and SuperGrafx. A host supplies a HuCard or CD data track and pads,
 //! then takes RGB565 frames, interleaved stereo PCM and portable Quick Resume states.
 //!
 //! One HuC6280 (a 65C02 with an MMU, a timer, a PSG and an I/O port) at 1.79 or 7.16 MHz, 8 KiB of RAM, a HuC6270
@@ -10,6 +10,7 @@
 pub mod cpu;
 
 mod cart;
+mod cd;
 mod psg;
 mod vce;
 mod vdc;
@@ -59,8 +60,8 @@ impl std::fmt::Display for Error {
         match self {
             Self::NotRom => f.write_str("not a supported PC Engine HuCard image"),
             Self::BadState => f.write_str("damaged or incompatible PC Engine save state"),
-            Self::OtherGame => f.write_str("save state belongs to another HuCard"),
-            Self::SaveSize => f.write_str("save RAM size does not match the HuCard"),
+            Self::OtherGame => f.write_str("save state belongs to another game"),
+            Self::SaveSize => f.write_str("save RAM size does not match the game"),
         }
     }
 }
@@ -83,6 +84,7 @@ state!(SuperGrafx { second, vpc });
 struct Board {
     ram: Box<[u8]>,
     sgx: Option<Box<SuperGrafx>>,
+    cd: Option<Box<cd::Drive>>,
 }
 
 impl Board {
@@ -90,6 +92,7 @@ impl Board {
         Self {
             ram: vec![0; if supergrafx { 0x8000 } else { 0x2000 }].into_boxed_slice(),
             sgx: supergrafx.then(|| Box::new(SuperGrafx { second: vdc::Vdc::secondary(), vpc: vpc::Vpc::new() })),
+            cd: None,
         }
     }
 
@@ -98,7 +101,13 @@ impl Board {
     }
 
     fn magic(&self) -> &'static [u8; 6] {
-        if self.sgx.is_some() { b"SOLSG\x01" } else { b"SOLPC\x01" }
+        if self.cd.is_some() {
+            b"SOLCD\x01"
+        } else if self.sgx.is_some() {
+            b"SOLSG\x01"
+        } else {
+            b"SOLPC\x01"
+        }
     }
 }
 
@@ -110,6 +119,9 @@ impl State for Board {
         if let Some(sgx) = &self.sgx {
             sgx.save(out);
         }
+        if let Some(cd) = &self.cd {
+            cd.save(out);
+        }
     }
 
     fn load(&mut self, input: &mut &[u8]) -> Result<(), BadState> {
@@ -117,6 +129,9 @@ impl State for Board {
         self.ram.copy_from_slice(savestate::take(input, size)?);
         if let Some(sgx) = &mut self.sgx {
             sgx.load(input)?;
+        }
+        if let Some(cd) = &mut self.cd {
+            cd.load(input)?;
         }
         Ok(())
     }
@@ -201,6 +216,9 @@ impl Hardware {
             }
         }
         self.vdc.tick_dma(clocks);
+        if let Some(previous) = self.board.cd.as_mut().and_then(|cd| cd.tick(clocks)) {
+            self.mix_until_now(previous);
+        }
         if let Some(sgx) = &mut self.board.sgx {
             sgx.second.tick_dma(clocks);
         }
@@ -217,12 +235,16 @@ impl Hardware {
 
     /// Runs the PSG up to the present, which it only needs when something changes it and at the end of a line.
     fn sound_now(&mut self) -> &mut psg::Psg {
+        self.mix_until_now(self.board.cd.as_ref().map_or(0, |cd| cd.sample()));
+        &mut self.psg
+    }
+
+    fn mix_until_now(&mut self, mono: i32) {
         let clocks = self.sound_debt / 6;
         self.sound_debt -= clocks * 6;
         if clocks != 0 {
-            self.psg.advance(clocks);
+            self.psg.advance_with_input(clocks, mono);
         }
-        &mut self.psg
     }
 
     /// A pad, or a multitap's fifth port and beyond: nothing, which reads as every line low.
@@ -238,7 +260,8 @@ impl Hardware {
     /// $1000: the pad, and the console's type. Bit 6 is set on a PC Engine, bits 4, 5 and 7 are pulled high when no
     /// CD-ROM is attached.
     fn io_port(&self) -> u8 {
-        0xb0 | if self.region == Region::Japan { 0x40 } else { 0 } | self.read_pad()
+        let unit = if self.board.cd.is_some() { 0x30 } else { 0xb0 };
+        unit | if self.region == Region::Japan { 0x40 } else { 0 } | self.read_pad()
     }
 
     fn write_pad_lines(&mut self, value: u8) {
@@ -282,6 +305,7 @@ impl Hardware {
                 };
                 self.io_latch
             }
+            0x1800..=0x18ff => self.board.cd.as_mut().map_or(0xff, |cd| cd.read(offset)),
             _ => 0xff,
         }
     }
@@ -327,13 +351,18 @@ impl Hardware {
                     _ => {}
                 }
             }
+            0x1800..=0x18ff if self.board.cd.is_some() => {
+                self.sound_now();
+                self.board.cd.as_mut().unwrap().write(offset, value);
+            }
             _ => {}
         }
     }
 
     fn irq_status(&self) -> u8 {
         let video = self.vdc.irq() || self.board.sgx.as_ref().is_some_and(|sgx| sgx.second.irq());
-        (u8::from(video) << 1) | (u8::from(self.timer_fired) << 2)
+        let cd = self.board.cd.as_ref().is_some_and(|cd| cd.irq());
+        u8::from(cd) | (u8::from(video) << 1) | (u8::from(self.timer_fired) << 2)
     }
 }
 
@@ -342,6 +371,7 @@ impl Bus for Hardware {
     fn read(&mut self, addr: u32) -> u8 {
         self.tick(self.speed);
         match addr >> 13 {
+            0x68..=0x87 | 0xf7 if self.board.cd.is_some() => self.board.cd.as_ref().unwrap().read_ram(addr),
             0x00..=0x7f => self.cart.read(addr),
             0xf8..=0xfb => self.board.ram[self.board.ram_index(addr)],
             0xff => {
@@ -360,6 +390,7 @@ impl Bus for Hardware {
     fn write(&mut self, addr: u32, value: u8) {
         self.tick(self.speed);
         match addr >> 13 {
+            0x68..=0x87 | 0xf7 if self.board.cd.is_some() => self.board.cd.as_mut().unwrap().write_ram(addr, value),
             0x00..=0x7f => self.cart.write(addr, value),
             0xf8..=0xfb => {
                 let i = self.board.ram_index(addr);
@@ -419,6 +450,14 @@ impl Pce {
         Ok(Self::with_hardware(Hardware::on_board(cart::Cart::parse(rom)?, Region::Japan, Board::new(true))))
     }
 
+    /// A single MODE1/2048 data track. The original boot code in this core
+    /// supports homebrew using the IPL header and direct CD register access.
+    pub fn new_cd(image: &[u8]) -> Result<Self, String> {
+        let cart = cd::boot_card(image)?;
+        let board = Board { cd: Some(Box::new(cd::Drive::new(image.into()))), ..Board::new(false) };
+        Ok(Self::with_hardware(Hardware::on_board(cart, Region::Japan, board)))
+    }
+
     pub fn with_region(rom: &[u8], region: Region) -> Result<Self, Error> {
         Ok(Self::with_hardware(Hardware::new(cart::Cart::parse(rom)?, region)))
     }
@@ -433,13 +472,11 @@ impl Pce {
 
     pub fn reset(&mut self) {
         let region = self.hw.region;
-        let cart = self.hw.cart.clone();
-        self.hw = Hardware::on_board(cart, region, Board::new(self.hw.board.sgx.is_some()));
-        self.hw.cart.reset();
-        self.cpu = Cpu::new();
-        self.cpu.reset(&mut self.hw);
-        self.hw.clock = 0;
-        self.hw.sound_debt = 0;
+        let mut cart = self.hw.cart.clone();
+        cart.reset();
+        let mut board = Board::new(self.hw.board.sgx.is_some());
+        board.cd = self.hw.board.cd.as_ref().map(|cd| Box::new(cd.reset()));
+        *self = Self::with_hardware(Hardware::on_board(cart, region, board));
     }
 
     pub fn region(&self) -> Region {
@@ -555,21 +592,32 @@ impl Pce {
         self.frames = self.frames.wrapping_add(1);
     }
 
-    /// Cartridge RAM, Populous's only.
+    /// Battery RAM on a Populous card or the CD unit.
     pub fn save_data(&self) -> Option<&[u8]> {
+        if let Some(cd) = &self.hw.board.cd {
+            return Some(&cd.backup);
+        }
         self.hw.cart.has_ram().then_some(self.hw.cart.ram.as_slice())
     }
 
     pub fn load_save_data(&mut self, data: &[u8]) -> Result<(), Error> {
-        if data.len() != self.hw.cart.ram.len() {
+        let ram: &mut [u8] = match &mut self.hw.board.cd {
+            Some(cd) => &mut cd.backup,
+            None => &mut self.hw.cart.ram,
+        };
+        if data.len() != ram.len() {
             return Err(Error::SaveSize);
         }
-        self.hw.cart.ram.copy_from_slice(data);
+        ram.copy_from_slice(data);
         Ok(())
     }
 
     pub fn save_state(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(if self.hw.board.sgx.is_some() { 200 * 1024 } else { 160 * 1024 });
+        let mut out = Vec::with_capacity(match &self.hw.board {
+            Board { cd: Some(_), .. } => 416 * 1024,
+            Board { sgx: Some(_), .. } => 200 * 1024,
+            _ => 160 * 1024,
+        });
         out.extend_from_slice(self.hw.board.magic());
         out.push(self.hw.region as u8);
         self.hw.cart.hash.save(&mut out);
@@ -595,6 +643,7 @@ impl Pce {
         candidate.load(&mut input)?;
         if !input.is_empty()
             || candidate.hw.clock >= LINE_CLOCKS
+            || candidate.hw.sound_debt >= LINE_CLOCKS
             || !matches!(candidate.hw.speed, 3 | 12)
             || candidate.hw.timer_left > TIMER_CLOCKS
             || candidate.hw.timer_reload > 0x7f
@@ -602,6 +651,7 @@ impl Pce {
             || candidate.hw.irq_mask > 7
             || !candidate.hw.vdc.validate()
             || candidate.hw.board.sgx.as_ref().is_some_and(|sgx| !sgx.vpc.validate() || !sgx.second.validate())
+            || candidate.hw.board.cd.as_ref().is_some_and(|cd| !cd.validate())
             || !candidate.hw.vce.validate()
             || !candidate.hw.psg.validate()
             || !candidate.hw.cart.validate()

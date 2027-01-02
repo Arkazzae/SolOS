@@ -1,4 +1,4 @@
-//! Headless HuCard runner: RGB565 to PPM, stereo PCM to WAV, pads, and states.
+//! Headless HuCard and CD data track runner with video, sound, pads and states.
 use std::{fs, io::Write, path::PathBuf};
 
 use pce::{PLAYERS, Pce, Region};
@@ -95,12 +95,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let picture = PathBuf::from(&positional[2]);
     let rom = fs::read(&positional[0])?;
-    let sgx = std::path::Path::new(&positional[0]).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("sgx"));
-    let mut pce = match (sgx, region) {
-        (true, Some(Region::Usa)) => return Err("SuperGrafx only supports Japan".into()),
-        (true, _) => Pce::new_sgx(&rom)?,
-        (false, Some(region)) => Pce::with_region(&rom, region)?,
-        (false, None) => Pce::new(&rom)?,
+    let ext = std::path::Path::new(&positional[0]).extension().unwrap_or_default().to_ascii_lowercase();
+    let mut pce = match (ext.to_str(), region) {
+        (Some("sgx" | "pcecd" | "iso"), Some(Region::Usa)) => return Err("SuperGrafx and CD only support Japan".into()),
+        (Some("sgx"), _) => Pce::new_sgx(&rom)?,
+        (Some("pcecd" | "iso"), _) => Pce::new_cd(&rom)?,
+        (_, Some(region)) => Pce::with_region(&rom, region)?,
+        (_, None) => Pce::new(&rom)?,
     };
     if let Some(path) = load_state {
         pce.load_state(&fs::read(path)?)?;

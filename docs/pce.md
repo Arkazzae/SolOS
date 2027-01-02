@@ -108,7 +108,7 @@ exactly, a 512-word DMA within 2, the sprite-table copy exactly — and Peter Le
 scroll and take the pad. Alone on a Raspberry Pi Zero 2 W the core reaches 147–164 frames a second
 on six homebrew programs; these are light programs, a sprite-heavy game costs more.
 
-The core lacks CD-ROM² and its System Card, the six-button pad, the Tennokoe Bank's backup RAM
+See [PC Engine CD](pcecd.md) for CD-ROM² boot support and limitations. The core lacks the six-button pad, the Tennokoe Bank's backup RAM
 and CPU waits for a video-memory slot during display. Noise frequency `$1F` and channel 1 being silent
 while it modulates are unverified against a console. The multitap being always attached is known to
 cost one commercial game a black screen on real hardware.

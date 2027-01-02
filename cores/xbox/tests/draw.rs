@@ -259,6 +259,29 @@ fn triangle_lists_fans_and_quads_cover_what_a_strip_does() {
     }
 }
 
+#[test]
+fn depth_rejection_respects_texture_faults_and_aliased_depth_writes() {
+    let mut rig = texture_rig([0; 4]);
+    let vertices = quad(0., 0., 1., 1., 1.);
+    rig.send(0x1b04, 0x0221_0c22); // 4x4 DXT1
+    rig.send(0x030c, 1);
+    rig.send(0x0354, 0x200); // NEVER
+    dma(&mut rig.memory, TEXTURE_DMA, TEXTURE + 4096, 4095);
+    assert!(matches!(rig.strip(&vertices, &[u32::MAX; 4]), Err(Error::Memory(_))));
+
+    let mut rig = texture_rig([0; 4]);
+    dma(&mut rig.memory, TEXTURE_DMA, ZETA, 4095);
+    rig.send(0x1b04, 0x0221_0c22);
+    rig.send(0x030c, 1);
+    rig.send(0x0354, 0x207); // ALWAYS
+    rig.send(0x035c, 1);
+    // The first colour endpoint occupies the same word as the target depth.
+    rig.memory.write_physical(ZETA, &0xf800u32.to_le_bytes()).unwrap();
+    rig.strip(&vertices, &[u32::MAX; 4]).unwrap();
+    assert_eq!(rig.pixel(0, 0), 0xffff_0000);
+    assert_eq!(rig.depth(0, 0), 1);
+}
+
 /// Sets texture stage 0 to a 2x2 linear A8R8G8B8 texture of `texels`, sampled nearest, and the
 /// combiner to diffuse times texture.
 fn texture_rig(texels: [u32; 4]) -> Rig {

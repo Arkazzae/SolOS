@@ -138,6 +138,19 @@ impl Stage {
             && (self.kind != Kind::Palette || mapped(self.palette, 1024))
     }
 
+    /// A draw may skip the texture stage on a Z rejection only when
+    /// every possible fetch succeeds. Check the entire compressed level,
+    /// including the padding in small or non-square final blocks.
+    pub(super) fn blocks_mapped(&self, memory: &Memory) -> bool {
+        if self.layout != Layout::Blocks {
+            return false;
+        }
+        let bytes = if self.kind == Kind::Dxt1 { 8 } else { 16 };
+        let size = self.width.div_ceil(4) * self.height.div_ceil(4) * bytes;
+        let last = (self.base + size - 1) / 4096;
+        (self.base / 4096..=last).all(|page| memory.physical_bytes::<1>(page * 4096).is_some())
+    }
+
     /// Physical base, pitch and extents of a bilinear ARGB8888 level.
     pub(super) fn linear_argb(&self) -> Option<(u32, u32, [u32; 2])> {
         (self.kind == Kind::A8r8g8b8 && self.layout == Layout::Linear && self.linear_filter)
@@ -286,10 +299,23 @@ impl Stage {
         let block_bytes = if self.kind == Kind::Dxt1 { 8 } else { 16 };
         let blocks_per_row = self.width.div_ceil(4);
         let at = self.base + ((y / 4) * blocks_per_row + x / 4) * block_bytes;
+        // Preserve the scalar read order on a page boundary. In particular
+        // DXT3 only needs the word containing this texel's alpha.
         let read = |offset: u32| memory.read_physical32(at + offset);
-        // The colors are the last eight bytes of the block.
-        let color_at = if self.kind == Kind::Dxt1 { 0 } else { 8 };
-        let (endpoints, indices) = (read(color_at)?, read(color_at + 4)?);
+        let color = block_bytes - 8;
+        let endpoints = read(color)?;
+        let indices = read(color + 4)?;
+        let i = (y % 4) * 4 + x % 4;
+        let alpha = match self.kind {
+            Kind::Dxt3 => u64::from(read(4 * (i / 8))?) << (32 * (i / 8)),
+            Kind::Dxt5 => u64::from(read(0)?) | u64::from(read(4)?) << 32,
+            _ => 0,
+        };
+        Ok(self.dxt_pixel(endpoints, indices, alpha, i))
+    }
+
+    #[inline]
+    fn dxt_pixel(&self, endpoints: u32, indices: u32, alphas: u64, i: u32) -> Argb {
         let (c0, c1) = (endpoints & 0xffff, endpoints >> 16);
         let rgb565 = |v: u32| [expand5(v >> 11), expand6(v >> 5), expand5(v)];
         let (p0, p1) = (rgb565(c0), rgb565(c1));
@@ -297,7 +323,7 @@ impl Stage {
             [0, 1, 2].map(|i| (a[i] * wa + b[i] * wb) / divisor)
         };
         let four_color = self.kind != Kind::Dxt1 || c0 > c1;
-        let selected = (indices >> (2 * ((y % 4) * 4 + x % 4))) & 3;
+        let selected = (indices >> (2 * i)) & 3;
         let (rgb, mut alpha) = match selected {
             0 => (p0, 0xff),
             1 => (p1, 0xff),
@@ -308,16 +334,10 @@ impl Stage {
             _ => ([0, 0, 0], 0),
         };
         match self.kind {
-            Kind::Dxt3 => {
-                let nibble = (y % 4) * 4 + x % 4;
-                let word = read(4 * (nibble / 8))?;
-                alpha = expand4(word >> (4 * (nibble % 8)));
-            }
+            Kind::Dxt3 => alpha = expand4((alphas >> (4 * i)) as u32),
             Kind::Dxt5 => {
-                let (low, high) = (read(0)?, read(4)?);
-                let (a0, a1) = (low & 0xff, (low >> 8) & 0xff);
-                let bits = u64::from(low >> 16) | u64::from(high) << 16;
-                let code = ((bits >> (3 * ((y % 4) * 4 + x % 4))) & 7) as u32;
+                let (a0, a1) = ((alphas & 0xff) as u32, (alphas >> 8 & 0xff) as u32);
+                let code = ((alphas >> (16 + 3 * i)) & 7) as u32;
                 alpha = match code {
                     0 => a0,
                     1 => a1,
@@ -329,7 +349,35 @@ impl Stage {
             }
             _ => {}
         }
-        Ok(alpha << 24 | rgb[0] << 16 | rgb[1] << 8 | rgb[2])
+        alpha << 24 | rgb[0] << 16 | rgb[1] << 8 | rgb[2]
+    }
+
+    /// Bilinear filtering reads between one and four 4x4 blocks. Share
+    /// the endpoints and indices within each block, never between samples.
+    fn dxt_quad(&self, memory: &Memory, x: u32, y: u32) -> Option<[Argb; 4]> {
+        let bytes = if self.kind == Kind::Dxt1 { 8 } else { 16 };
+        let stride = self.width.div_ceil(4) * bytes;
+        let at = self.base + (y / 4) * stride + (x / 4) * bytes;
+        let block = |base| {
+            let (colors, alphas) = if bytes == 8 {
+                (*memory.physical_bytes::<8>(base)?, 0)
+            } else {
+                let data = memory.physical_bytes::<16>(base)?.as_chunks::<8>().0;
+                (data[1], u64::from_le_bytes(data[0]))
+            };
+            let colors = u64::from_le_bytes(colors);
+            Some((colors as u32, (colors >> 32) as u32, alphas))
+        };
+        let get = |(ends, indices, alphas), i| self.dxt_pixel(ends, indices, alphas, i);
+        let i = (y % 4) * 4 + x % 4;
+        let a = block(at)?;
+        let right = x % 4 == 3;
+        let down = y % 4 == 3;
+        let b = if right { block(at + bytes)? } else { a };
+        let c = if down { block(at + stride)? } else { a };
+        let d = if !down { b } else if !right { c } else { block(at + stride + bytes)? };
+        let j = (i & 12) | ((x + 1) & 3);
+        Some([get(a, i), get(b, j), get(c, (i + 4) & 15), get(d, (j + 4) & 15)])
     }
 
     /// Four neighbouring texels in sampling order, when their storage permits
@@ -338,6 +386,7 @@ impl Stage {
     #[inline]
     fn interior_quad(&self, memory: &Memory, x: usize, y: usize) -> Option<[Argb; 4]> {
         match (self.layout, self.kind) {
+            (Layout::Blocks, _) => self.dxt_quad(memory, x as u32, y as u32),
             (Layout::Swizzled, Kind::Palette | Kind::A8) => {
                 let (left, right) = (self.swizzle_x[x], self.swizzle_x[x + 1]);
                 let (top, bottom) = (self.swizzle_y[y], self.swizzle_y[y + 1]);
@@ -607,6 +656,9 @@ mod tests {
         let data: Vec<_> = (0..4096u32).map(|i| (i * 197 + i / 7) as u8).collect();
         let memory = memory_with(&data);
         for (kind, layout) in [
+            (Kind::Dxt1, Layout::Blocks),
+            (Kind::Dxt3, Layout::Blocks),
+            (Kind::Dxt5, Layout::Blocks),
             (Kind::Palette, Layout::Swizzled),
             (Kind::A8, Layout::Swizzled),
             (Kind::A8r8g8b8, Layout::Linear),
@@ -622,6 +674,29 @@ mod tests {
                     assert_eq!(s.interior_quad(&memory, x as usize, y as usize), Some(expected), "{kind:?} {x} {y}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn dxt_quads_observe_writes_and_retry_split_blocks_in_sample_order() {
+        let mut memory = memory_with(&[0; 32]);
+        for kind in [Kind::Dxt1, Kind::Dxt3, Kind::Dxt5] {
+            let mut s = stage(kind, Layout::Blocks, 8, 4);
+            s.linear_filter = true;
+            let color = AT + if kind == Kind::Dxt1 { 0 } else { 8 };
+            memory.write_physical(AT, &[0xff; 32]).unwrap();
+            memory.write_physical(color, &[0; 8]).unwrap();
+            assert_eq!(s.interior_quad(&memory, 0, 0), Some([0xff00_0000; 4]));
+            memory.write_physical(color, &[0, 0xf8]).unwrap();
+            assert_eq!(s.interior_quad(&memory, 0, 0), Some([0xffff_0000; 4]));
+
+            // Left block available, right block missing. Retry via texel()
+            // to report the address of the first word actually needed.
+            s.base = AT + 4096 - if kind == Kind::Dxt1 { 8 } else { 16 };
+            assert!(s.interior_quad(&memory, 3, 0).is_none());
+            assert_eq!(s.sample(&memory, 0.5, 0.25).unwrap_err(), s.texel(&memory, 4, 0).unwrap_err());
+            s.base -= 1;
+            assert!(s.interior_quad(&memory, 3, 1).is_none());
         }
     }
 

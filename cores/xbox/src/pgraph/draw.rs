@@ -194,6 +194,7 @@ struct Pipeline {
     zeta: Option<(Surface, u32)>,
     bounds: Bounds,
     stencil: Option<stencil::Stencil>,
+    early_z: bool,
     depth_write: bool,
     depth_function: Option<u32>,
     clip: (f32, f32),
@@ -302,9 +303,11 @@ impl Pipeline {
         Ok(Self {
             color,
             color_format,
-            zeta,
             bounds: Bounds { left: 0, top: 0, right: width as i32, bottom: height as i32 },
             stencil,
+            early_z: zeta.is_some() && r.get(0x0300) == 0
+                && stages.iter().flatten().all(|stage| stage.blocks_mapped(memory)),
+            zeta,
             depth_write,
             depth_function: depth_test.then(|| r.get(0x0354)),
             clip,
@@ -530,6 +533,44 @@ fn fragment(
     y: i32,
     weights: [f32; 3],
 ) -> Result<bool, Error> {
+    // With no alpha test and no possible sampler fault, a rejected
+    // fragment can skip interpolation, sampling and the combiners. Commit
+    // passing writes only after sampling: Z and texture memory can alias.
+    let test = |memory: &Memory, zeta: &Surface, format: &u32| -> Result<_, Error> {
+        let prior = zeta.read(memory, x as u32, y as u32)?;
+        let mut word = prior;
+        let stencil_ok = match &p.stencil {
+            Some(s) => s.test(prior as u8)?,
+            None => true,
+        };
+        let mut depth_ok = true;
+        if stencil_ok && let Some(function) = p.depth_function {
+            let z = weights[0] * v[0].position[2] + weights[1] * v[1].position[2] + weights[2] * v[2].position[2];
+            let depth = z.clamp(p.clip.0, p.clip.1).floor() as u32;
+            let stored = if *format == 2 { prior >> 8 } else { prior & 0xffff };
+            depth_ok = compare(function, depth, stored)?;
+            if depth_ok && p.depth_write {
+                word = if *format == 2 { depth << 8 | (prior & 0xff) } else { depth & 0xffff };
+            }
+        }
+        if let Some(s) = &p.stencil {
+            let byte = s.update(prior as u8, stencil_ok, depth_ok);
+            word = (word & !0xff) | u32::from(byte);
+        }
+        Ok((stencil_ok && depth_ok, (word != prior).then_some(word)))
+    };
+    let pending = if p.early_z && let Some((zeta, format)) = &p.zeta {
+        let result = test(memory, zeta, format)?;
+        if !result.0 {
+            if let Some(word) = result.1 {
+                zeta.write(memory, x as u32, y as u32, word)?;
+            }
+            return Ok(false);
+        }
+        Some(result)
+    } else {
+        None
+    };
     let w = [v[0].position[3], v[1].position[3], v[2].position[3]];
     let correct = raster::perspective(weights, w);
     let mix = |attribute: &dyn Fn(&Vertex) -> Vec4, weights: [f32; 3]| -> Vec4 {
@@ -579,30 +620,14 @@ fn fragment(
         }
     }
     if let Some((zeta, format)) = &p.zeta {
-        let prior = zeta.read(memory, x, y)?;
-        let mut word = prior;
-        let stencil_ok = match &p.stencil {
-            Some(s) => s.test(prior as u8)?,
-            None => true,
+        let (pass, update) = match pending {
+            Some(result) => result,
+            None => test(memory, zeta, format)?,
         };
-        let mut depth_ok = true;
-        if stencil_ok && let Some(function) = p.depth_function {
-            let z = weights[0] * v[0].position[2] + weights[1] * v[1].position[2] + weights[2] * v[2].position[2];
-            let depth = z.clamp(p.clip.0, p.clip.1).floor() as u32;
-            let stored = if *format == 2 { prior >> 8 } else { prior & 0xffff };
-            depth_ok = compare(function, depth, stored)?;
-            if depth_ok && p.depth_write {
-                word = if *format == 2 { depth << 8 | (prior & 0xff) } else { depth & 0xffff };
-            }
-        }
-        if let Some(s) = &p.stencil {
-            let byte = s.update(prior as u8, stencil_ok, depth_ok);
-            word = (word & !0xff) | u32::from(byte);
-        }
-        if word != prior {
+        if let Some(word) = update {
             zeta.write(memory, x, y, word)?;
         }
-        if !stencil_ok || !depth_ok {
+        if !pass {
             return Ok(false);
         }
     }

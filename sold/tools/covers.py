@@ -62,6 +62,8 @@ REPOS = {
     'gamecube': ('Nintendo_-_GameCube', 'c0e778f3242811f31f4815ff2807022c1c5ac7bd'),
     'xbox': ('Microsoft_-_Xbox', 'de3d91e3b29f5e8ba2f12a7b0c9add22da726d2b'),
     'dreamcast': ('Sega_-_Dreamcast', '28b140d16f188301ad697e5935c6dbb412a4ceda'),
+    'pce': ('NEC_-_PC_Engine_-_TurboGrafx_16', 'b0de0a0374ca23310df791cfee2292c012df1952'),
+    'saturn': ('Sega_-_Saturn', '75f3cfd274b4f6c6396530404ba47b756248aef8'),
 }
 UA = {'User-Agent': 'SolOS-covers/0.1'}
 QUALITY = 70

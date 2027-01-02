@@ -32,7 +32,8 @@ type Res<T> = Result<T, Box<dyn Error>>;
 
 const BASE: &str = "https://thumbnails.libretro.com";
 
-/// Each console's directory in libretro-thumbnails.
+/// Each console's directory in libretro-thumbnails. PICO-8 uses the
+/// cartridge's own .p8.png image. Sega PICO is a different system.
 const SYSTEMS: &[(&str, &str)] = &[
     ("nes", "Nintendo - Nintendo Entertainment System"),
     ("snes", "Nintendo - Super Nintendo Entertainment System"),
@@ -50,6 +51,8 @@ const SYSTEMS: &[(&str, &str)] = &[
     ("n64", "Nintendo - Nintendo 64"),
     ("gamecube", "Nintendo - GameCube"),
     ("dc", "Sega - Dreamcast"),
+    ("pce", "NEC - PC Engine - TurboGrafx 16"),
+    ("saturn", "Sega - Saturn"),
 ];
 
 /// The kinds of pictures, as the card's folders and libretro-thumbnails'
@@ -402,6 +405,16 @@ fn encode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_console_except_pico8_has_one_thumbnail_directory() {
+        for (sys, ..) in games::CONSOLES {
+            let folders = SYSTEMS.iter().filter(|(s, _)| *s == sys).count();
+            assert_eq!(folders, usize::from(sys != "pico8"), "{sys}");
+        }
+        assert!(SYSTEMS.contains(&("pce", "NEC - PC Engine - TurboGrafx 16")));
+        assert!(SYSTEMS.contains(&("saturn", "Sega - Saturn")));
+    }
 
     /// A pack as tools/covers.py makes it, of pictures by dump name.
     fn pack(pictures: &[(&str, &[u8])]) -> Vec<u8> {

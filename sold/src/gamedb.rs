@@ -6,7 +6,8 @@
 //! N64 dump in any byte order, without an iNES or a copier's header), a DS
 //! card by the game code in its header, a PlayStation disc by the serial its
 //! SYSTEM.CNF boots, a PSP disc by UMD_DATA.BIN and a GameCube disc by its header
-//! (serial.rs), an arcade set by its zip's name,
+//! (serial.rs), a Saturn disc by the product number in IP.BIN, an arcade
+//! set by its zip's name,
 //! else by its name without the tags (a translation is its game). Its
 //! description is its game's (<console>.about.tsv). A console folder's own
 //! media/gamedb.pack (from the owner's cloud, sold/tools/enrich.py) fills in
@@ -600,16 +601,25 @@ pub fn update_with(
     let total = found.len();
     let mut loaded: HashMap<&str, Table> = HashMap::new();
     let mut known: Vec<(games::Found, Option<Entry>)> = Vec::new();
-    let mut dirs: Vec<String> = found.iter().map(|g| g.dir.clone()).collect();
+    let mut dirs: Vec<_> = found.iter().map(|g| (g.dir.clone(), g.sys)).collect();
     dirs.dedup();
     let mut found = found.into_iter().peekable();
-    for dir in dirs {
+    for (dir, sys) in dirs {
         let media = root.join(&dir).join("media");
         let before = fs::read_to_string(media.join("games.tsv")).unwrap_or_default();
+        let table = loaded.entry(sys).or_insert_with(|| Table::on_card(tables, sys, &media));
+        // Before the HuCard table shipped, every cached PCE CRC included
+        // any copier header. Recheck those dumps once, including archives.
+        const HUCARD: &str = "# PC Engine CRCs checked against the HuCard table.\n";
+        let hucard = sys == "pce" && !table.crcs.is_empty();
+        let refresh_crcs = hucard && !before.starts_with(HUCARD);
         let cached = cache(&before);
         let mut text = String::from(
             "# sold games: the games of this folder as the tables (libretro-database, CC BY-SA 4.0) and its pack know them.\n",
         );
+        if hucard {
+            text.insert_str(0, HUCARD);
+        }
         let head: Vec<&str> = ["file", "size", "mtime", "crc", "ra", "ra_source", "name"]
             .into_iter()
             .chain(FIELDS)
@@ -624,7 +634,7 @@ pub fn update_with(
             let mtime = fs::metadata(&file).and_then(|m| m.modified()).ok();
             let mtime = mtime.and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
             let same = cached.get(&game.file[..]).filter(|c| (c.0, c.1) == (game.size, mtime));
-            let crc = same.and_then(|c| c.2);
+            let crc = if refresh_crcs { None } else { same.and_then(|c| c.2) };
             // Disc descriptors can stay unchanged while their BIN/CHD is replaced.
             let source =
                 if game.sys == "ps1" { cheevos::disc::fingerprint(&file).unwrap_or_default() } else { String::new() };
@@ -634,7 +644,6 @@ pub fn update_with(
                 _ if hash => cheevos::hash::file(game.sys, &file).ok().flatten().unwrap_or_default(),
                 _ => String::new(),
             };
-            let table = loaded.entry(game.sys).or_insert_with(|| Table::on_card(tables, game.sys, &media));
             let chosen = choices.get(&(game.sys.to_owned(), stem.clone()));
             let (entry, crc) = match chosen {
                 Some(name) => (table.named(name), crc),
@@ -908,8 +917,9 @@ fn identify<'t>(table: &'t Table, sys: &str, file: &Path, crc: Option<u32>) -> (
         let code = game_code(file);
         return (code.as_deref().and_then(|c| table.serial(c)).or_else(|| table.game(stem)), crc);
     }
-    // Avoid a full DVD read for a cartridge CRC.
-    if sys == "xbox" {
+    // Neither Xbox nor PICO-8 has a cartridge CRC table. A PICO-8 cartridge
+    // can supply its own artwork without any metadata lookup.
+    if sys == "xbox" || (sys == "pico8" && table.crcs.is_empty()) {
         return (table.game(stem), None);
     }
     if matches!(sys, "ps2" | "psp") {
@@ -923,6 +933,10 @@ fn identify<'t>(table: &'t Table, sys: &str, file: &Path, crc: Option<u32>) -> (
             })
         });
         return (entry.or_else(|| table.game(stem)), crc);
+    }
+    if sys == "saturn" {
+        let entry = saturn_disc(table, file);
+        return (entry.or_else(|| table.game(stem)), None);
     }
     if sys == "dc" {
         // US discs can include an MK- prefix omitted in the Redump table.
@@ -952,6 +966,48 @@ fn identify<'t>(table: &'t Table, sys: &str, file: &Path, crc: Option<u32>) -> (
     match crcs.iter().find_map(|&c| table.crc(c).map(|e| (e, c))) {
         Some((entry, crc)) => (Some(entry), Some(crc)),
         None => (table.game(stem), crcs.first().copied()),
+    }
+}
+
+/// IP.BIN occupies the start of the first data sector. The ten-byte
+/// product number at 0x20 excludes the following version number.
+fn saturn_disc<'t>(table: &'t Table, path: &Path) -> Option<&'t Entry> {
+    let mut image = disc::cd_image(File::open(path).ok()?).ok()?;
+    let mut raw = [0; 2352];
+    if !image.read(0, &mut raw) {
+        return None;
+    }
+    let ip = &raw[if raw[15] == 2 { 24 } else { 16 }..];
+    if !ip.starts_with(b"SEGA SEGASATURN ") {
+        return None;
+    }
+    let product = std::str::from_utf8(&ip[0x20..0x2a]).ok()?.trim_matches([' ', '\0']);
+    if product.is_empty() || !product.is_ascii() {
+        return None;
+    }
+    // IP.BIN counts discs from one ("CD-3/4"). Redump also records
+    // zero-based disc suffixes alongside a shared product number.
+    let number = match &ip[0x38..0x3e] {
+        [b'C', b'D', b'-', n @ b'1'..=b'9', b'/', total @ b'2'..=b'9'] if n <= total => Some(n - b'1'),
+        _ => None,
+    };
+    let lookup = |id: &str| {
+        number.and_then(|n| table.serial(&format!("{id}-{n}"))).or_else(|| table.serial(id))
+    };
+    if let Some(entry) = lookup(product) {
+        return Some(entry);
+    }
+    // First-party USA and Europe editions can have the same MK-xxxxx
+    // internal code. Select the corresponding label only for that region.
+    let code = product.strip_prefix("MK-")?;
+    if code.len() != 5 || !code.bytes().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let areas = &ip[0x40..0x4a];
+    match (areas.contains(&b'U'), areas.contains(&b'E')) {
+        (true, false) => lookup(code),
+        (false, true) => lookup(&format!("MK{code}-50")).or_else(|| lookup(&format!("{code}-50"))),
+        _ => None,
     }
 }
 
@@ -1770,6 +1826,90 @@ mod tests {
         fs::write(&path, b"no UMD data").unwrap();
         let (entry, crc) = identify(&t, "psp", &path, None);
         assert_eq!((entry.map(|e| e.name.as_str()), crc), (Some("Game (USA)"), None));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn pc_engine_recognizes_the_card_under_a_copier_header_even_after_an_upgrade() {
+        let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join("gamedb");
+        assert_eq!(Table::load(&shipped, "pce").crc(0xfde08d6d).unwrap().name, "1943 Kai (Japan)");
+        let root = data::scratch("gamedb-pce");
+        let tables = root.join("tables");
+        let games = root.join("tg16");
+        fs::create_dir_all(&tables).unwrap();
+        fs::create_dir_all(&games).unwrap();
+        let card = vec![0x42; 8192];
+        let image = [vec![0xab; 512], card.clone()].concat();
+        fs::write(games.join("a.pce"), &image).unwrap();
+        fs::write(games.join("b.zip"), archive::zip(&[("a.pce", &image)], true)).unwrap();
+        // An older image cached the CRC of the whole dump without a PCE table.
+        let scan = || update_with(&root, &tables, &Choices::new(), false, |_, _| {}).unwrap();
+        let first = scan();
+        assert_eq!(first.len(), 2);
+        assert!(first.iter().all(|(_, e)| e.is_none()));
+        fs::write(tables.join("pce.tsv"), format!("name\tcrc\nCard (USA)\t{:08X}\n", crc(&card))).unwrap();
+        for _ in 0..2 {
+            let known = scan();
+            assert_eq!(known.len(), 2);
+            let text = fs::read_to_string(games.join("media/games.tsv")).unwrap();
+            let index = cache(&text);
+            for (game, entry) in known {
+                assert_eq!(entry.unwrap().name, "Card (USA)");
+                assert_eq!(index[game.file.as_str()].2, Some(crc(&card)));
+            }
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn pico8_does_not_need_a_cartridge_crc() {
+        let dir = data::scratch("gamedb-pico8");
+        let cart = dir.join("demo.p8.png");
+        fs::write(&cart, b"cartridge").unwrap();
+        assert_eq!(identify(&Table::default(), "pico8", &cart, None), (None, None));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn saturn_uses_the_header_region_and_disc_number_without_a_crc() {
+        let tables = Path::new(env!("CARGO_MANIFEST_DIR")).join("gamedb");
+        let table = Table::load(&tables, "saturn");
+        let dir = data::scratch("gamedb-saturn");
+        let mut iso = vec![0; 2048];
+        iso[..16].copy_from_slice(b"SEGA SEGASATURN ");
+        iso[0x20..0x2a].copy_from_slice(b"MK-81307  ");
+        iso[0x38..0x40].copy_from_slice(b"CD-3/4  ");
+        iso[0x40] = b'U';
+        let check = |file: &str, data: &[u8], expected| {
+            let path = dir.join(file);
+            fs::write(&path, data).unwrap();
+            let (entry, crc) = identify(&table, "saturn", &path, None);
+            assert_eq!((entry.map(|e| e.name.as_str()), crc), (expected, None), "{file}");
+        };
+        check("renamed.iso", &iso, Some("Panzer Dragoon Saga (USA) (Disc 3)"));
+        iso[0x40] = b'E';
+        let mut raw = vec![0; 2352];
+        raw[15] = 1;
+        raw[16..16 + 2048].copy_from_slice(&iso);
+        check("raw.BIN", &raw, Some("Panzer Dragoon Saga (Europe) (Disc 3)"));
+        // Reuse the two-track CHD fixture with a CD track list and a Saturn IP at LBA 0.
+        let mut chd = crate::serial::tests::dreamcast_image();
+        for at in 128..512 {
+            if &chd[at..at + 4] == b"CHGD" {
+                chd[at..at + 4].copy_from_slice(b"CHT2");
+            }
+        }
+        let hunk = 8 * 2448;
+        chd[hunk..hunk + raw.len()].copy_from_slice(&raw);
+        check("compressed.chd", &chd, Some("Panzer Dragoon Saga (Europe) (Disc 3)"));
+        iso[0x20..0x2a].copy_from_slice(b"GS-9013   ");
+        iso[0x38..0x40].copy_from_slice(b"CD-1/1  ");
+        iso[0x40] = b'J';
+        check("japan.iso", &iso, Some("Daytona USA (Japan)"));
+        iso[0] = 0;
+        check("foreign.iso", &iso, None);
+        check("truncated.iso", &raw[..17], None);
+        check("Daytona USA [modified].iso", &iso, Some("Daytona USA (USA)"));
         fs::remove_dir_all(dir).unwrap();
     }
 

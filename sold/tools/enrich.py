@@ -50,23 +50,25 @@ import gamedb  # noqa: E402
 
 UA = {'User-Agent': 'SolOS-gamedb/0.1'}
 SOURCES = ('gametdb', 'launchbox', 'wikidata')
-CONSOLES = 'nes snes md sms gg gb gbc gba n64 ps1 nds psp ps2 gamecube xbox dreamcast'.split()
+CONSOLES = 'nes snes md sms gg gb gbc gba n64 ps1 nds psp ps2 gamecube xbox dreamcast pce saturn'.split()
 # A description's length at most: libretro's PlayStation ones run to 1132, 804 for the 99th percentile.
 CAP = 1000
 # The year each console came out and the last one a game for it can plausibly be from.
 YEARS = {'nes': (1983, 2000), 'snes': (1990, 2004), 'md': (1988, 2004), 'gb': (1989, 2004), 'gbc': (1998, 2006),
          'gba': (2001, 2011), 'n64': (1996, 2005), 'ps1': (1994, 2008), 'nds': (2004, 2016), 'psp': (2004, 2016),
          'ps2': (2000, 2014), 'gamecube': (2001, 2009), 'xbox': (2001, 2010), 'dreamcast': (1998, 2009),
-         'sms': (1985, 2000), 'gg': (1990, 2000)}
+         'sms': (1985, 2000), 'gg': (1990, 2000), 'pce': (1987, 1995), 'saturn': (1994, 2001)}
 
 LAUNCHBOX = {'Nintendo Entertainment System': 'nes', 'Super Nintendo Entertainment System': 'snes', 'Sega Genesis': 'md',
              'Nintendo Game Boy': 'gb', 'Nintendo Game Boy Color': 'gbc', 'Nintendo Game Boy Advance': 'gba',
              'Nintendo 64': 'n64', 'Sony Playstation': 'ps1', 'Nintendo DS': 'nds', 'Sony PSP': 'psp',
              'Sony Playstation 2': 'ps2', 'Nintendo GameCube': 'gamecube', 'Microsoft Xbox': 'xbox',
-             'Sega Dreamcast': 'dreamcast', 'Sega Master System': 'sms', 'Sega Game Gear': 'gg'}
+             'Sega Dreamcast': 'dreamcast', 'Sega Master System': 'sms', 'Sega Game Gear': 'gg',
+             'NEC TurboGrafx-16': 'pce', 'Sega Saturn': 'saturn'}
 WIKIDATA = {'nes': 'Q172742', 'snes': 'Q183259', 'md': 'Q10676', 'gb': 'Q186437', 'gbc': 'Q203992', 'gba': 'Q188642',
             'n64': 'Q184839', 'ps1': 'Q10677', 'nds': 'Q170323', 'psp': 'Q170325', 'ps2': 'Q10680', 'gamecube': 'Q182172',
-            'xbox': 'Q132020', 'dreamcast': 'Q184198', 'sms': 'Q209868', 'gg': 'Q751719'}
+            'xbox': 'Q132020', 'dreamcast': 'Q184198', 'sms': 'Q209868', 'gg': 'Q751719',
+            'pce': 'Q1057377', 'saturn': 'Q200912'}
 QUERY = '''SELECT ?g ?label ?dev ?pub ?genre WHERE {
  ?g wdt:P400 wd:%s . ?g rdfs:label ?label . FILTER(LANG(?label)="en")
  OPTIONAL { ?g wdt:P178/rdfs:label ?dev . FILTER(LANG(?dev)="en") }
@@ -199,7 +201,11 @@ def gametdb(work):
 def wikidata(work):
     titles = {c: {} for c in CONSOLES}
     for sys_ in CONSOLES:
-        with open(work / 'wikidata' / f'{sys_}.csv', encoding='utf-8', newline='') as f:
+        path = work / 'wikidata' / f'{sys_}.csv'
+        # Dated collections made before these consoles shipped lack their CSVs.
+        if sys_ in ('pce', 'saturn') and not path.exists():
+            continue
+        with path.open(encoding='utf-8', newline='') as f:
             for row in csv.DictReader(f):
                 record = titles[sys_].setdefault(key(row['label']), {'source': 'wikidata', 'about': '', 'year': '', 'developer': '',
                                                                      'publisher': '', 'genre': '', 'players': ''})

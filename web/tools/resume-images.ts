@@ -67,6 +67,38 @@ export function snes() {
   return cart;
 }
 
+// Minimal adapter base images and cartridges shared by Chromium and solhost.
+// The Sufami Turbo program copies a byte from slot B into slot A's SRAM.
+export function nintendoAdapters() {
+  const handheld = new Uint8Array(0x8000);
+  handheld[0x100] = 0x76;
+  handheld[0x146] = 3;
+  handheld[0x14b] = 0x33;
+  const bios = new Uint8Array(0x40000);
+  const a = new Uint8Array(0x80000);
+  const b = new Uint8Array(0x80000);
+  for (const image of [bios, a, b]) image.set(new TextEncoder().encode('BANDAI SFC-ADX'));
+  bios.set(new TextEncoder().encode('SFC-ADX BACKUP'), 16);
+  bios.set([0x5c, 0x80, 0x80, 0x20], 0x40);
+  bios.set([0x40, 0x80], 0x7ffc);
+  a.set([4, 1], 0x36);
+  b.set([4, 4], 0x36);
+  b[16] = 0x37;
+  a.set([0xaf, 0x10, 0, 0x40, 0x8f, 0, 0x80, 0x60, 0xdb], 0x80);
+  const sgb = new Uint8Array(0x8000);
+  sgb.set([0x20, 0xe3], 0x7fd5);
+  sgb[0x7ffd] = 0x80;
+  sgb[0] = 0xdb;
+  const bsx = new Uint8Array(0x100000);
+  bsx[0] = 0xdb;
+  bsx.set([0x30, 0xe5], 0x7fd5);
+  bsx[0x7ffd] = 0x80;
+  const pack = new Uint8Array(0x100000).fill(0xff);
+  pack.set(new TextEncoder().encode('LOCAL TEST      '), 0xffc0);
+  pack.set([0x31, 0x90, 0x33], 0xffd8);
+  return { handheld, sgb, bios, a, b, bsx, pack };
+}
+
 // The host's two-colour DS cartridge. ARM9 sets red and blue backdrops, then both CPUs halt.
 export function ds() {
   const rom = new Uint8Array(0x408);

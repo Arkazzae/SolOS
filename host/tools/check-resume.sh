@@ -7,6 +7,7 @@ host=${SOLHOST:-solhost}
 consoles=$("$host" --consoles)
 [ -n "$consoles" ] || fail "host has no consoles"
 all=0
+adapters=
 case "${1:-}" in
     --fixtures)
         [ "$#" -eq 2 ] || fail "usage: $0 --fixtures DIRECTORY"
@@ -17,6 +18,14 @@ case "${1:-}" in
                 set -- "$@" "$sys" "$file"
             done
         done
+        # Older fixture sets only have one image per native console.
+        # New sets also exercise four adapter modes under gb and snes.
+        if [ -d "$games/adapters" ]; then
+            adapters=$games/adapters
+            unset SOLHOST_SGB
+            set -- "$@" gb "$adapters/builtin.sgb" gb "$adapters/paired/tv.sgb" \
+                snes "$adapters/duo.st" snes "$adapters/pack.bs"
+        fi
         all=1
         ;;
     --all) all=1; shift ;;
@@ -40,6 +49,29 @@ run() {
     rm "$SOLHOST_SHOT"
 }
 
+check_adapter() {
+    [ -n "$adapters" ] || return 0
+    case "$game" in
+        "$adapters/builtin.sgb") magic=SOLSGB ;;
+        "$adapters/paired/tv.sgb") magic=SOLSNES ;;
+        "$adapters/duo.st")
+            magic=SOLSNES
+            # The slot A program reads 0x37 (ASCII 7) from slot B.
+            [ "$(dd if="$dir/sram" bs=1 count=1 2>/dev/null)" = 7 ] || fail "$name lost slot B"
+            ;;
+        "$adapters/pack.bs")
+            magic=SOLSNES
+            # The pack follows 32 KiB of SRAM. Its label starts at 0xffc0.
+            [ "$(dd if="$dir/sram" bs=1 skip=98240 count=1 2>/dev/null)" = L ] || fail "$name lost the BS-X pack"
+            ;;
+        *) return 0 ;;
+    esac
+    for save in qr state-1; do
+        [ "$(dd if="$dir/$save" bs=1 count="${#magic}" 2>/dev/null)" = "$magic" ] || fail "$name used the wrong core for $save"
+        [ "$(head -n 3 "$dir/$save.ppm" | tail -n 1)" = "256 224" ] || fail "$name wrong TV size for $save"
+    done
+}
+
 checked=""
 while [ "$#" -gt 0 ]; do
     sys=$1 game=$2
@@ -54,11 +86,14 @@ while [ "$#" -gt 0 ]; do
     for file in qr qr.ppm state-1 state-1.ppm; do
         [ -s "$dir/$file" ] || fail "missing or empty $dir/$file"
     done
+    check_adapter
     run resume 1
+    check_adapter
     # The manual state has to work on its own.
     rm "$dir/qr" "$dir/qr.ppm"
     run state-1 1
     [ -s "$dir/qr" ] && [ -s "$dir/qr.ppm" ] || fail "$sys did not save after loading state-1"
+    check_adapter
     rm -rf "$SOLHOST_DATA"
     checked="$checked $sys"
     echo "PASS $sys $name"

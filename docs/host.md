@@ -80,6 +80,14 @@ on the build machine. Copy the new directory, `host/tools/check-resume.sh` and
 the board build of `solhost` into one directory on the board, then run
 `SOLHOST=./solhost sh check-resume.sh --fixtures games-test`.
 
+Copy the entire directory, including `adapters/`. The generated set checks
+all 19 native console IDs plus four adapter configurations under `gb` and
+`snes`. Super Game Boy runs once with the built-in adapter and once with a
+synthetic SNES base image. The test checks the state headers and TV preview
+size so both paths must work. It also checks a Sufami Turbo slot B read and
+a BS-X pack label in the battery saves. All inputs are generated locally.
+Older fixture sets without `adapters/` still run the console checks.
+
 Run `host/tools/check-resume.sh` on the board or a Linux machine with EGL. Give
 it a console id and game path for each case. Add `--all` to require coverage
 of every id in `solhost --consoles`.

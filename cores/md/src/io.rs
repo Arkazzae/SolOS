@@ -3,7 +3,7 @@ use crate::{A, B, C, DOWN, LEFT, MODE, RIGHT, START, UP, X, Y, Z};
 use savestate::state;
 
 #[derive(Clone)]
-pub(crate) struct Io {
+pub struct Io {
     pub pads: [u16; 2],
     data: [u8; 3],
     control: [u8; 3],

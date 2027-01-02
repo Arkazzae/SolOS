@@ -23,8 +23,13 @@ fn unattended_timers_drive_the_hardware_and_preserve_notifications() {
     app.state.toast(Art::Icon("bolt"), "Ładowanie", "76 %", Tone::Plain);
     app.input(VolumeUp);
     assert_eq!(app.hardware_of().unwrap().simulated().unwrap().volume, 9);
-    assert!((app.wake_in().unwrap() - (OSD_SHOWN - TOAST_CLOSING)).abs() < 0.001);
-    assert!(app.passed(OSD_SHOWN - TOAST_CLOSING + 0.01), "starts closing without another button");
+    // At :59 the status clock also requests a wake in one second. Advance
+    // the simulated OSD until its deadline is earlier than any clock tick.
+    let elapsed = 0.25;
+    app.passed(elapsed);
+    let until_close = OSD_SHOWN - TOAST_CLOSING - elapsed;
+    assert!((app.wake_in().unwrap() - until_close).abs() < 0.001);
+    assert!(app.passed(until_close + 0.01), "starts closing without another button");
     assert_eq!(app.state.toast_clock, 0.0, "the notification waits for the OSD");
     assert!(app.passed(TOAST_CLOSING), "removes the OSD without another button");
     assert!(app.state.osd.is_none());

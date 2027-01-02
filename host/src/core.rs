@@ -190,8 +190,8 @@ fn local_unix_time() -> u64 {
 }
 
 /// The consoles the host runs, by their ids.
-pub const CONSOLES: [&str; 28] =
-    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "ps2", "psp", "n64", "pce", "saturn", "gamecube", "xbox", "dc", "sg1000", "sgx", "a2600", "segacd", "mars", "pcecd", "neogeo", "a7800", "lynx", "pico8"];
+pub const CONSOLES: [&str; 30] =
+    ["nes", "snes", "md", "sms", "gb", "gbc", "gba", "gg", "nds", "ps1", "ps2", "psp", "n64", "pce", "saturn", "gamecube", "xbox", "dc", "sg1000", "sgx", "a2600", "segacd", "mars", "pcecd", "neogeo", "a7800", "lynx", "ws", "vb", "pico8"];
 
 /// A core for a console, by its id, with its game's file: a cartridge read
 /// whole, a disc's image (hundreds of MB) as the game reads its sectors;
@@ -248,6 +248,8 @@ pub fn open(sys: &str, path: &Path) -> Result<Box<dyn Core>, String> {
         "neogeo" => Box::new(standard::Console(Box::new(neogeo::NeoGeo::new(rom)?))),
         "a7800" => Box::new(standard::Console(Box::new(a7800::A7800::new(rom)?))),
         "lynx" => Box::new(standard::Console(Box::new(lynx::Lynx::new(rom)?))),
+        "ws" => Box::new(standard::Console(Box::new(ws::WonderSwan::new(rom)?))),
+        "vb" => Box::new(standard::Console(Box::new(vb::VirtualBoy::new(rom)?))),
         "a2600" => Box::new(atari::Atari::new(rom)?),
         "sg1000" => Box::new(Sms(sms::Sms::new(rom, sms::System::Sg1000).map_err(|e| e.to_string())?)),
         "sgx" => Box::new(Pce(pce::Pce::new_sgx(rom).map_err(|e| e.to_string())?)),

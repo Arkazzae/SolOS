@@ -30,7 +30,7 @@ export function keyFor(bit: number): string {
   return code ? code.replace(/^(Key|Digit)/, '').replace(/(Left|Right)$/, '') : '';
 }
 
-/** Fast forward while held: Tab, or a pad's RT outside DS, PS1, Saturn, Dreamcast, GameCube and N64 games. */
+/** Fast forward while held: Tab, or RT when the game does not use triggers. */
 const FAST_KEY = 'Tab';
 /** How far a stick goes before it is a direction. */
 const STICK = 0.5;
@@ -87,7 +87,7 @@ function analogStick(axes: readonly number[], at: number, keys: number): number 
 export interface Poll {
   analog?: { players: number; axes: number[] };
   sticks?: number[];
-  /** Each player's buttons held, including RT on the DS, PS1, Saturn, Dreamcast, GameCube and N64; the keyboard in the first when it plays. */
+  /** Each player's buttons held, including RT on systems with trigger controls, the keyboard in the first when it plays. */
   pads: number[];
   /** Fast forward held: Tab, or RT on any pad. */
   fast: boolean;
@@ -104,14 +104,13 @@ export class Input {
   private playing = false;
   system: SystemId | null = null;
 
-  /** RT controls the stylus on DS, C-right on N64, R2 on PlayStation and R on Saturn, Dreamcast and GameCube. */
   private get analogPad(): boolean {
     return this.system === 'gamecube' || this.system === 'dc' || this.system === 'ps2'
       || this.system === 'xbox' || this.system === 'psp';
   }
 
   private get usesTriggers(): boolean {
-    return this.system === 'nds' || this.system === 'n64' || this.system === 'ps1' || this.system === 'saturn' || this.analogPad;
+    return this.system === 'nds' || this.system === 'vb' || this.system === 'n64' || this.system === 'ps1' || this.system === 'saturn' || this.analogPad;
   }
 
   private cKeys = 0;

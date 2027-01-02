@@ -12,6 +12,8 @@ import { pcecd } from './pcecd.ts';
 import { neogeo } from './neogeo.ts';
 import { a7800 } from './a7800.ts';
 import { lynx } from './lynx.ts';
+import { ws } from './ws.ts';
+import { vb } from './vb.ts';
 import { huCard } from './hucard.ts';
 import * as images from './resume-images.ts';
 
@@ -72,7 +74,7 @@ async function references(dir: string, modulePath: string, carts: Map<string, Ui
 async function prepare(dir: string) {
   const carts = new Map<string, Uint8Array>();
   const deterministic: readonly string[] = [
-    'sg1000', 'sgx', 'a2600', 'segacd', 'mars', 'pcecd', 'neogeo', 'a7800', 'lynx',
+    'sg1000', 'sgx', 'a2600', 'segacd', 'mars', 'pcecd', 'neogeo', 'a7800', 'lynx', 'ws', 'vb',
   ];
   function add(id: string, ext: string, bytes: Uint8Array) {
     const file = join(dir, id + '.' + ext);
@@ -100,6 +102,8 @@ async function prepare(dir: string) {
   add('neogeo', 'neo', neogeo());
   add('a7800', 'a78', a7800());
   add('lynx', 'lyx', lynx());
+  add('ws', 'ws', ws());
+  add('vb', 'vb', vb());
   add('sgx', 'sgx', huCard(true));
   add('a2600', 'a26', images.atari2600());
   add('pce', 'pce', huCard());

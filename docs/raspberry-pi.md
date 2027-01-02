@@ -37,7 +37,7 @@ downloads.
 ## What the tests cover
 
 The image test checks the partition table, files in the boot slot, board
-identity, absence of development credentials and all 19 system IDs.
+identity, absence of development credentials and all native system IDs and their console artwork.
 It uses QEMU user mode to run the shipped binaries, then installs a regular
 update into slot B and a trial update into slot A on temporary files.
 These checks do not boot a physical card or exercise HDMI, audio or pads.

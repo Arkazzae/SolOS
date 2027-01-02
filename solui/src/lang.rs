@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 878] = [
+pub static EN: [(&str, &str); 882] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -76,6 +76,7 @@ pub static EN: [(&str, &str); 878] = [
     ("Czekam na komputer", "Waiting for the computer"),
     ("Czekam na logowanie", "Waiting for the sign-in"),
     ("Czekam na przeglądarkę", "Waiting for a browser"),
+    ("Czerwony obraz", "Red display"),
     ("Cztery odcienie zieleni, tysiące godzin.", "Four shades of green, thousands of hours."),
     ("Cztery pady, jeden kanapowy turniej.", "Four pads, one couch tournament."),
     ("Czy widzisz wszystkie cztery narożniki?", "Can you see all four corners?"),
@@ -107,6 +108,7 @@ pub static EN: [(&str, &str); 878] = [
     ("Dwa przyciski", "Two buttons"),
     ("Dwa przyciski akcji", "Twin fire buttons"),
     ("Dwa różne zapisy", "Two different saves"),
+    ("Dwa zestawy kierunków", "Two directional pads"),
     ("Dwie warstwy obrazu", "Dual video chips"),
     ("Dysk SOL jest w komputerze", "The SOL drive is on the computer"),
     ("Działają też bez sieci", "They work without a network too"),
@@ -223,6 +225,7 @@ pub static EN: [(&str, &str); 878] = [
     ("Kartridże Atari VCS.", "Atari VCS cartridges."),
     ("Kartridże Neo Geo AES w formacie NEO.", "Neo Geo AES cartridges in NEO format."),
     ("Kartridże ProSystem w standardzie NTSC.", "NTSC ProSystem cartridges."),
+    ("Kartridże WonderSwan i WonderSwan Color.", "WonderSwan and WonderSwan Color cartridges."),
     ("Kartridże rozszerzenia 32X.", "32X expansion cartridges."),
     ("Karty HuCard dla SuperGrafx.", "SuperGrafx HuCards."),
     ("Kartę wyjmuj tylko po wyłączeniu. W uśpieniu konsola nadal z niej korzysta.", "Take the card out only when switched off. Asleep, the console still uses it."),
@@ -355,6 +358,7 @@ pub static EN: [(&str, &str); 878] = [
     ("No-Intro, po sumie CRC", "No-Intro, by CRC"),
     ("Nowo dodana", "Newly added"),
     ("Obraz", "Picture"),
+    ("Obraz z lewego wyświetlacza Virtual Boy.", "Virtual Boy’s left display."),
     ("Obraz: {0} %", "Picture: {0} %"),
     ("Obrazy ścieżek danych Mega-CD.", "Mega-CD data track images."),
     ("Obsługa Dreamcasta jest eksperymentalna. Gry mogą zwalniać lub się nie uruchomić.", "Dreamcast support is experimental. Games may slow down or fail to start."),

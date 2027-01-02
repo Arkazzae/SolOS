@@ -60,6 +60,8 @@ const SYSTEMS: &[(&str, &str)] = &[
     ("neogeo", "SNK - Neo Geo"),
     ("a7800", "Atari - 7800"),
     ("lynx", "Atari - Lynx"),
+    ("ws", "Bandai - WonderSwan"),
+    ("vb", "Nintendo - Virtual Boy"),
     ("pce", "NEC - PC Engine - TurboGrafx 16"),
     ("saturn", "Sega - Saturn"),
 ];

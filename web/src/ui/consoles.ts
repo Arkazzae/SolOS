@@ -114,6 +114,14 @@ const IDENTITY: Readonly<Record<SystemId, Identity>> = {
     hue: '#405686',
     epic: { en: 'Atari in colour', pl: 'Kolorowy ekran Atari' },
   },
+  ws: {
+    hue: '#485c89',
+    epic: { en: 'Two directional pads', pl: 'Dwa zestawy kierunków' },
+  },
+  vb: {
+    hue: '#af322b',
+    epic: { en: 'Red display', pl: 'Czerwony obraz' },
+  },
   pico8: {
     hue: '#8f4869',
     epic: { en: 'The Fantasy Console', pl: 'Fantazyjna Konsola' },

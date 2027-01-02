@@ -16,6 +16,8 @@ interactive diagnostics, limited boot services and no confirmed commercial compa
 [Neo Geo AES](../docs/neogeo.md) takes plain homebrew `.neo` images.
 [Atari 7800](../docs/a7800.md) takes NTSC `.a78` cartridges.
 [Atari Lynx](../docs/lynx.md) loads BLL programs marked BS93 in `.o` and `.lyx` files.
+[WonderSwan](../docs/ws.md) takes raw `.ws` or `.wsc` images with a 16-byte cartridge footer.
+[Virtual Boy](../docs/vb.md) shows the left eye from `.vb` and `.vboy` cartridges.
 
 [Nintendo GameCube](../docs/gamecube.md) accepts `.iso`, `.gcm` and `.rvz` (zstd or uncompressed).
 This experimental port can run well below real time. Each game has its own 251-block

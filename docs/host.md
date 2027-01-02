@@ -37,9 +37,11 @@ multiples or the whole height, the pixels' original aspect, letterboxed on black
 single-pass GLES 2 shaders written for the VideoCore IV and Mali (`shaders.rs`: sharp
 bandlimited bilinear, or the 5-tap edge-directed upscale). `backdrop.rs` fills the bars with
 the frame itself: averaged down on the CPU, blurred, eased frame to frame so a flash doesn't
-flicker the sides. `pace.rs` is Przyspieszenie and Licznik wydajności: a refresh runs as many
-core frames as the speed asks — the last one shown and heard — and at "fast" a frame runs only
-while it still ends before the refresh must be drawn, so the display keeps every refresh.
+flicker the sides. `pace.rs` tracks fractional frame rates on the 60 Hz display.
+A 50 Hz console runs five frames per six refreshes. WonderSwan runs about 75.47 frames/s,
+so some refreshes include two frames. The host displays the last picture and plays
+both frames' audio at normal speed. Fast forward drops intermediate audio and stops
+running extra frames when the display deadline approaches.
 `sound.rs` talks to ALSA with raw PCM ioctls (the image carries no alsa-lib): the handheld's
 codec, or the vc4 HDMI controller, whose IEC 958 subframes — sync preamble, 24 bits of sound,
 status bit and parity in a 32-bit word — the host builds itself.
@@ -81,7 +83,7 @@ the board build of `solhost` into one directory on the board, then run
 `SOLHOST=./solhost sh check-resume.sh --fixtures games-test`.
 
 Copy the entire directory, including `adapters/`. The generated set checks
-all 28 native console IDs plus four adapter configurations under `gb` and
+all 30 native console IDs plus four adapter configurations under `gb` and
 `snes`. Super Game Boy runs once with the built-in adapter and once with a
 synthetic SNES base image. The test checks the state headers and TV preview
 size so both paths must work. It also checks a Sufami Turbo slot B read and
@@ -94,6 +96,8 @@ Run both commands with the same frame count (default 12). The shell script uses
 one uninterrupted run in WebAssembly. At five frames per process, the manual slot
 captures frame 2, the first exit frame 5, the resumed exit frame 10 and the exit
 after loading the manual slot frame 7. A reference mismatch fails the test.
+In reference mode the script sets `SOLHOST_ONE_FRAME=1` with `SOLHOST_FRAMES`, so
+one guest frame runs per refresh regardless of the machine's normal rate.
 
 ```sh
 cargo build --locked --release --target wasm32-unknown-unknown -p solweb

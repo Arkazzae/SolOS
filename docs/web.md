@@ -6,8 +6,10 @@ browser in Svelte. The player adds their own game files. The library and persona
 Two-player NES rooms exchange controller input and temporary machine states through a Rust relay. The app is self-hostable
 ([web/README.md](../web/README.md)).
 
-The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md), [Nintendo 64](n64.md), [GameCube](gamecube.md), [Dreamcast](dreamcast.md), [PlayStation](psx.md), [PlayStation 2](ps2.md), [PSP](psp.md), [Xbox](xbox.md), [Sega Saturn](saturn.md), [PC Engine](pce.md) and
-PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
+The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md), [Nintendo 64](n64.md), [GameCube](gamecube.md), [Dreamcast](dreamcast.md), [PlayStation](psx.md), [PlayStation 2](ps2.md), [PSP](psp.md), [Xbox](xbox.md), [Sega Saturn](saturn.md), [PC Engine and SuperGrafx](pce.md),
+[SG-1000](sms.md), [Atari 2600](a2600.md), [Sega CD](segacd.md), [32X](mars.md),
+[PC Engine CD](pcecd.md), [Neo Geo](neogeo.md), [Atari 7800](a7800.md), [Lynx](lynx.md),
+[WonderSwan](ws.md), [Virtual Boy](vb.md) and PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
 Both Sega diagnostics were also imported through the file picker and played after an offline reload
 in Chromium. Holding Z turned each picture green, and Quick Resume kept that frame at the console’s
 native resolution. See the [SNES guide](snes.md#adapters-and-media) for importing cartridges with firmware.
@@ -102,6 +104,16 @@ Each core is a thin adapter (`src/cores/`) that gives the page the picture a TV 
 | Super Game Boy | 256×224 with border | 8:7 | 59.73 built-in, SNES rate with firmware | stereo, 48 kHz or 32 kHz with firmware | 4 |
 | Mega Drive | 256 or 320 × 224 (240 on a European console), as the game switches | 8:7 at 256, 32:35 at 320 | 59.92, 49.70 in Europe | stereo, 48 kHz | 2 |
 | Master System | 256×192 or 256×224, up to 256×240 on PAL | 8:7 | 59.92 NTSC, 49.70 PAL | stereo output, 48 kHz | 2 |
+| SG-1000 | 256×192 | 8:7 | 59.92 | stereo output, 48 kHz | 2 |
+| Sega CD | 256 or 320 × 224 or 240 | 8:7 or 32:35 | 59.92 NTSC, 49.70 PAL | stereo, 48 kHz | 2 |
+| Sega 32X | 320 × 224 or 240 | 32:35 | 59.92 NTSC, 49.70 PAL | stereo, 48 kHz | 2 |
+| Atari 2600 | 160×192 | adjusted for 4:3 | 60 | stereo output, 48 kHz | 2 |
+| Atari 7800 | 320×240 | square | 59.96 | stereo output, 48 kHz | 2 |
+| Lynx | 160×102 | square | 60 | stereo, 48 kHz | 1 |
+| Neo Geo AES | 320×224 | 14:15 | 59.60 | stereo, 48 kHz | 2 |
+| WonderSwan / Color | 224×144 | square | 75.47 | stereo, 48 kHz | 1 |
+| Virtual Boy | 384×224, left eye | square | 50 | stereo, 48 kHz | 1 |
+| Nintendo DS | 256×384, both screens | square | 59.83 | stereo, 32,768 Hz | 1 + stylus |
 | Game Gear | 160×144 LCD window, full TV picture in Master System mode | square, 8:7 in Master System mode | 59.92 | stereo, 48 kHz | 1 |
 | Game Boy, Game Boy Color | 160×144: four shades in the original's green, or the Color's RGB555 | square | 59.73 | stereo, 48 kHz | 1 |
 | Game Boy Advance | 240×160 | square | 59.73 | stereo, 48 kHz | 1 |
@@ -113,7 +125,7 @@ Each core is a thin adapter (`src/cores/`) that gives the page the picture a TV 
 | Sega Saturn | variable, usually 320 or 352 pixels wide | adjusted for 4:3 | 60 NTSC, 50 PAL | stereo, 44.1 kHz | 2 digital |
 | PlayStation | variable, typically 320×240 | adjusted for 4:3 | 60 | stereo, 44.1 kHz | 2 digital |
 | Nintendo 64 | variable VI output, usually 320×240 | adjusted for 4:3 | 60 NTSC, 50 PAL | stereo, 48 kHz | 4 |
-| PC Engine | variable HuCard display, typically 256×240 | 8:7, 6:7 or 4:7 | 60.05 at 262 lines | stereo, 48 kHz | 4 |
+| PC Engine / CD / SuperGrafx | variable display, typically 256×240 | 8:7, 6:7 or 4:7 | 60.05 at 262 lines | stereo, 48 kHz | 4 |
 | PICO-8 | 128×128, its 32 colours | square | 60 | mono, 22 050 Hz | 4 |
 
 The Game Boy and the Game Boy Color are one core: the cartridge's header says which console it runs on. A

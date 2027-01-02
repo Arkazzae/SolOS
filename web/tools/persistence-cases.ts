@@ -8,6 +8,8 @@ import { pcecd } from './pcecd.ts';
 import { neogeo } from './neogeo.ts';
 import { a7800 } from './a7800.ts';
 import { lynx } from './lynx.ts';
+import { ws } from './ws.ts';
+import { vb } from './vb.ts';
 import { huCard } from './hucard.ts';
 import { checkMbc3Clock } from './rtc.ts';
 import { catalogEntry } from '../src/engine/gamedb.ts';
@@ -209,7 +211,7 @@ async function resumeDiagnostic(
     check(detect('track.iso', rom) === system, system + ' ISO not identified');
     check(detect('bad.iso', rom.subarray(0, rom.length - 1)) === null, 'truncated CD track accepted');
   }
-  if (system === 'neogeo' || system === 'a7800' || system === 'lynx') {
+  if (system === 'neogeo' || system === 'a7800' || system === 'lynx' || system === 'ws' || system === 'vb') {
     check(detect(file, rom.subarray(0, rom.length - 1)) === null, system + ' accepted truncated payload');
   }
   if (system === 'mars') check(detect('game.bin', rom) === 'mars', '32X misidentified as Mega Drive');
@@ -240,6 +242,15 @@ async function resumeDiagnostic(
       ctx.drawImage(shot, -x, -y);
       return ctx.getImageData(0, 0, 1, 1).data;
     };
+    if (system === 'ws') {
+      check(pixel(0, 0)[0]! < 32, 'WonderSwan A did not switch to night');
+      check(detect('test.wsc', rom) === 'ws', 'WonderSwan Color extension not identified');
+    }
+    if (system === 'vb') {
+      const rgb = pixel(192, 112);
+      check(rgb[0]! > 200 && rgb[1]! < 32, 'Virtual Boy A did not change brightness');
+      check(detect('test.vboy', rom) === 'vb', 'Virtual Boy extension not identified');
+    }
     if (system === 'neogeo') {
       const rgb = pixel(160, 112);
       const card = await store.sram(game.id);
@@ -1268,6 +1279,8 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['Neo Geo slot and Quick Resume', () => resumeDiagnostic('neogeo', 'test.NEO', neogeo(), 320, 224)],
     ['Atari 7800 slot and Quick Resume', () => resumeDiagnostic('a7800', 'test.A78', a7800(), 320, 240)],
     ['Atari Lynx slot and Quick Resume', () => resumeDiagnostic('lynx', 'test.LYX', lynx(), 160, 102)],
+    ['WonderSwan slot and Quick Resume', () => resumeDiagnostic('ws', 'test.WS', ws(), 224, 144)],
+    ['Virtual Boy slot and Quick Resume', () => resumeDiagnostic('vb', 'test.VB', vb(), 384, 224)],
     ['PICO-8 cartdata and Quick Resume', () => cartridgeResume('pico8')],
     ['worker retains uncommitted SRAM', uncommittedWorkerSave],
     ['manual save retries failed cartridge persistence', manualRetry],

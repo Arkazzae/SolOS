@@ -1437,6 +1437,8 @@ dependencies = [
  "sms",
  "snes",
  "solui",
+ "vb",
+ "ws",
  "xbox",
  "xbox-gl",
 ]
@@ -1490,6 +1492,8 @@ dependencies = [
  "segacd",
  "sms",
  "snes",
+ "vb",
+ "ws",
  "xbox",
 ]
 
@@ -1714,6 +1718,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b8c0a043c9540bae7c578c88f91dda8bd82e59ae27c21baca69c8b191aaf5a6e"
 
 [[package]]
+name = "vb"
+version = "0.1.0"
+dependencies = [
+ "retro",
+ "savestate",
+]
+
+[[package]]
 name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1900,6 +1912,14 @@ name = "wit-bindgen"
 version = "0.57.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
+
+[[package]]
+name = "ws"
+version = "0.1.0"
+dependencies = [
+ "retro",
+ "savestate",
+]
 
 [[package]]
 name = "xbox"

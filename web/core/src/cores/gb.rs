@@ -6,7 +6,9 @@ use super::{Clock, Core, buttons, rgb555, rgba};
 use crate::pad::*;
 
 pub struct Gb {
-    gb: gb::Gb,
+    // Keep the handheld's inline frame buffers off the wasm stack while
+    // constructing the browser's core (including unoptimized builds).
+    gb: Box<gb::Gb>,
     clock: CartridgeClock,
 }
 
@@ -75,7 +77,7 @@ pub(super) const MAP: [(u32, u8); 8] = [
 impl Gb {
     pub fn new(rom: &[u8]) -> Result<Gb, String> {
         let gb = gb::Gb::new(rom, gb::Model::detect(rom)).map_err(|e| e.to_string())?;
-        Ok(Gb { gb, clock: CartridgeClock::new(gb::has_rtc(rom)) })
+        Ok(Gb { gb: Box::new(gb), clock: CartridgeClock::new(gb::has_rtc(rom)) })
     }
 }
 

@@ -99,3 +99,24 @@ fn rejected_checkpoint_does_not_replace_the_clock_or_apply_a_pending_delta() {
     assert_eq!(clock(), [0; 5]);
     close();
 }
+
+#[test]
+fn gba_rtc_uses_local_time_once_after_resume() {
+    let mut rom = vec![0u8; 0x200];
+    rom[..4].copy_from_slice(&0xeaff_fffeu32.to_le_bytes()); // ARM branch to self
+    rom[0x100..0x108].copy_from_slice(b"SIIRTC_V");
+    assert_eq!(unsafe { open(b"gba".as_ptr(), 3, rom.as_ptr(), rom.len()) }, 0);
+    set_clock(1_700_000_000., 3600);
+    let mut expected = gba::Gba::new(&rom).unwrap();
+    expected.set_clock(1_700_003_600);
+    let raw = output(save_state());
+    assert!(raw == expected.save_state());
+    assert!(output(save_checkpoint()) == raw);
+    restore(&raw, 1_700_100_000.);
+    expected.load_state(&raw).unwrap();
+    expected.set_clock(1_700_096_400);
+    set_clock(1_700_200_000., 0); // periodic saves leave the running clock alone
+    assert!(expected.save_state() != raw);
+    assert!(output(save_state()) == expected.save_state());
+    close();
+}

@@ -110,6 +110,15 @@ impl Skin {
     }
 }
 
+/// Distance attenuation uses the eye-space position and the range and
+/// bias prepared by the guest. The point-size register has three fraction bits.
+fn point_size(params: [f32; 8], eye: Vec4) -> f32 {
+    let [a, b, c, range, _, _, bias, min] = params;
+    let d = dot4(eye, eye).sqrt();
+    let scale = (a + b * d + c * d * d).sqrt().recip() + bias;
+    min + range * scale.max(0.0).min(1.0)
+}
+
 /// The composite already contains the viewport scale. In unskinned draws
 /// it also includes model-view. Keep homogeneous coordinates until clipping.
 pub(super) fn transform(
@@ -123,9 +132,10 @@ pub(super) fn transform(
     let lights = lights::Lighting::new(&r)?;
     let texture = texture::Texgen::new(&r)?;
     let eye_fog = r.get(0x02a4) != 0 && matches!(r.get(0x02a0), 1..=3);
+    let points = (primitive == 1 && r.get(0x0318) != 0).then(|| vector(&r, 0x0a30));
     let skin = Skin::new(
         &r,
-        eye_fog || lights.needs_eye() || texture.needs_eye(),
+        eye_fog || points.is_some() || lights.needs_eye() || texture.needs_eye(),
         lights.needs_normal() || texture.needs_normal(),
     )?;
     let vertices = attributes.iter().map(|input| {
@@ -134,6 +144,7 @@ pub(super) fn transform(
         let (diffuse, specular) = lights.shade(input, eye, normal);
         Vertex {
             position: composite.map(|row| dot4(row, point)),
+            point_size: points.map_or(0.0, |params| point_size(params, eye)),
             diffuse,
             specular,
             fog: fog.fixed(input, eye),

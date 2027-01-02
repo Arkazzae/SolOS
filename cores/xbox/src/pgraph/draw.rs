@@ -29,6 +29,7 @@ mod transparent;
 #[derive(Clone, Copy, Debug)]
 struct Vertex {
     position: Vec4,
+    point_size: f32,
     diffuse: Vec4,
     specular: Vec4,
     fog: f32,
@@ -375,6 +376,7 @@ fn transform(state: &State, attributes: &[[Vec4; 16]]) -> Result<Vec<Vertex>, Er
             let out = xvs::run(&state.program, start, &constants, inputs).map_err(Error::Program)?;
             Ok(Vertex {
                 position: out[output::POSITION],
+                point_size: out[output::POINT_SIZE][0],
                 diffuse: out[output::DIFFUSE],
                 specular: out[output::SPECULAR],
                 fog: fog.factor(out[output::FOG][0]),
@@ -421,7 +423,7 @@ fn assemble(primitive: u32, count: usize) -> Result<Vec<[usize; 3]>, Error> {
                 triangles.push([i + 1, i + 3, i + 2]);
             }
         }
-        _ => return Err(Error::Unsupported("points and lines")),
+        _ => return Err(Error::Unsupported("line primitives")),
     }
     Ok(triangles)
 }
@@ -448,6 +450,9 @@ pub(super) fn draw(
     if let Some(pixels) = device.draw(&pipeline, memory, primitive, &vertices)? {
         return Ok(pixels);
     }
+    if primitive == 1 {
+        return points(&Registers(&state.latch), &pipeline, memory, &vertices);
+    }
     let transparent = pipeline.transparent_strip(memory, primitive, &vertices);
     let mut written = 0;
     for triangle in assemble(primitive, vertices.len())? {
@@ -473,6 +478,45 @@ pub(super) fn draw(
             written += u64::from(fragment(&pipeline, memory, &v, x, y, weights)?);
             Ok::<_, Error>(())
         })?;
+    }
+    Ok(written)
+}
+
+/// A point covers a screen-aligned square independent of polygon culling.
+/// With point sprites, only T3 gets coordinates local to the square.
+fn points(
+    r: &Registers, p: &Pipeline, memory: &mut Memory, vertices: &[Vertex],
+) -> Result<u64, Error> {
+    let variable = r.get(0x0318) != 0;
+    let sprite = r.get(0x031c) != 0;
+    let uniform = (r.get(0x043c) & 0x1ff) as f32 / 8.0;
+    let mut written = 0;
+    for mut v in vertices.iter().copied() {
+        let [cx, cy, _, w] = v.position;
+        if w == 0.0 || !v.position.iter().all(|n| n.is_finite()) {
+            continue;
+        }
+        let size = if variable { v.point_size } else { uniform };
+        let size = size.max(1.0).min(63.875);
+        let left = cx - size * 0.5;
+        let top = cy - size * 0.5;
+        // Include pixel centres on the top and left edges only. Clip the
+        // loop bounds, but keep the original origin for sprite coordinates.
+        let edge = |coord: f32| (coord - 0.5).ceil() as i32;
+        let x0 = edge(left).max(p.bounds.left);
+        let y0 = edge(top).max(p.bounds.top);
+        let x1 = edge(left + size).min(p.bounds.right);
+        let y1 = edge(top + size).min(p.bounds.bottom);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                if sprite {
+                    let s = (x as f32 + 0.5 - left) / size;
+                    let t = (y as f32 + 0.5 - top) / size;
+                    v.textures[3] = [s, t, 1.0, 1.0];
+                }
+                written += u64::from(fragment(p, memory, &[&v; 3], x, y, [1.0, 0.0, 0.0])?);
+            }
+        }
     }
     Ok(written)
 }

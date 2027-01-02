@@ -33,6 +33,26 @@ fn one(state: &State, input: [Vec4; 16]) -> Vertex {
 }
 
 #[test]
+fn fixed_points_use_eye_distance_and_clip_as_independent_vertices() {
+    let mut s = init();
+    put(&mut s, 0x0480, ID.as_flattened());
+    s.latch.insert(0x0318, 1);
+    s.latch.insert(0x1d78, 1);
+    put(&mut s, 0x0394, &[0.0, 10.0]);
+    put(&mut s, 0x0a30, &[0.0, 0.0, 1.0, 5.0, 5.0, 5.0, 0.0, 1.0]);
+    let points = [
+        input([0.0, 0.0, 0.0, 1.0]),
+        input([0.0, 0.0, -1.0, 1.0]),
+        input([2.0, 2.0, 4.0, 1.0]),
+    ];
+    let (primitive, v) = transform(&s, 1, &points).unwrap();
+    assert_eq!(primitive, 1);
+    assert_eq!(v.len(), 2);
+    assert_eq!(v[0].point_size, 6.0);
+    assert_eq!(v[1].point_size, 2.0);
+}
+
+#[test]
 fn composite_has_viewport_scale_but_bias_follows_perspective_division() {
     let mut s = init();
     let mut composite = ID;

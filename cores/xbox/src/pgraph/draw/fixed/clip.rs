@@ -34,6 +34,7 @@ impl Plane {
         }
         Vertex {
             position,
+            point_size: inside.point_size,
             diffuse: mix(inside.diffuse, outside.diffuse),
             specular: mix(inside.specular, outside.specular),
             fog: inside.fog + t * (outside.fog - inside.fog),
@@ -65,6 +66,9 @@ fn clip(primitive: u32, vertices: Vec<Vertex>, planes: &[Plane]) -> Result<(u32,
     let inside = |v: &Vertex| planes.iter().all(|p| p.distance(v) >= 0.0);
     if vertices.iter().all(inside) {
         return Ok((primitive, vertices));
+    }
+    if primitive == 1 {
+        return Ok((primitive, vertices.into_iter().filter(inside).collect()));
     }
     let indices = assemble(primitive, vertices.len())?;
     let mut list = Vec::new();

@@ -281,9 +281,35 @@ fn texture_rig(texels: [u32; 4]) -> Rig {
 }
 
 #[test]
+fn point_sprites_replace_t3_and_clip_without_stretching() {
+    let texels = [0xffff_0000, 0xff00_ff00, 0xff00_00ff, 0xffff_ffff];
+    let mut rig = texture_rig(texels);
+    rig.send(0x1b0c, 0);
+    rig.send(0x1bc0, 0);
+    rig.send(0x1bc4, 0x0111_0622); // 2x2 swizzled ARGB, DMA B
+    rig.send(0x1bc8, 0x0001_0303);
+    rig.send(0x1bcc, 1 << 30);
+    rig.send(0x1bd4, 0x0101_0000);
+    rig.send(0x1e70, 1 << 15);
+    rig.send(0x0ac0, 0x0b04_0000);
+    rig.send(0x0260, 0x1b14_0000);
+    rig.send(0x031c, 1);
+    rig.send(0x043c, 4 * 8);
+    rig.send(0x0308, 1); // Polygon culling does not apply.
+    rig.send(0x039c, 0x0408);
+    let point = [1.0, 2.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+    let effect = rig.draw(1, &[point], &[u32::MAX]).unwrap();
+    assert_eq!(effect, Effect::Draw { primitive: 1, vertices: 1, pixels: 12 });
+    for (x, y, i) in [(0, 1, 0), (1, 1, 1), (0, 2, 2), (2, 3, 3)] {
+        assert_eq!(rig.pixel(x, y), texels[i]);
+    }
+    assert_eq!(rig.pixel(3, 2), 0xff00_0000);
+}
+
+#[test]
 fn projected_shadow_map_compares_depth_after_dividing_by_q() {
-    // The white texels straddle the reference, with one exactly equal.
-    // A nonzero stencil byte must not make the first depth greater than 42.
+    // The depths straddle the reference, with one exactly equal. A nonzero
+    // stencil byte must not make the first depth greater than 42.
     let mut rig = texture_rig([42 << 8 | 255, 43 << 8, 41 << 8, 44 << 8]);
     rig.send(0x1b04, 0x0001_2e22); // linear X8Y24, DMA B
     rig.send(0x1e70, 2); // PROJECT3D
@@ -392,7 +418,7 @@ fn what_is_not_modelled_stops_the_draw_instead_of_drawing_it_wrong() {
     let mut rig = Rig::new(0xff00_0000);
     assert_eq!(
         rig.draw(2, &quad(0.0, 0.0, 4.0, 4.0, 0.0), &[0xffff_ffff; 4]),
-        Err(Error::Unsupported("points and lines"))
+        Err(Error::Unsupported("line primitives"))
     );
 }
 

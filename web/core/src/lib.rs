@@ -233,12 +233,12 @@ pub extern "C" fn run_frame(pad1: u32, pad2: u32, pad3: u32, pad4: u32) {
     with(|m| m.core.run_frame([pad1, pad2, pad3, pad4]))
 }
 
-/// A touch in the DS's lower screen (256 × 192). An out-of-bounds
+/// A touch on the lower screen. Each core checks its own bounds. An invalid
 /// position, including (-1, -1), lifts the stylus.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn stylus(x: i32, y: i32) {
-    let inside = (0..nds::WIDTH as i32).contains(&x) && (0..nds::HEIGHT as i32).contains(&y);
-    with(|m| m.core.stylus(inside.then_some((x as u16, y as u16))));
+    let at = u16::try_from(x).ok().zip(u16::try_from(y).ok());
+    with(|m| m.core.stylus(at));
 }
 
 /// Zero while the machine is healthy, otherwise the length of the UTF-8

@@ -135,6 +135,7 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/lynx.webp", "image/webp", include_bytes!("../web/img/lynx.webp")),
     ("/img/ws.webp", "image/webp", include_bytes!("../web/img/ws.webp")),
     ("/img/vb.webp", "image/webp", include_bytes!("../web/img/vb.webp")),
+    ("/img/n3ds.webp", "image/webp", include_bytes!("../web/img/n3ds.webp")),
     ("/img/pico8.webp", "image/webp", include_bytes!("../web/img/pico8.webp")),
 ];
 

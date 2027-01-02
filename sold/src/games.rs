@@ -29,7 +29,7 @@ pub fn mounted_root() -> Result<PathBuf, String> {
 /// A PICO-8 cartridge has two extensions, .p8.png (a plain .png is none). A
 /// console's own extension is first: the Game Boys read each other's files,
 /// and an upload goes to the console it is the first of (web.rs).
-pub const CONSOLES: [(&str, &[&str], &[&str]); 30] = [
+pub const CONSOLES: [(&str, &[&str], &[&str]); 31] = [
     ("nes", &["nes", "famicom"], &["nes"]),
     ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "megadrive", "genesis"], &["md", "gen", "smd", "bin"]),
@@ -59,6 +59,7 @@ pub const CONSOLES: [(&str, &[&str], &[&str]); 30] = [
     ("lynx", &["lynx", "atarilynx", "atari-lynx"], &["lyx", "o"]),
     ("ws", &["ws", "wsc", "wonderswan", "wonderswancolor"], &["ws", "wsc"]),
     ("vb", &["vb", "virtualboy", "virtual-boy"], &["vb", "vboy"]),
+    ("n3ds", &["n3ds", "3ds", "nintendo3ds"], &["3dsx"]),
     ("pico8", &["pico8", "pico-8", "p8"], &["p8.png", "p8"]),
 ];
 
@@ -122,6 +123,7 @@ const NAMES: [(&str, &str); CONSOLES.len()] = [
     ("lynx", "Atari Lynx"),
     ("ws", "WonderSwan"),
     ("vb", "Virtual Boy"),
+    ("n3ds", "Nintendo 3DS"),
     ("pico8", "PICO-8"),
 ];
 
@@ -382,7 +384,7 @@ mod tests {
         let dirs = fs::read_dir(&games).unwrap().flatten().filter(|e| e.path().is_dir());
         let mut dirs: Vec<String> = dirs.map(|e| e.file_name().into_string().unwrap()).collect();
         dirs.sort();
-        assert_eq!(dirs, ["a2600", "a7800", "dc", "gamecube", "gb", "gba", "gbc", "gg", "lynx", "mars", "megadrive", "n64", "nds", "neogeo", "nes", "pce", "pcecd", "pico8", "ps2", "psp", "psx", "saturn", "segacd", "sg1000", "sgx", "sms", "snes", "vb", "ws", "xbox"]);
+        assert_eq!(dirs, ["a2600", "a7800", "dc", "gamecube", "gb", "gba", "gbc", "gg", "lynx", "mars", "megadrive", "n3ds", "n64", "nds", "neogeo", "nes", "pce", "pcecd", "pico8", "ps2", "psp", "psx", "saturn", "segacd", "sg1000", "sgx", "sms", "snes", "vb", "ws", "xbox"]);
         let guide = fs::read_to_string(games.join(GUIDE)).unwrap();
         assert!(guide.contains("\n  nds       Nintendo DS           .nds .srl\n"), "{guide}");
         assert!(guide.contains("\n  psp       PlayStation Portable  .iso\n"), "{guide}");

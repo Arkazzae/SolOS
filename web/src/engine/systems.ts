@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'sg1000' | 'sgx' | 'a2600' | 'segacd' | 'mars' | 'pcecd' | 'neogeo' | 'a7800' | 'lynx' | 'ws' | 'vb' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'sg1000' | 'sgx' | 'a2600' | 'segacd' | 'mars' | 'pcecd' | 'neogeo' | 'a7800' | 'lynx' | 'ws' | 'vb' | 'n3ds' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -158,6 +158,10 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     id: 'vb', short: 'VB', name: 'Virtual Boy', full: 'Nintendo Virtual Boy', extensions: ['vb', 'vboy'], players: 1,
     buttons: [[Pad.south, 'A'], [Pad.east, 'B'], [Pad.l1, 'L'], [Pad.r1, 'R'], [Pad.north, '↑ R'], [Pad.west, '← R'], [Pad.r2, '→ R'], [Pad.l2, '↓ R'], [Pad.start, 'Start'], [Pad.select, 'Select']],
   },
+  n3ds: {
+    id: 'n3ds', short: '3DS', name: 'Nintendo 3DS', full: 'Nintendo 3DS', extensions: ['3dsx'], players: 1,
+    buttons: [...NINTENDO, [Pad.north, 'X'], [Pad.west, 'Y'], [Pad.l1, 'L'], [Pad.r1, 'R']],
+  },
   pico8: {
     id: 'pico8', short: 'PICO-8', name: 'PICO-8', full: 'PICO-8', extensions: ['p8.png', 'p8'], players: 4,
     buttons: [[Pad.south, 'O'], [Pad.east, 'X'], [Pad.start, 'Pause']],
@@ -165,7 +169,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'sg1000', 'sgx', 'a2600', 'segacd', 'mars', 'pcecd', 'neogeo', 'a7800', 'lynx', 'ws', 'vb', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'sg1000', 'sgx', 'a2600', 'segacd', 'mars', 'pcecd', 'neogeo', 'a7800', 'lynx', 'ws', 'vb', 'n3ds', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
@@ -310,6 +314,24 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
     if (rom.length < 1024 || rom.length > 0x1000000 || (rom.length & (rom.length - 1))) return null;
     const reset = rom.subarray(-16);
     return reset.every(b => b === 0) || reset.every(b => b === 255) ? null : 'vb';
+  }
+  if (ext === '3dsx') {
+    if (rom.length < 32 || !matchAt(rom, 0, '3DSX')) return null;
+    const h = new DataView(rom.buffer, rom.byteOffset, 32);
+    const header = h.getUint16(4, true);
+    const reloc = h.getUint16(6, true);
+    const code = h.getUint32(16, true);
+    const ro = h.getUint32(20, true);
+    const data = h.getUint32(24, true);
+    const bss = h.getUint32(28, true);
+    if (header < 32 || reloc < 8 || reloc % 4 || h.getUint32(8, true) || h.getUint32(12, true) ||
+        code < 4 || data < bss || [code, ro, data].reduce((n, size) => n + Math.ceil(size / 4096), 0) > 0x3f00) return null;
+    // Each relocation header records how many four-byte entries follow the segments.
+    let used = header + 3 * reloc + code + ro + data - bss;
+    if (used > rom.length) return null;
+    const tables = new DataView(rom.buffer, rom.byteOffset + header, 3 * reloc);
+    for (let at = 0; at < tables.byteLength; at += 4) used += tables.getUint32(at, true) * 4;
+    return used <= rom.length ? 'n3ds' : null;
   }
   if (ext === 'sg') return rom.length > 0 && rom.length <= 48 * 1024 ? 'sg1000' : null;
   if (ext === 'a26') return [2048, 4096, 8192, 16384, 32768].includes(rom.length) ? 'a2600' : null;

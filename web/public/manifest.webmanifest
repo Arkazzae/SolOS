@@ -21,7 +21,7 @@
     {
       "action": "./",
       "accept": {
-        "application/octet-stream": [".nes", ".gb", ".gbc", ".sgb", ".cgb", ".gba", ".nds", ".srl", ".md", ".gen", ".smd", ".sms", ".gg", ".sg", ".sgx", ".a26", ".scd", ".32x", ".pcecd", ".neo", ".a78", ".lyx", ".ws", ".wsc", ".vboy", ".p8"]
+        "application/octet-stream": [".nes", ".gb", ".gbc", ".sgb", ".cgb", ".gba", ".nds", ".srl", ".md", ".gen", ".smd", ".sms", ".gg", ".sg", ".sgx", ".a26", ".scd", ".32x", ".pcecd", ".neo", ".a78", ".lyx", ".ws", ".wsc", ".vboy", ".3dsx", ".p8"]
       }
     }
   ],

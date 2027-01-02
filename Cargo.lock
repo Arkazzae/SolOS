@@ -862,6 +862,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "n3ds"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "nds",
+ "retro",
+ "savestate",
+]
+
+[[package]]
 name = "n64"
 version = "0.1.0"
 dependencies = [
@@ -1421,6 +1431,7 @@ dependencies = [
  "lynx",
  "mars",
  "md",
+ "n3ds",
  "n64",
  "nds",
  "neogeo",
@@ -1478,6 +1489,7 @@ dependencies = [
  "lynx",
  "mars",
  "md",
+ "n3ds",
  "n64",
  "nds",
  "neogeo",

@@ -92,6 +92,7 @@ pub fn extensions(sys: &str) -> Option<&'static [&'static str]> {
         "lynx" => &["lyx", "o"],
         "ws" => &["ws", "wsc"],
         "vb" => &["vb", "vboy"],
+        "n3ds" => &["3dsx"],
         "pce" => &["pce"],
         // One core for both, which goes by the cartridge's header.
         "gb" => &["gb", "sgb", "gbc"],

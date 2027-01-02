@@ -154,7 +154,7 @@ export class Machine {
       result = this.pass(encode.encode(system), (s, sLen) => this.pass(rom, (r, rLen) => this.x.open(s, sLen, r, rLen)));
     }
     if (result !== 0) throw new Error(this.outText());
-    this.ds = system === 'nds';
+    this.ds = system === 'nds' || system === 'n3ds';
   }
 
   close(): void {
@@ -163,7 +163,7 @@ export class Machine {
     this.ds = false;
   }
 
-  /** Coordinates on the DS lower screen, or (-1, -1) to lift the pen. */
+  /** Coordinates on the DS or 3DS lower screen, or (-1, -1) to lift the pen. */
   stylus(x: number, y: number): void {
     if (this.ds) this.x.stylus(x, y);
   }

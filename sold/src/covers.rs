@@ -62,6 +62,7 @@ const SYSTEMS: &[(&str, &str)] = &[
     ("lynx", "Atari - Lynx"),
     ("ws", "Bandai - WonderSwan"),
     ("vb", "Nintendo - Virtual Boy"),
+    ("n3ds", "Nintendo - Nintendo 3DS"),
     ("pce", "NEC - PC Engine - TurboGrafx 16"),
     ("saturn", "Sega - Saturn"),
 ];

@@ -45,7 +45,7 @@ const fn system(
 }
 
 /// The consoles the game host runs (host/src/core.rs CONSOLES), in their order.
-pub static SYSTEMS: [System; 30] = [
+pub static SYSTEMS: [System; 31] = [
     system("nes", "NES", "NES", "Ośmiobitowy Pionier", "Tu wszystko się zaczęło.", 0x964944, (256, 240), 288.0),
     system("snes", "SNES", "SNES", "Król 16 Bitów", "Złota era kartridży.", 0x715293, (256, 224), 152.0),
     system("md", "Mega Drive", "MD", "Błękitna Błyskawica", "Szybkość ponad wszystko.", 0x116b98, (320, 224), 288.0),
@@ -148,6 +148,11 @@ pub static SYSTEMS: [System; 30] = [
         tables: false,
         ..system("vb", "Virtual Boy", "VB", "Czerwony obraz", "Obraz z lewego wyświetlacza Virtual Boy.", 0xaf322b, (384, 224), 216.0)
     },
+    System {
+        partial: true,
+        tables: false,
+        ..system("n3ds", "Nintendo 3DS", "3DS", "Dwa ekrany 3DS", "Programy homebrew w formacie 3DSX.", 0x8a3853, (400, 480), 216.0)
+    },
     // A cartridge's picture is its box: 160x205.
     System {
         tables: false,
@@ -166,7 +171,7 @@ pub fn supports_states(sys: &str) -> bool {
 
 /// Each console's mark, the chip on its covers (solui's marks: its logo in one colour, white, cut down to what
 /// reads that small): the size it is drawn at, its file twice that.
-const MARKS: [(&str, (u16, u16)); 30] = [
+const MARKS: [(&str, (u16, u16)); 31] = [
     ("nes", (83, 20)),
     ("snes", (83, 14)),
     ("md", (81, 18)),
@@ -196,6 +201,7 @@ const MARKS: [(&str, (u16, u16)); 30] = [
     ("lynx", (80, 20)),
     ("ws", (80, 20)),
     ("vb", (80, 20)),
+    ("n3ds", (80, 20)),
     ("pico8", (78, 14)),
 ];
 

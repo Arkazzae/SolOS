@@ -10,6 +10,7 @@ import { a7800 } from './a7800.ts';
 import { lynx } from './lynx.ts';
 import { ws } from './ws.ts';
 import { vb } from './vb.ts';
+import { n3ds } from './n3ds.ts';
 import { huCard } from './hucard.ts';
 import { checkMbc3Clock } from './rtc.ts';
 import { catalogEntry } from '../src/engine/gamedb.ts';
@@ -214,6 +215,14 @@ async function resumeDiagnostic(
   if (system === 'neogeo' || system === 'a7800' || system === 'lynx' || system === 'ws' || system === 'vb') {
     check(detect(file, rom.subarray(0, rom.length - 1)) === null, system + ' accepted truncated payload');
   }
+  if (system === 'n3ds') {
+    check(!detect(file, rom.subarray(0, 32)), '3DSX accepted a missing relocation table');
+    check(touchPoint(200, 239, 400, 480, system) === null, '3DS upper screen accepted touch');
+    check(touchPoint(39, 240, 400, 480, system) === null, '3DS left border accepted touch');
+    check(touchPoint(360, 240, 400, 480, system) === null, '3DS right border accepted touch');
+    check(touchPoint(40, 240, 400, 480, system)?.join() === '0,0', '3DS lower screen origin');
+    check(touchPoint(719, 959, 800, 960, system)?.join() === '319,239', '3DS scaled lower corner');
+  }
   if (system === 'mars') check(detect('game.bin', rom) === 'mars', '32X misidentified as Mega Drive');
   const { game } = await store.add(new File([rom], file));
   check(game.system === system, system + ' imported on the wrong shelf');
@@ -223,6 +232,16 @@ async function resumeDiagnostic(
     try {
       await drive(first.session, 200);
       check(await first.session.saveSlot(), system + ' could not save a slot');
+      if (system === 'n3ds') {
+        // Hold the stylus near the bottom right, past both DS limits.
+        const { canvas } = first;
+        canvas.style.cssText = 'width: 400px; height: 480px';
+        canvas.setPointerCapture = () => {};
+        const box = canvas.getBoundingClientRect();
+        canvas.dispatchEvent(new PointerEvent('pointerdown', {
+          pointerId: 7, clientX: box.left + 350, clientY: box.top + 470,
+        }));
+      }
       await drive(first.session, 200, system === 'pcecd' ? Pad.start : Pad.south);
       check(await first.session.leave() && !first.said.failed.length, system + ' failed on exit');
     } finally {
@@ -242,6 +261,11 @@ async function resumeDiagnostic(
       ctx.drawImage(shot, -x, -y);
       return ctx.getImageData(0, 0, 1, 1).data;
     };
+    if (system === 'n3ds') {
+      const touch = pixel(40, 240);
+      check(touch[0]! > 200 && touch[1]! > 200 && touch[2]! < 32, '3DS touch did not reach lower screen');
+      check(pixel(0, 0)[0]! > 200, '3DS B button did not switch the upper screen');
+    }
     if (system === 'ws') {
       check(pixel(0, 0)[0]! < 32, 'WonderSwan A did not switch to night');
       check(detect('test.wsc', rom) === 'ws', 'WonderSwan Color extension not identified');
@@ -1281,6 +1305,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['Atari Lynx slot and Quick Resume', () => resumeDiagnostic('lynx', 'test.LYX', lynx(), 160, 102)],
     ['WonderSwan slot and Quick Resume', () => resumeDiagnostic('ws', 'test.WS', ws(), 224, 144)],
     ['Virtual Boy slot and Quick Resume', () => resumeDiagnostic('vb', 'test.VB', vb(), 384, 224)],
+    ['Nintendo 3DS slot and Quick Resume', () => resumeDiagnostic('n3ds', 'test.3DSX', n3ds(), 400, 480)],
     ['PICO-8 cartdata and Quick Resume', () => cartridgeResume('pico8')],
     ['worker retains uncommitted SRAM', uncommittedWorkerSave],
     ['manual save retries failed cartridge persistence', manualRetry],

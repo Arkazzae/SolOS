@@ -42,6 +42,7 @@ a7800 = { path = "../cores/a7800" }
 lynx = { path = "../cores/lynx" }
 ws = { path = "../cores/ws" }
 vb = { path = "../cores/vb" }
+n3ds = { path = "../cores/n3ds" }
 a2600 = { path = "../cores/a2600" }
 pce = { path = "../cores/pce" }
 pico8 = { path = "../cores/pico8" }

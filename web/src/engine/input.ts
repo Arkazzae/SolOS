@@ -110,7 +110,8 @@ export class Input {
   }
 
   private get usesTriggers(): boolean {
-    return this.system === 'nds' || this.system === 'vb' || this.system === 'n64' || this.system === 'ps1' || this.system === 'saturn' || this.analogPad;
+    return this.system === 'nds' || this.system === 'n3ds' || this.system === 'vb'
+      || this.system === 'n64' || this.system === 'ps1' || this.system === 'saturn' || this.analogPad;
   }
 
   private cKeys = 0;

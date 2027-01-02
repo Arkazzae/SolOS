@@ -93,6 +93,8 @@ const CONSOLES = [
     epic: 'Dwa zestawy kierunków', tagline: 'Kartridże WonderSwan i WonderSwan Color.', hue: '#485c89', mark: [80, 20], res: [224, 144], tile: 216, status: 'active', partial: true, tables: false },
   { id: 'vb', folders: ['vb', 'virtualboy', 'virtual-boy'], exts: ['vb', 'vboy'], name: 'Virtual Boy', short: 'VB',
     epic: 'Czerwony obraz', tagline: 'Obraz z lewego wyświetlacza Virtual Boy.', hue: '#af322b', mark: [80, 20], res: [384, 224], tile: 216, status: 'active', partial: true, tables: false },
+  { id: 'n3ds', folders: ['n3ds', '3ds', 'nintendo3ds'], exts: ['3dsx'], name: 'Nintendo 3DS', short: '3DS',
+    epic: 'Dwa ekrany 3DS', tagline: 'Programy homebrew w formacie 3DSX.', hue: '#8a3853', mark: [80, 20], res: [400, 480], tile: 216, status: 'active', partial: true, tables: false },
   { id: 'pico8', folders: ['pico8', 'pico-8', 'p8'], exts: ['p8.png', 'p8'], name: 'PICO-8', short: 'P8',
     epic: 'Fantazyjna Konsola', tagline: '128 na 128 pikseli i szesnaście kolorów.', hue: '#8f4869', mark: [78, 14], res: [128, 128], tile: 276, status: 'active', tables: false },
 ];

@@ -9,7 +9,7 @@ Two-player NES rooms exchange controller input and temporary machine states thro
 The browser plays NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, [Nintendo DS](nds.md), [Nintendo 64](n64.md), [GameCube](gamecube.md), [Dreamcast](dreamcast.md), [PlayStation](psx.md), [PlayStation 2](ps2.md), [PSP](psp.md), [Xbox](xbox.md), [Sega Saturn](saturn.md), [PC Engine and SuperGrafx](pce.md),
 [SG-1000](sms.md), [Atari 2600](a2600.md), [Sega CD](segacd.md), [32X](mars.md),
 [PC Engine CD](pcecd.md), [Neo Geo](neogeo.md), [Atari 7800](a7800.md), [Lynx](lynx.md),
-[WonderSwan](ws.md), [Virtual Boy](vb.md) and PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
+[WonderSwan](ws.md), [Virtual Boy](vb.md), [Nintendo 3DS](n3ds.md) and PICO-8. The Master System and Game Gear checks cover cartridge import, rendering, SRAM and Quick Resume.
 Both Sega diagnostics were also imported through the file picker and played after an offline reload
 in Chromium. Holding Z turned each picture green, and Quick Resume kept that frame at the console’s
 native resolution. See the [SNES guide](snes.md#adapters-and-media) for importing cartridges with firmware.
@@ -113,6 +113,7 @@ Each core is a thin adapter (`src/cores/`) that gives the page the picture a TV 
 | Neo Geo AES | 320×224 | 14:15 | 59.60 | stereo, 48 kHz | 2 |
 | WonderSwan / Color | 224×144 | square | 75.47 | stereo, 48 kHz | 1 |
 | Virtual Boy | 384×224, left eye | square | 50 | stereo, 48 kHz | 1 |
+| Nintendo 3DS (homebrew) | 400×480, 320×240 lower screen | square | 60 target | stereo, 48 kHz | 1 + stylus |
 | Nintendo DS | 256×384, both screens | square | 59.83 | stereo, 32,768 Hz | 1 + stylus |
 | Game Gear | 160×144 LCD window, full TV picture in Master System mode | square, 8:7 in Master System mode | 59.92 | stereo, 48 kHz | 1 |
 | Game Boy, Game Boy Color | 160×144: four shades in the original's green, or the Color's RGB555 | square | 59.73 | stereo, 48 kHz | 1 |

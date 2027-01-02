@@ -5,6 +5,7 @@
    messages by how they start, as some end in a file's name or an error. */
 
 const EN_WEB = {
+  'Przytrzymaj LT i użyj krzyżaka, aby poruszać rysikiem. RT dotyka dolnego ekranu.': 'Hold LT and move the D-pad to steer the stylus. Press RT to touch the lower screen.',
   'Ostatnia Sega': 'The Last Sega',
   'Gry z automatów w Twoim salonie.': 'Arcade games in your living room.',
   'Wgraj kartę (.vmu), stan lub Quick Resume': 'Upload a VMU (.vmu), save state or Quick Resume',

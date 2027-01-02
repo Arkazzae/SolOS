@@ -16,6 +16,9 @@ the display, speaks to it over a control socket and carries the pad across as `p
 and draws a cursor on the lower one. Move it with either stick or LT and the D-pad. RT touches
 the screen. Images over 128 MiB use a read-only file mapping.
 
+[Nintendo 3DS](n3ds.md) runs plain `.3dsx` homebrew from `games/n3ds`.
+Hold LT and use the D-pad to steer the stylus, then press RT to touch the lower screen.
+
 [PlayStation Portable](psp.md) reads uncompressed UMD images from `games/psp`.
 [PlayStation 2](ps2.md) reads ELF, ISO and CHD files from `games/ps2`.
 [Original Xbox](xbox.md) reads XBE, ISO and XISO files from `games/xbox`.
@@ -83,7 +86,7 @@ the board build of `solhost` into one directory on the board, then run
 `SOLHOST=./solhost sh check-resume.sh --fixtures games-test`.
 
 Copy the entire directory, including `adapters/`. The generated set checks
-all 30 native console IDs plus four adapter configurations under `gb` and
+all 31 native console IDs plus four adapter configurations under `gb` and
 `snes`. Super Game Boy runs once with the built-in adapter and once with a
 synthetic SNES base image. The test checks the state headers and TV preview
 size so both paths must work. It also checks a Sufami Turbo slot B read and

@@ -202,7 +202,7 @@ export class Session {
     };
     if (!session.room) every(SRAM_EVERY, () => void session.keep(false));
     if (!session.room && session.quickResume) every(RESUME_EVERY, () => void session.keep(true));
-    if (game.system === 'nds') session.stylus = new Stylus(canvas);
+    if (game.system === 'nds' || game.system === 'n3ds') session.stylus = new Stylus(canvas, game.system);
     input.system = game.system;
     input.keyboard = true;
     return session;

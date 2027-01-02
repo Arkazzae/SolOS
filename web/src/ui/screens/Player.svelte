@@ -42,6 +42,7 @@
 
   let { game }: { game: Game } = $props();
   const system = $derived(SYSTEMS[game.system]);
+  const touchscreen = $derived(system.id === 'nds' || system.id === 'n3ds');
 
   let root: HTMLElement | undefined = $state();
   let canvas: HTMLCanvasElement | undefined = $state();
@@ -284,8 +285,8 @@
       case 'load': return status.slot ? t.loadStateLine : t.noState;
       case 'restart': return t.restartLine;
       case 'shader': return t.shaderLine;
-      case 'back': return system.id === 'nds' ? t.dsHelp : '';
-      case 'speed': return system.id === 'nds' ? t.dsSpeed : t.speedLine;
+      case 'back': return touchscreen ? t.dsHelp : '';
+      case 'speed': return touchscreen ? t.dsSpeed : t.speedLine;
       case 'perf': return t.perfLine;
       case 'fullscreen': return t.fullscreenLine;
       case 'exit': return t.exitLine;
@@ -311,7 +312,7 @@
 
 <section class="player" class:idle={idle && !menu} class:is-menu={menu} role="application" aria-label={game.name}
   bind:this={root} use:layer={handle} onpointermove={() => (idle = false)}>
-  <canvas class="screen" class:touchscreen={system.id === 'nds'} bind:this={canvas}></canvas>
+  <canvas class="screen" class:touchscreen bind:this={canvas}></canvas>
   {#if online.room && online.room.phase !== 'playing' && !menu}
     <div class="room-overlay" role="dialog" aria-modal="true" aria-label={t.onlinePlay} bind:this={overlay} use:layer={roomAction}><b role="status">{roomStatus(online.room)}</b>
       {#if online.room.code}<span>{t.roomCode} · {online.room.code} · P{online.room.seat + 1}</span>{/if}

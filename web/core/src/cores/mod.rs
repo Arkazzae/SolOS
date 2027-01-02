@@ -48,7 +48,7 @@ pub trait Core {
     fn run_frame(&mut self, pads: [u32; 4]);
     /// Second stick and trigger travel for analog controllers.
     fn pad_axes(&mut self, _players: u32, _axes: [u32; 4]) {}
-    /// Touch coordinates relative to the DS's lower screen, or a release.
+    /// Touch coordinates relative to the lower screen, or a release.
     fn stylus(&mut self, _at: Option<(u16, u16)>) {}
     /// The guest stopped, or the cartridge could not accept its save.
     fn fault(&self) -> Option<String> {
@@ -99,6 +99,7 @@ pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, Strin
         "lynx" => Box::new(standard::Console(Box::new(lynx::Lynx::new(rom)?))),
         "ws" => Box::new(standard::Console(Box::new(ws::WonderSwan::new(rom)?))),
         "vb" => Box::new(standard::Console(Box::new(vb::VirtualBoy::new(rom)?))),
+        "n3ds" => Box::new(standard::Console(Box::new(n3ds::ThreeDs::new(rom)?))),
         "a2600" => Box::new(atari::Atari::new(rom)?),
         "sg1000" => Box::new(sms::Sms::new(rom, ::sms::System::Sg1000)?),
         "sgx" => Box::new(pce::Pce::new_sgx(rom)?),
@@ -178,7 +179,7 @@ mod tests {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "sgx", "segacd", "mars", "pcecd", "neogeo", "a7800", "lynx", "ws", "vb", "a2600", "pico8"] {
+        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "sgx", "segacd", "mars", "pcecd", "neogeo", "a7800", "lynx", "ws", "vb", "n3ds", "a2600", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

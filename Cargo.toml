@@ -11,6 +11,7 @@ members = [
     "cores/lynx",
     "cores/ws",
     "cores/vb",
+    "cores/n3ds",
     "cores/a2600",
     "cores/dreamcast",
     "cores/gamecube",

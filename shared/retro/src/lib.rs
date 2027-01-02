@@ -41,5 +41,6 @@ pub trait Machine {
     fn load_sram(&mut self, _data: &[u8]) -> Result<(), String> {
         Err("this machine has no battery save".into())
     }
+    /// Coordinates relative to the touch panel. Treat out-of-bounds points as a release.
     fn stylus(&mut self, _at: Option<(u16, u16)>) {}
 }

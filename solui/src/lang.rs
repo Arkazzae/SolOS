@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 882] = [
+pub static EN: [(&str, &str); 885] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -102,6 +102,7 @@ pub static EN: [(&str, &str); 882] = [
     ("Dopóki dysk jest w komputerze, konsola nie widzi gier.", "While the drive is on the computer, the console does not see the games."),
     ("Drugi jest kopią w zapisach gry", "The other is a copy in the game’s saves"),
     ("Drugi koniec do komputera. Pojawi się dysk SOL.", "The other end into the computer. The SOL drive shows up."),
+    ("Dwa ekrany 3DS", "Dual screens"),
     ("Dwa ekrany, rysik i dotyk.", "Two screens, a stylus and touch controls."),
     ("Dwa procesory", "Twin Processors"),
     ("Dwa procesory SH-2", "Twin SH-2 processors"),
@@ -468,6 +469,7 @@ pub static EN: [(&str, &str); 882] = [
     ("Profil: {0}", "Profile: {0}"),
     ("Profile", "Profiles"),
     ("Programy BLL z nagłówkiem BS93.", "BLL homebrew with a BS93 header."),
+    ("Programy homebrew w formacie 3DSX.", "Homebrew programs in 3DSX format."),
     ("Proporcje", "Aspect ratio"),
     ("Przed wyjściem zapisz grę w jej menu.", "Save in the game’s own menu before you quit."),
     ("Przeglądaj", "Browse"),
@@ -490,6 +492,7 @@ pub static EN: [(&str, &str); 882] = [
     ("Przygodowa", "Adventure"),
     ("Przygodowa akcji", "Action adventure"),
     ("Przyspieszenie", "Fast forward"),
+    ("Przytrzymaj LT i użyj krzyżaka, aby poruszać rysikiem. RT dotyka dolnego ekranu.", "Hold LT and move the D-pad to steer the stylus. Press RT to touch the lower screen."),
     ("Przytrzymaj PS, żeby uśpić konsolę", "Hold PS to put the console to sleep"),
     ("Przytrzymaj przycisk parowania na nowym padzie. Obecny pad zostaje Graczem 1.", "Hold the pairing button on the new pad. The current pad stays Player 1."),
     ("Przytrzymaj, aż pasek zamiga.", "Hold until the light bar flashes."),

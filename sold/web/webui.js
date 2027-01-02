@@ -398,6 +398,7 @@ function gameHead(g) {
   const meta = [sysOf(g.sys).name, g.y, g.dev].filter(Boolean).join(' · ');
   return `<div class="g-head">${cover(g)}<div class="g-title"><h1>${esc(g.t)}</h1><p class="g-meta">${esc(meta)}</p>
     ${experimentalDisc(g) ? `<p class="g-meta">${T('Eksperymentalna obsługa gier na {0}. Nie wszystkie gry działają poprawnie.', sysOf(g.sys).short)}</p>` : ''}
+    ${g.sys === 'n3ds' ? `<p class="g-meta">${T('Przytrzymaj LT i użyj krzyżaka, aby poruszać rysikiem. RT dotyka dolnego ekranu.')}</p>` : ''}
     ${g.sys === 'nds' ? `<p class="g-meta">${T('Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu.')}</p>` : ''}
     ${g.sys === 'gamecube' ? `<p class="g-meta">${T('Obsługa GameCube jest eksperymentalna. Szybkość zależy od gry i urządzenia. Niektóre gry mogą działać wolno lub się nie uruchomić.')}</p>` : ''}
     ${g.sys === 'dc' ? `<p class="g-meta">${T('Obsługa Dreamcasta jest eksperymentalna. Gry mogą zwalniać lub się nie uruchomić.')}</p>` : ''}

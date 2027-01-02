@@ -191,6 +191,7 @@ fn hero(t: &mut Tree, s: &State, e: &Entry) {
             Some(sys) if sys.id == "nds" => {
                 Some(tr("Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu."))
             }
+            Some(sys) if sys.id == "n3ds" => Some(tr("Przytrzymaj LT i użyj krzyżaka, aby poruszać rysikiem. RT dotyka dolnego ekranu.")),
             Some(sys) if sys.id == "ps2" => Some(tr("Obsługa PS2 jest eksperymentalna. Gry mogą zwalniać lub się nie uruchomić.")),
             Some(sys) if sys.id == "xbox" => Some(tr("Obsługa Xbox jest eksperymentalna. Gry mogą zwalniać lub się nie uruchomić.")),
             Some(sys) if sys.id == "psp" => {

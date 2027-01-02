@@ -18,6 +18,7 @@ interactive diagnostics, limited boot services and no confirmed commercial compa
 [Atari Lynx](../docs/lynx.md) loads BLL programs marked BS93 in `.o` and `.lyx` files.
 [WonderSwan](../docs/ws.md) takes raw `.ws` or `.wsc` images with a 16-byte cartridge footer.
 [Virtual Boy](../docs/vb.md) shows the left eye from `.vb` and `.vboy` cartridges.
+[Nintendo 3DS](../docs/n3ds.md) runs experimental `.3dsx` homebrew. Touch or drag on the lower screen, or hold LT and steer the D-pad, then press RT.
 
 [Nintendo GameCube](../docs/gamecube.md) accepts `.iso`, `.gcm` and `.rvz` (zstd or uncompressed).
 This experimental port can run well below real time. Each game has its own 251-block

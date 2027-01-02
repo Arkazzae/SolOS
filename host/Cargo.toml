@@ -35,6 +35,8 @@ n64 = { path = "../cores/n64" }
 md = { path = "../cores/md" }
 sms = { path = "../cores/sms" }
 retro = { path = "../shared/retro" }
+segacd = { path = "../cores/segacd" }
+mars = { path = "../cores/mars" }
 a2600 = { path = "../cores/a2600" }
 pce = { path = "../cores/pce" }
 pico8 = { path = "../cores/pico8" }

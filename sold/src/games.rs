@@ -29,7 +29,7 @@ pub fn mounted_root() -> Result<PathBuf, String> {
 /// A PICO-8 cartridge has two extensions, .p8.png (a plain .png is none). A
 /// console's own extension is first: the Game Boys read each other's files,
 /// and an upload goes to the console it is the first of (web.rs).
-pub const CONSOLES: [(&str, &[&str], &[&str]); 22] = [
+pub const CONSOLES: [(&str, &[&str], &[&str]); 25] = [
     ("nes", &["nes", "famicom"], &["nes"]),
     ("snes", &["snes", "sfc", "superfamicom"], &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "megadrive", "genesis"], &["md", "gen", "smd", "bin"]),
@@ -51,6 +51,9 @@ pub const CONSOLES: [(&str, &[&str], &[&str]); 22] = [
     ("sg1000", &["sg1000", "sg-1000"], &["sg"]),
     ("sgx", &["sgx", "supergrafx"], &["sgx"]),
     ("a2600", &["a2600", "atari2600", "atari-2600"], &["a26"]),
+    ("segacd", &["segacd", "mega-cd", "megacd", "sega-cd"], &["scd", "iso", "bin", "img"]),
+    ("mars", &["mars", "32x", "sega32x"], &["32x", "bin"]),
+    ("pcecd", &["pcecd", "pcenginecd", "tgcd", "pce-cd"], &["pcecd", "iso"]),
     ("pico8", &["pico8", "pico-8", "p8"], &["p8.png", "p8"]),
 ];
 
@@ -106,6 +109,9 @@ const NAMES: [(&str, &str); CONSOLES.len()] = [
     ("sg1000", "SG-1000"),
     ("sgx", "SuperGrafx"),
     ("a2600", "Atari 2600"),
+    ("segacd", "Sega CD"),
+    ("mars", "Sega 32X"),
+    ("pcecd", "PC Engine CD"),
     ("pico8", "PICO-8"),
 ];
 
@@ -196,7 +202,7 @@ fn guide_en(games: &Path) -> String {
          Put sufami.rom or bsx.rom respectively beside the game or its archive.\n\
          For a second cartridge with Game.st, use Game.slot-b.\n\n\
          Cartridge games may also be in .zip, .rar and .7z archives, one game to\n\
-         an archive. Unpack Nintendo DS games and discs for PS1, PSP, Saturn, GameCube and Dreamcast.\n\n\
+         an archive. Unpack Nintendo DS games and disc images before copying them to the card.\n\n\
          PlayStation .cue discs sit next to their .bin files. A game on several\n\
          discs gets a folder of its own in {ps1}, with the discs and an .m3u file\n\
          listing them, e.g. {ps1}/Final Fantasy VII/Final Fantasy VII (Europe).m3u.\n\n\
@@ -366,7 +372,7 @@ mod tests {
         let dirs = fs::read_dir(&games).unwrap().flatten().filter(|e| e.path().is_dir());
         let mut dirs: Vec<String> = dirs.map(|e| e.file_name().into_string().unwrap()).collect();
         dirs.sort();
-        assert_eq!(dirs, ["a2600", "dc", "gamecube", "gb", "gba", "gbc", "gg", "megadrive", "n64", "nds", "nes", "pce", "pico8", "ps2", "psp", "psx", "saturn", "sg1000", "sgx", "sms", "snes", "xbox"]);
+        assert_eq!(dirs, ["a2600", "dc", "gamecube", "gb", "gba", "gbc", "gg", "mars", "megadrive", "n64", "nds", "nes", "pce", "pcecd", "pico8", "ps2", "psp", "psx", "saturn", "segacd", "sg1000", "sgx", "sms", "snes", "xbox"]);
         let guide = fs::read_to_string(games.join(GUIDE)).unwrap();
         assert!(guide.contains("\n  nds       Nintendo DS           .nds .srl\n"), "{guide}");
         assert!(guide.contains("\n  psp       PlayStation Portable  .iso\n"), "{guide}");
@@ -567,7 +573,7 @@ mod tests {
             }
             match archive::extensions(sys) {
                 Some(known) => assert_eq!(known, exts, "{sys}"),
-                None => assert!(matches!(sys, "ps1" | "nds" | "ps2" | "xbox" | "psp" | "saturn" | "gamecube" | "dc")),
+                None => assert!(matches!(sys, "ps1" | "nds" | "ps2" | "xbox" | "psp" | "saturn" | "gamecube" | "dc" | "segacd" | "pcecd")),
             }
         }
     }

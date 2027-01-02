@@ -90,6 +90,18 @@ const IDENTITY: Readonly<Record<SystemId, Identity>> = {
     hue: '#91502c',
     epic: { en: 'One stick, one button', pl: 'Joystick i przycisk' },
   },
+  segacd: {
+    hue: '#365595',
+    epic: { en: 'Mega Drive with CD drive', pl: 'Mega Drive z napędem CD' },
+  },
+  mars: {
+    hue: '#774b8b',
+    epic: { en: 'Twin SH-2 processors', pl: 'Dwa procesory SH-2' },
+  },
+  pcecd: {
+    hue: '#984031',
+    epic: { en: 'Discs for PC Engine', pl: 'Płyty dla PC Engine' },
+  },
   pico8: {
     hue: '#8f4869',
     epic: { en: 'The Fantasy Console', pl: 'Fantazyjna Konsola' },

@@ -4,6 +4,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { segacd } from './segacd.ts';
+import { mars } from './mars.ts';
+import { pcecd } from './pcecd.ts';
 import { huCard } from './hucard.ts';
 import * as images from './resume-images.ts';
 
@@ -54,6 +57,9 @@ function prepare(dir: string) {
   add('n64', 'z64', images.n64());
   add('ps1', 'iso', images.playStation());
   add('sg1000', 'sg', images.sg1000());
+  add('segacd', 'scd', segacd());
+  add('mars', '32x', mars());
+  add('pcecd', 'pcecd', pcecd());
   add('sgx', 'sgx', huCard(true));
   add('a2600', 'a26', images.atari2600());
   add('pce', 'pce', huCard());

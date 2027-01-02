@@ -77,6 +77,12 @@ const CONSOLES = [
     epic: 'Dwie warstwy obrazu', tagline: 'Karty HuCard dla SuperGrafx.', hue: '#365c70', mark: [80, 20], res: [256, 240], tile: 216, status: 'active', partial: true, tables: false },
   { id: 'a2600', folders: ['a2600', 'atari2600', 'atari-2600'], exts: ['a26'], name: 'Atari 2600', short: '2600',
     epic: 'Joystick i przycisk', tagline: 'Kartridże Atari VCS.', hue: '#91502c', mark: [80, 20], res: [160, 192], tile: 216, status: 'active', partial: true, tables: false },
+  { id: 'segacd', folders: ['segacd', 'mega-cd', 'megacd', 'sega-cd'], exts: ['scd', 'iso', 'bin', 'img'], name: 'Sega CD', short: 'SCD',
+    epic: 'Mega Drive z napędem CD', tagline: 'Obrazy ścieżek danych Mega-CD.', hue: '#365595', mark: [80, 20], res: [320, 224], tile: 216, status: 'active', partial: true, tables: false },
+  { id: 'mars', folders: ['mars', '32x', 'sega32x'], exts: ['32x', 'bin'], name: 'Sega 32X', short: '32X',
+    epic: 'Dwa procesory SH-2', tagline: 'Kartridże rozszerzenia 32X.', hue: '#774b8b', mark: [80, 20], res: [320, 224], tile: 216, status: 'active', partial: true, tables: false },
+  { id: 'pcecd', folders: ['pcecd', 'pcenginecd', 'tgcd', 'pce-cd'], exts: ['pcecd', 'iso'], name: 'PC Engine CD', short: 'PCE CD',
+    epic: 'Płyty dla PC Engine', tagline: 'Ścieżki danych CD-ROM².', hue: '#984031', mark: [80, 20], res: [256, 240], tile: 216, status: 'active', partial: true, tables: false },
   { id: 'pico8', folders: ['pico8', 'pico-8', 'p8'], exts: ['p8.png', 'p8'], name: 'PICO-8', short: 'P8',
     epic: 'Fantazyjna Konsola', tagline: '128 na 128 pikseli i szesnaście kolorów.', hue: '#8f4869', mark: [78, 14], res: [128, 128], tile: 276, status: 'active', tables: false },
 ];

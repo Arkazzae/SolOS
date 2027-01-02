@@ -3,6 +3,7 @@
 //! screen) showed, as RGBA for the browser.
 
 mod atari;
+mod standard;
 pub(super) mod dc;
 pub(super) mod gamecube;
 mod gb;
@@ -91,9 +92,12 @@ pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, Strin
         "nes" => Box::new(nes::Nes::new(rom)?),
         "gb" | "gbc" => Box::new(gb::Gb::new(rom)?),
         "gba" => Box::new(gba::Gba::new(rom)?),
+        "segacd" => Box::new(standard::Console(Box::new(segacd::SegaCd::new(rom)?))),
+        "mars" => Box::new(standard::Console(Box::new(mars::Mars::new(rom)?))),
         "a2600" => Box::new(atari::Atari::new(rom)?),
         "sg1000" => Box::new(sms::Sms::new(rom, ::sms::System::Sg1000)?),
         "sgx" => Box::new(pce::Pce::new_sgx(rom)?),
+        "pcecd" => Box::new(pce::Pce::new_cd(rom)?),
         "sms" => Box::new(sms::Sms::new(rom, ::sms::System::MasterSystem)?),
         "gg" => Box::new(sms::Sms::new(rom, ::sms::System::GameGear)?),
         "md" => Box::new(md::Md::new(rom)?),
@@ -169,7 +173,7 @@ mod tests {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "sgx", "a2600", "pico8"] {
+        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "sgx", "segacd", "mars", "pcecd", "a2600", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

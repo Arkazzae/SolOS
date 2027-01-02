@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 866] = [
+pub static EN: [(&str, &str); 872] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -103,6 +103,7 @@ pub static EN: [(&str, &str); 866] = [
     ("Drugi koniec do komputera. Pojawi się dysk SOL.", "The other end into the computer. The SOL drive shows up."),
     ("Dwa ekrany, rysik i dotyk.", "Two screens, a stylus and touch controls."),
     ("Dwa procesory", "Twin Processors"),
+    ("Dwa procesory SH-2", "Twin SH-2 processors"),
     ("Dwa przyciski", "Two buttons"),
     ("Dwa różne zapisy", "Two different saves"),
     ("Dwie warstwy obrazu", "Dual video chips"),
@@ -219,6 +220,7 @@ pub static EN: [(&str, &str); 866] = [
     ("Karta VMU", "VMU card"),
     ("Karta nie trafiła do komputera", "The card did not reach the computer"),
     ("Kartridże Atari VCS.", "Atari VCS cartridges."),
+    ("Kartridże rozszerzenia 32X.", "32X expansion cartridges."),
     ("Karty HuCard dla SuperGrafx.", "SuperGrafx HuCards."),
     ("Kartę wyjmuj tylko po wyłączeniu. W uśpieniu konsola nadal z niej korzysta.", "Take the card out only when switched off. Asleep, the console still uses it."),
     ("Każda gra z karty w jednym miejscu, od A do Ż.", "Every game on the card in one place, A to Z."),
@@ -285,6 +287,7 @@ pub static EN: [(&str, &str); 866] = [
     ("Loguję do RetroAchievements", "Signing in to RetroAchievements"),
     ("Matryca LCD", "LCD grid"),
     ("Matryca LCD · siatka pikseli przenośnej konsoli", "LCD grid · handheld pixel matrix"),
+    ("Mega Drive z napędem CD", "Mega Drive with CD drive"),
     ("Menu gry", "Game menu"),
     ("Menu gry pod przyciskiem Menu", "The Menu button opens the game menu"),
     ("Menu gry pod przyciskiem PS", "Press PS for the game menu"),
@@ -349,6 +352,7 @@ pub static EN: [(&str, &str); 866] = [
     ("Nowo dodana", "Newly added"),
     ("Obraz", "Picture"),
     ("Obraz: {0} %", "Picture: {0} %"),
+    ("Obrazy ścieżek danych Mega-CD.", "Mega-CD data track images."),
     ("Obsługa Dreamcasta jest eksperymentalna. Gry mogą zwalniać lub się nie uruchomić.", "Dreamcast support is experimental. Games may slow down or fail to start."),
     ("Obsługa GameCube jest eksperymentalna. Szybkość zależy od gry i urządzenia. Niektóre gry mogą działać wolno lub się nie uruchomić.", "GameCube support is experimental. Speed depends on the game and device. Some games may run slowly or fail to start."),
     ("Obsługa PS2 jest eksperymentalna. Gry mogą zwalniać lub się nie uruchomić.", "PS2 support is experimental. Games may run slowly or fail to start."),
@@ -481,6 +485,7 @@ pub static EN: [(&str, &str); 866] = [
     ("Przytrzymaj przycisk parowania na nowym padzie. Obecny pad zostaje Graczem 1.", "Hold the pairing button on the new pad. The current pad stays Player 1."),
     ("Przytrzymaj, aż pasek zamiga.", "Hold until the light bar flashes."),
     ("Później", "Later"),
+    ("Płyty dla PC Engine", "Discs for PC Engine"),
     ("Quick Resume", "Quick Resume"),
     ("Quick Resume zapisany", "Quick Resume saved"),
     ("Quick Resume zapisze, gdzie jesteś", "Quick Resume keeps where you are"),
@@ -871,5 +876,6 @@ pub static EN: [(&str, &str); 866] = [
     ("Ładowanie", "Charging"),
     ("Ładuje się kablem USB-C na dolnej krawędzi, też w czasie gry.", "Charges over USB-C on the bottom edge, while you play too."),
     ("Łączę z siecią {0}", "Connecting to {0}"),
+    ("Ścieżki danych CD-ROM².", "CD-ROM² data tracks."),
     ("Światło", "Lights"),
 ];

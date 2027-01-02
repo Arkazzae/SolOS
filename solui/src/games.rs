@@ -17,7 +17,7 @@ use crate::model::{self, Catalog, SYSTEMS};
 
 /// Each console's folder (the setup's tree, first) and the other names
 /// people give it: the emulators' Pi has psx.
-const FOLDERS: [(&str, &[&str]); 22] = [
+const FOLDERS: [(&str, &[&str]); 25] = [
     ("nes", &["nes", "famicom"]),
     ("snes", &["snes", "sfc", "superfamicom"]),
     ("md", &["md", "megadrive", "genesis"]),
@@ -39,6 +39,9 @@ const FOLDERS: [(&str, &[&str]); 22] = [
     ("sg1000", &["sg1000", "sg-1000"]),
     ("sgx", &["sgx", "supergrafx"]),
     ("a2600", &["a2600", "atari2600", "atari-2600"]),
+    ("segacd", &["segacd", "mega-cd", "megacd", "sega-cd"]),
+    ("mars", &["mars", "32x", "sega32x"]),
+    ("pcecd", &["pcecd", "pcenginecd", "tgcd", "pce-cd"]),
     ("pico8", &["pico8", "pico-8", "p8"]),
 ];
 
@@ -63,7 +66,7 @@ pub fn card_folders() -> (Vec<String>, bool) {
 /// The files a console's games come in, its own first; a disc's .bin tracks
 /// are not games, its .cue is. A cartridge's game may also be in an archive
 /// (is_archive).
-const EXTENSIONS: [(&str, &[&str]); 22] = [
+const EXTENSIONS: [(&str, &[&str]); 25] = [
     ("nes", &["nes"]),
     ("snes", &["sfc", "smc", "swc", "fig", "st", "bs"]),
     ("md", &["md", "gen", "smd", "bin"]),
@@ -85,6 +88,9 @@ const EXTENSIONS: [(&str, &[&str]); 22] = [
     ("sg1000", &["sg"]),
     ("sgx", &["sgx"]),
     ("a2600", &["a26"]),
+    ("segacd", &["scd", "iso", "bin", "img"]),
+    ("mars", &["32x", "bin"]),
+    ("pcecd", &["pcecd", "iso"]),
     // A cartridge has two extensions: Celeste.p8.png (a plain .png is none).
     ("pico8", &["p8.png", "p8"]),
 ];
@@ -115,7 +121,7 @@ pub fn reserved_gamecube_stem(stem: &str) -> bool {
 
 /// Discs are read directly from the image. Systems with metadata tables use the disc serial.
 pub(crate) fn disc_system(sys: &str) -> bool {
-    matches!(sys, "ps1" | "ps2" | "xbox" | "psp" | "saturn" | "gamecube" | "dc")
+    matches!(sys, "ps1" | "ps2" | "xbox" | "psp" | "saturn" | "gamecube" | "dc" | "segacd" | "pcecd")
 }
 
 /// Whether a file is an archive a cartridge may be in, by its name: as

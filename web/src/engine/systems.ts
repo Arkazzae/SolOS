@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'sg1000' | 'sgx' | 'a2600' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'sg1000' | 'sgx' | 'a2600' | 'segacd' | 'mars' | 'pcecd' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -126,6 +126,18 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     id: 'a2600', short: '2600', name: 'Atari 2600', full: 'Atari 2600', extensions: ['a26'], players: 2,
     buttons: [[Pad.south, 'Fire'], [Pad.start, 'Reset'], [Pad.select, 'Select']],
   },
+  segacd: {
+    id: 'segacd', short: 'SCD', name: 'Sega CD', full: 'Sega Mega-CD', extensions: ['scd', 'iso', 'bin', 'img'], players: 2,
+    buttons: [[Pad.west, 'A'], [Pad.south, 'B'], [Pad.east, 'C'], [Pad.l1, 'X'], [Pad.north, 'Y'], [Pad.r1, 'Z'], [Pad.start, 'Start'], [Pad.select, 'Mode']],
+  },
+  mars: {
+    id: 'mars', short: '32X', name: 'Sega 32X', full: 'Sega 32X', extensions: ['32x', 'bin'], players: 2,
+    buttons: [[Pad.west, 'A'], [Pad.south, 'B'], [Pad.east, 'C'], [Pad.l1, 'X'], [Pad.north, 'Y'], [Pad.r1, 'Z'], [Pad.start, 'Start'], [Pad.select, 'Mode']],
+  },
+  pcecd: {
+    id: 'pcecd', short: 'PCE CD', name: 'PC Engine CD', full: 'NEC PC Engine CD-ROM²', extensions: ['pcecd', 'iso'], players: 4,
+    buttons: [[Pad.south, 'II'], [Pad.east, 'I'], [Pad.start, 'Run'], [Pad.select, 'Select']],
+  },
   pico8: {
     id: 'pico8', short: 'PICO-8', name: 'PICO-8', full: 'PICO-8', extensions: ['p8.png', 'p8'], players: 4,
     buttons: [[Pad.south, 'O'], [Pad.east, 'X'], [Pad.start, 'Pause']],
@@ -133,7 +145,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'sg1000', 'sgx', 'a2600', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'sg1000', 'sgx', 'a2600', 'segacd', 'mars', 'pcecd', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
@@ -201,6 +213,20 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
   if (ext === 'nds' || ext === 'srl') return 'nds';
   if (ext === 'xbe') return matchAt(rom, 0, 'XBEH') ? 'xbox' : null;
   if (ext === 'elf') return rom.length >= 52 && matchAt(rom, 0, '\x7fELF') && rom[18] === 8 && rom[19] === 0 ? 'ps2' : null;
+  if (ext === 'scd' || ext === 'iso' || ext === 'bin' || ext === 'img') {
+    const sega = (at: number) => matchAt(rom, at, 'SEGADISCSYSTEM');
+    if ((rom.length % 2048 === 0 && sega(0)) ||
+        (ext !== 'iso' && rom.length % 2352 === 0 && (sega(16) || sega(24)))) return 'segacd';
+    if (ext === 'scd') return null;
+  }
+  if ((ext === 'pcecd' || ext === 'iso') && rom.length % 2048 === 0 &&
+      matchAt(rom, 0x820, 'PC Engine CD-ROM SYSTEM')) return 'pcecd';
+  if (ext === 'pcecd') return null;
+  if (ext === '32x' || ext === 'bin') {
+    if (rom.length >= 0x802 && rom.length <= 0x400000 && rom.length % 2 === 0 &&
+        (matchAt(rom, 0x3c0, 'MARS') || new TextDecoder().decode(rom.subarray(0x100, 0x110)).includes('32X'))) return 'mars';
+    if (ext === '32x') return null;
+  }
   if (ext === 'iso' && rom.length % 2048 === 0 && matchAt(rom, 0, 'SEGA SEGAKATANA ')) return 'dc';
   if (ext === 'iso' || ext === 'gcm' || ext === 'rvz') {
     // RVZ stores the original disc header in the uncompressed metadata.

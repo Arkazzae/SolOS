@@ -45,7 +45,7 @@ const fn system(
 }
 
 /// The consoles the game host runs (host/src/core.rs CONSOLES), in their order.
-pub static SYSTEMS: [System; 22] = [
+pub static SYSTEMS: [System; 25] = [
     system("nes", "NES", "NES", "Ośmiobitowy Pionier", "Tu wszystko się zaczęło.", 0x964944, (256, 240), 288.0),
     system("snes", "SNES", "SNES", "Król 16 Bitów", "Złota era kartridży.", 0x715293, (256, 224), 152.0),
     system("md", "Mega Drive", "MD", "Błękitna Błyskawica", "Szybkość ponad wszystko.", 0x116b98, (320, 224), 288.0),
@@ -108,6 +108,21 @@ pub static SYSTEMS: [System; 22] = [
         tables: false,
         ..system("a2600", "Atari 2600", "2600", "Joystick i przycisk", "Kartridże Atari VCS.", 0x91502c, (160, 192), 216.0)
     },
+    System {
+        partial: true,
+        tables: false,
+        ..system("segacd", "Sega CD", "SCD", "Mega Drive z napędem CD", "Obrazy ścieżek danych Mega-CD.", 0x365595, (320, 224), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("mars", "Sega 32X", "32X", "Dwa procesory SH-2", "Kartridże rozszerzenia 32X.", 0x774b8b, (320, 224), 216.0)
+    },
+    System {
+        partial: true,
+        tables: false,
+        ..system("pcecd", "PC Engine CD", "PCE CD", "Płyty dla PC Engine", "Ścieżki danych CD-ROM².", 0x984031, (256, 240), 216.0)
+    },
     // A cartridge's picture is its box: 160x205.
     System {
         tables: false,
@@ -126,7 +141,7 @@ pub fn supports_states(sys: &str) -> bool {
 
 /// Each console's mark, the chip on its covers (solui's marks: its logo in one colour, white, cut down to what
 /// reads that small): the size it is drawn at, its file twice that.
-const MARKS: [(&str, (u16, u16)); 22] = [
+const MARKS: [(&str, (u16, u16)); 25] = [
     ("nes", (83, 20)),
     ("snes", (83, 14)),
     ("md", (81, 18)),
@@ -148,6 +163,9 @@ const MARKS: [(&str, (u16, u16)); 22] = [
     ("sg1000", (80, 20)),
     ("sgx", (80, 20)),
     ("a2600", (80, 20)),
+    ("segacd", (80, 20)),
+    ("mars", (80, 20)),
+    ("pcecd", (80, 20)),
     ("pico8", (78, 14)),
 ];
 

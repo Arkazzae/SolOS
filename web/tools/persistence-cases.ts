@@ -2,6 +2,9 @@
 // worker and module, and a tiny homebrew NES cartridge made here, which writes its battery RAM.
 
 import * as images from './resume-images.ts';
+import { segacd } from './segacd.ts';
+import { mars } from './mars.ts';
+import { pcecd } from './pcecd.ts';
 import { huCard } from './hucard.ts';
 import { checkMbc3Clock } from './rtc.ts';
 import { catalogEntry } from '../src/engine/gamedb.ts';
@@ -199,6 +202,11 @@ async function resumeDiagnostic(
   system: string, file: string, rom: Uint8Array<ArrayBuffer>, width: number, height: number,
 ): Promise<void> {
   check(detect(file, new Uint8Array()) === null, system + ' accepted an empty image');
+  if (system === 'segacd' || system === 'pcecd') {
+    check(detect('track.iso', rom) === system, system + ' ISO not identified');
+    check(detect('bad.iso', rom.subarray(0, rom.length - 1)) === null, 'truncated CD track accepted');
+  }
+  if (system === 'mars') check(detect('game.bin', rom) === 'mars', '32X misidentified as Mega Drive');
   const { game } = await store.add(new File([rom], file));
   check(game.system === system, system + ' imported on the wrong shelf');
   const speaker = await Speaker.start();
@@ -207,7 +215,7 @@ async function resumeDiagnostic(
     try {
       await drive(first.session, 200);
       check(await first.session.saveSlot(), system + ' could not save a slot');
-      await drive(first.session, 200, Pad.south);
+      await drive(first.session, 200, system === 'pcecd' ? Pad.start : Pad.south);
       check(await first.session.leave() && !first.said.failed.length, system + ' failed on exit');
     } finally {
       first.done();
@@ -216,11 +224,23 @@ async function resumeDiagnostic(
     check(saved?.resume && saved.shot, system + ' missing Quick Resume or preview');
     const shot = await createImageBitmap(saved.shot);
     check(shot.width === width && shot.height === height, system + ' wrong preview dimensions');
-    if (system === 'sg1000') {
+    if (system === 'pcecd' || system === 'segacd') {
+      const ram = await store.sram(game.id);
+      check(ram?.length === (system === 'pcecd' ? 2048 : 8192) && ram[0] === 1, system + ' backup RAM');
+      if (system === 'pcecd') check(ram[1] === 0 && ram[2] === 0x42, 'CD sector read or Run failed');
+    }
+    const pixel = (x: number, y: number) => {
       const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
-      ctx.drawImage(shot, 0, 0);
-      const pixel = ctx.getImageData(0, 0, 1, 1).data;
-      check(pixel[1]! > pixel[0]!, 'SG-1000 button 1 did not change the backdrop');
+      ctx.drawImage(shot, -x, -y);
+      return ctx.getImageData(0, 0, 1, 1).data;
+    };
+    if (system === 'sg1000' || system === 'mars') {
+      const rgb = system === 'mars' ? pixel(160, 90) : pixel(0, 0);
+      check(rgb[1]! > rgb[0]!, system + ' button did not switch the palette');
+    }
+    if (system === 'segacd' || system === 'pcecd') {
+      const rgb = system === 'segacd' ? pixel(155, 106) : pixel(0, 0);
+      check(rgb[0]! > rgb[2]!, system + ' pad did not switch the palette');
     }
     shot.close();
     const next = await openSession(saved, speaker);
@@ -230,6 +250,9 @@ async function resumeDiagnostic(
       check(await next.session.loadSlot(), system + ' failed to restore a slot');
       await drive(next.session, 100);
       check(await next.session.leave() && !next.said.failed.length, system + ' failed after restore');
+      if (system === 'pcecd' || system === 'segacd') {
+        check((await store.sram(game.id))?.[0] === 1, system + ' cold booted after loading a slot');
+      }
     } finally {
       next.done();
     }
@@ -1222,6 +1245,9 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['Game Boy Color SRAM and Quick Resume', () => cartridgeResume('gbc')],
     ['Game Boy Advance SRAM and Quick Resume', () => cartridgeResume('gba')],
     ['Mega Drive SRAM and Quick Resume', () => cartridgeResume('md')],
+    ['Sega CD slot and Quick Resume', () => resumeDiagnostic('segacd', 'test.SCD', segacd(), 320, 224)],
+    ['Sega 32X slot and Quick Resume', () => resumeDiagnostic('mars', 'test.32X', mars(), 320, 224)],
+    ['PC Engine CD slot and Quick Resume', () => resumeDiagnostic('pcecd', 'test.PCECD', pcecd(), 256, 240)],
     ['PICO-8 cartdata and Quick Resume', () => cartridgeResume('pico8')],
     ['worker retains uncommitted SRAM', uncommittedWorkerSave],
     ['manual save retries failed cartridge persistence', manualRetry],

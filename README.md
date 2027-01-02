@@ -35,7 +35,7 @@ Each emulator core is a pure, I/O-free library crate. Give it a game and control
   <img src="docs/assets/consoles.png" alt="Eight consoles running in Sol OS for the browser" width="100%" />
 </p>
 
-`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, GameCube (experimental), Dreamcast (experimental), PlayStation, PlayStation 2 (experimental), PSP (experimental), original Xbox (experimental), Sega Saturn, PC Engine, SuperGrafx, SG-1000, Atari 2600, and PICO-8 cores compiled to WebAssembly.
+`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, GameCube (experimental), Dreamcast (experimental), PlayStation, PlayStation 2 (experimental), PSP (experimental), original Xbox (experimental), Sega Saturn, PC Engine, SuperGrafx, SG-1000, Atari 2600, Sega CD, 32X, PC Engine CD, and PICO-8 cores compiled to WebAssembly.
 
 - **Your library stays yours.** Games, cartridge saves, PlayStation, PS2 and GameCube memory cards, PSP Memory Sticks, Xbox saves, Dreamcast VMUs, Quick Resume states, and player profiles live locally in your browser's IndexedDB storage. No accounts, no cloud lock-in.
 - **Works offline as an app.** Installs as a PWA and keeps playing without a network connection.
@@ -66,6 +66,9 @@ Every system lives in `cores/` as an independent library crate:
 | **Nintendo DS** | `cores/nds` | Dual ARM CPUs with ARMv7 and AArch64 recompilers, stacked screens, stylus input, 2D and 3D graphics, stereo sound, cartridge saves and Quick Resume on console and in the browser | [docs/nds.md](docs/nds.md) |
 | **Mega Drive / Genesis** | `cores/md` | 68000 and Z80 verified against SingleStepTests (821,967 68000 and 1,604,000 Z80 cases), VDP Mode 5, PSG, YM2612 (approximate FM), SRAM, 6-button pads; plays Sonic 1/2/3&K and Streets of Rage 3 | [docs/md.md](docs/md.md) |
 | **SG-1000** | `cores/sms` | Z80 with TMS video, PSG, two controllers and cartridge snapshots, checked on a diagnostic cartridge | [docs/sms.md](docs/sms.md) |
+| **Sega CD** | `cores/segacd` | Two 68000s, sector reads, Word RAM, stamp graphics and PCM for homebrew data tracks | [docs/segacd.md](docs/segacd.md) |
+| **Sega 32X** | `cores/mars` | Two SH-2s, 68000 and Z80, palette, direct colour and run-length video, PWM and controller input for homebrew | [docs/mars.md](docs/mars.md) |
+| **PC Engine CD** | `cores/pce` | Single MODE1 data tracks, CD transfers, backup RAM and ADPCM for homebrew | [docs/pcecd.md](docs/pcecd.md) |
 | **Atari 2600** | `cores/a2600` | 6507, TIA and RIOT, two joysticks, NTSC video and bank switching, checked with synthetic cartridges | [docs/a2600.md](docs/a2600.md) |
 | **Master System / Game Gear** | `cores/sms` | Shared Z80, Mode 4 video, PSG sound with Game Gear stereo, Sega and Codemasters mappers, cartridge RAM, save states, and offline cartridge recognition in `web/` | [docs/sms.md](docs/sms.md) |
 | **NES** | `cores/nes` | Cycle-by-cycle CPU, PPU and APU, NROM, MMC1, UxROM, CNROM, MMC3, AxROM, Color Dreams, BNROM and NINA. Passes `nestest` and 70+ Blargg ROMs. Supports 2-player online rooms in the browser. | [docs/nes.md](docs/nes.md) |
@@ -118,7 +121,7 @@ on `main`. Each Actions artifact contains its own `sdcard.img` and checksum file
 ### Pi 5 performance
 
 On a Pi 5 Model B, the ARM64 host passed Quick Resume and manual slot
-restoration for all 22 native systems and four additional adapter setups
+restoration for all 25 native systems and four additional adapter setups
 using offscreen EGL. The PSP hardware
 renderer ran a Tekken 6 fight at about 32 fps. PS2 performance varies greatly
 by scene. Mister Mosquito reached about 41 fields/s during startup and slowed

@@ -4,7 +4,7 @@
 
 import { Pad } from './core.ts';
 
-export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'sg1000' | 'sgx' | 'a2600' | 'segacd' | 'mars' | 'pcecd' | 'neogeo' | 'a7800' | 'lynx' | 'ws' | 'vb' | 'n3ds' | 'pico8';
+export type SystemId = 'nes' | 'snes' | 'sgb' | 'md' | 'sms' | 'gg' | 'gb' | 'gbc' | 'gba' | 'nds' | 'ps1' | 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc' | 'saturn' | 'n64' | 'pce' | 'sg1000' | 'sgx' | 'a2600' | 'segacd' | 'mars' | 'pcecd' | 'neogeo' | 'a7800' | 'lynx' | 'ws' | 'vb' | 'n3ds' | 'wii' | 'pico8';
 
 export interface System {
   id: SystemId;
@@ -162,6 +162,10 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
     id: 'n3ds', short: '3DS', name: 'Nintendo 3DS', full: 'Nintendo 3DS', extensions: ['3dsx'], players: 1,
     buttons: [...NINTENDO, [Pad.north, 'X'], [Pad.west, 'Y'], [Pad.l1, 'L'], [Pad.r1, 'R']],
   },
+  wii: {
+    id: 'wii', short: 'Wii', name: 'Wii', full: 'Nintendo Wii', extensions: ['dol'], players: 4,
+    buttons: [[Pad.south, 'A'], [Pad.east, 'B'], [Pad.west, 'X'], [Pad.north, 'Y'], [Pad.l1, 'L'], [Pad.r1, 'R'], [Pad.select, 'Z'], [Pad.start, 'Start']],
+  },
   pico8: {
     id: 'pico8', short: 'PICO-8', name: 'PICO-8', full: 'PICO-8', extensions: ['p8.png', 'p8'], players: 4,
     buttons: [[Pad.south, 'O'], [Pad.east, 'X'], [Pad.start, 'Pause']],
@@ -169,7 +173,7 @@ export const SYSTEMS: Readonly<Record<SystemId, System>> = {
 };
 
 /** The consoles in the order the console lists them. */
-export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'sg1000', 'sgx', 'a2600', 'segacd', 'mars', 'pcecd', 'neogeo', 'a7800', 'lynx', 'ws', 'vb', 'n3ds', 'pico8'];
+export const SYSTEM_IDS: readonly SystemId[] = ['nes', 'snes', 'md', 'sms', 'gb', 'sgb', 'gbc', 'gba', 'gg', 'nds', 'ps1', 'ps2', 'psp', 'xbox', 'saturn', 'n64', 'dc', 'gamecube', 'pce', 'sg1000', 'sgx', 'a2600', 'segacd', 'mars', 'pcecd', 'neogeo', 'a7800', 'lynx', 'ws', 'vb', 'n3ds', 'wii', 'pico8'];
 
 export const isSystem = (id: unknown): id is SystemId => typeof id === 'string' && id in SYSTEMS;
 
@@ -333,6 +337,7 @@ export function detect(name: string, rom: Uint8Array): SystemId | null {
     for (let at = 0; at < tables.byteLength; at += 4) used += tables.getUint32(at, true) * 4;
     return used <= rom.length ? 'n3ds' : null;
   }
+  if (ext === 'dol') return wiiDol(rom) ? 'wii' : null;
   if (ext === 'sg') return rom.length > 0 && rom.length <= 48 * 1024 ? 'sg1000' : null;
   if (ext === 'a26') return [2048, 4096, 8192, 16384, 32768].includes(rom.length) ? 'a2600' : null;
   if (ext === 'pce' || ext === 'sgx') {
@@ -367,6 +372,36 @@ function megaDrive(rom: Uint8Array): boolean {
   const at = (text: string) => [...text].every((c, i) => rom[0x100 + i] === c.charCodeAt(0));
   if (at('SEGA') || at('ESAG')) return true;
   return rom.length % 0x4000 === 512 && rom[8] === 0xaa && rom[9] === 0xbb;
+}
+
+// Plain DOL has no magic. Check each declared section and require a
+// word-aligned entry in text. MEM1 and MEM2 have cached and uncached aliases.
+function wiiDol(rom: Uint8Array): boolean {
+  if (rom.length < 0x104 || rom.length > 96 * 1024 * 1024) return false;
+  const h = new DataView(rom.buffer, rom.byteOffset, 0x100);
+  const phys = (addr: number) => (addr >>> 30) === 1 ? -1 : addr & 0x3fffffff;
+  const inRam = (start: number, size: number) =>
+    (start >= 0 && start + size <= 0x01800000) || (start >= 0x10000000 && start + size <= 0x14000000);
+  const entry = phys(h.getUint32(0xe0));
+  if (entry & 3) return false;
+  const bss = h.getUint32(0xdc);
+  if (bss && !inRam(phys(h.getUint32(0xd8)), bss)) return false;
+  const ranges: [number, number][] = [];
+  let found = false;
+  for (let i = 0; i < 18; i++) {
+    const size = h.getUint32(0x90 + 4 * i);
+    if (!size) continue;
+    const offset = h.getUint32(4 * i);
+    const start = phys(h.getUint32(0x48 + 4 * i));
+    if (offset < 0x100 || offset + size > rom.length || !inRam(start, size)) return false;
+    if (ranges.some(([from, to]) => start < to && from < start + size)) return false;
+    ranges.push([start, start + size]);
+    if (i < 7) {
+      if ((start | size) & 3) return false;
+      if (entry >= start && entry < start + size) found = true;
+    }
+  }
+  return found;
 }
 
 /** The two consoles share a cartridge format. The extension selects the machine (a .gg can contain

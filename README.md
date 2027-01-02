@@ -35,7 +35,7 @@ Each emulator core is a pure, I/O-free library crate. Give it a game and control
   <img src="docs/assets/consoles.png" alt="Eight consoles running in Sol OS for the browser" width="100%" />
 </p>
 
-`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, GameCube (experimental), Dreamcast (experimental), PlayStation, PlayStation 2 (experimental), PSP (experimental), original Xbox (experimental), Sega Saturn, PC Engine, SuperGrafx, SG-1000, Atari 2600, Sega CD, 32X, PC Engine CD, Neo Geo, Atari 7800, Lynx, WonderSwan, Virtual Boy, Nintendo 3DS, and PICO-8 cores compiled to WebAssembly.
+`web/` brings the console interface (Start, Library, Settings, and the in-game menu) to the browser in Svelte, backed by the NES, SNES, Super Game Boy, Mega Drive, Master System, Game Gear, Game Boy, Game Boy Color, Game Boy Advance, Nintendo DS, Nintendo 64, GameCube (experimental), Dreamcast (experimental), PlayStation, PlayStation 2 (experimental), PSP (experimental), original Xbox (experimental), Sega Saturn, PC Engine, SuperGrafx, SG-1000, Atari 2600, Sega CD, 32X, PC Engine CD, Neo Geo, Atari 7800, Lynx, WonderSwan, Virtual Boy, Nintendo 3DS, Wii, and PICO-8 cores compiled to WebAssembly.
 
 - **Your library stays yours.** Games, cartridge saves, PlayStation, PS2 and GameCube memory cards, PSP Memory Sticks, Xbox saves, Dreamcast VMUs, Quick Resume states, and player profiles live locally in your browser's IndexedDB storage. No accounts, no cloud lock-in.
 - **Works offline as an app.** Installs as a PWA and keeps playing without a network connection.
@@ -57,7 +57,10 @@ Open <http://localhost:8080>, drop in your own game files, and play with a gamep
 
 ## The emulator cores
 
-Every system lives in `cores/` as an independent library crate:
+The libraries in `cores/` power the native host and browser. Try the
+[13 interactive homebrew diagnostics](docs/diagnostics.md) to check controller
+input, video and saves. Support for these systems is experimental. The tests
+use original programs and do not establish commercial game compatibility.
 
 | System | Crate | Highlights | Docs |
 |---|---|---|---|
@@ -75,6 +78,7 @@ Every system lives in `cores/` as an independent library crate:
 | **WonderSwan / WonderSwan Color** | `cores/ws` | Raw cartridges, monochrome and colour video, X and Y direction pads | [docs/ws.md](docs/ws.md) |
 | **Virtual Boy** | `cores/vb` | Raw cartridges, left-eye output, two direction pads and VSU sound | [docs/vb.md](docs/vb.md) |
 | **Nintendo 3DS** (experimental) | `cores/n3ds` | 3DSX homebrew, two screens and touch input | [docs/n3ds.md](docs/n3ds.md) |
+| **Wii** (experimental) | `cores/wii` | PowerPC DOL homebrew, XFB video, stereo sound and SI gamepads | [docs/wii.md](docs/wii.md) |
 | **Atari 2600** | `cores/a2600` | 6507, TIA and RIOT, two joysticks, NTSC video and bank switching, checked with synthetic cartridges | [docs/a2600.md](docs/a2600.md) |
 | **Master System / Game Gear** | `cores/sms` | Shared Z80, Mode 4 video, PSG sound with Game Gear stereo, Sega and Codemasters mappers, cartridge RAM, save states, and offline cartridge recognition in `web/` | [docs/sms.md](docs/sms.md) |
 | **NES** | `cores/nes` | Cycle-by-cycle CPU, PPU and APU, NROM, MMC1, UxROM, CNROM, MMC3, AxROM, Color Dreams, BNROM and NINA. Passes `nestest` and 70+ Blargg ROMs. Supports 2-player online rooms in the browser. | [docs/nes.md](docs/nes.md) |
@@ -127,13 +131,13 @@ on `main`. Each Actions artifact contains its own `sdcard.img` and checksum file
 ### Pi 5 performance
 
 On a Pi 5 Model B, the ARM64 host passed Quick Resume and manual slot
-restoration for all 31 native systems and four additional adapter setups
-using offscreen EGL. The PSP hardware
-renderer ran a Tekken 6 fight at about 32 fps. PS2 performance varies greatly
-by scene. Mister Mosquito reached about 41 fields/s during startup and slowed
-significantly at the title screen. On Xbox, 60 refreshes at the start of
-the Chapter I waterfall scene in Ninja Gaiden Black took 100 seconds with
-JIT and GLES enabled. PS2, Xbox and PSP remain experimental.
+restoration for all 32 native systems and four additional adapter setups
+using offscreen EGL. The PSP hardware renderer ran a Tekken 6 fight at about
+32 fps. On PS2, Mister Mosquito averaged about 28 fields/s across the first
+1,980 fields and about 2.5 fields/s at the title screen. On Xbox, 60 refreshes
+of [Ninja Gaiden Black gameplay](docs/xbox.md) took 121 seconds with JIT and
+GLES enabled, down from 161 seconds in the same scene. PS2, Xbox and PSP
+remain experimental.
 
 ### Pi Zero 2 W performance
 

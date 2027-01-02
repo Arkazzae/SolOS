@@ -6,15 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Machine } from '../src/engine/core.ts';
-import { segacd } from './segacd.ts';
-import { mars } from './mars.ts';
-import { pcecd } from './pcecd.ts';
-import { neogeo } from './neogeo.ts';
-import { a7800 } from './a7800.ts';
-import { lynx } from './lynx.ts';
-import { ws } from './ws.ts';
-import { vb } from './vb.ts';
-import { n3ds } from './n3ds.ts';
+import { homebrew } from './homebrew.ts';
 import { huCard } from './hucard.ts';
 import * as images from './resume-images.ts';
 
@@ -55,6 +47,7 @@ async function references(dir: string, modulePath: string, carts: Map<string, Ui
   const folder = join(dir, 'reference');
   mkdirSync(folder);
   writeFileSync(join(folder, 'frames'), String(count));
+  writeFileSync(join(folder, 'systems'), Array.from(carts.keys()).join(' ') + '\n');
   for (const [id, image] of carts) {
     const machine = await Machine.load(wasm);
     machine.open(id, image);
@@ -74,13 +67,9 @@ async function references(dir: string, modulePath: string, carts: Map<string, Ui
 
 async function prepare(dir: string) {
   const carts = new Map<string, Uint8Array>();
-  const deterministic: readonly string[] = [
-    'sg1000', 'sgx', 'a2600', 'segacd', 'mars', 'pcecd', 'neogeo', 'a7800', 'lynx', 'ws', 'vb', 'n3ds',
-  ];
   function add(id: string, ext: string, bytes: Uint8Array) {
     const file = join(dir, id + '.' + ext);
     writeFileSync(file, bytes, { flag: 'wx' });
-    if (deterministic.includes(id)) carts.set(id, bytes);
   }
   add('ps2', 'elf', images.ps2());
   add('xbox', 'xbe', images.xbox());
@@ -96,18 +85,10 @@ async function prepare(dir: string) {
   add('nds', 'nds', images.ds());
   add('n64', 'z64', images.n64());
   add('ps1', 'iso', images.playStation());
-  add('sg1000', 'sg', images.sg1000());
-  add('segacd', 'scd', segacd());
-  add('mars', '32x', mars());
-  add('pcecd', 'pcecd', pcecd());
-  add('neogeo', 'neo', neogeo());
-  add('a7800', 'a78', a7800());
-  add('lynx', 'lyx', lynx());
-  add('ws', 'ws', ws());
-  add('vb', 'vb', vb());
-  add('n3ds', '3dsx', n3ds());
-  add('sgx', 'sgx', huCard(true));
-  add('a2600', 'a26', images.atari2600());
+  for (const [id, ext, bytes] of homebrew()) {
+    add(id, ext, bytes);
+    carts.set(id, bytes);
+  }
   add('pce', 'pce', huCard());
   add('saturn', 'iso', images.saturn());
   add('gamecube', 'iso', images.gameCube());
@@ -125,12 +106,19 @@ async function prepare(dir: string) {
   add('adapters/pack', 'bs', pack);
   add('adapters/bsx', 'rom', bsx);
   if (process.env.SOLWEB_REFERENCE) {
-    if (carts.size !== deterministic.length) throw new Error('missing reference cartridge');
     await references(dir, process.env.SOLWEB_REFERENCE, carts);
   }
 }
 
-if (process.argv.length === 4 && process.argv[2] === '--write') {
+if (process.argv.length === 4 && process.argv[2] === '--homebrew') {
+  const dir = resolve(process.argv[3]!);
+  mkdirSync(dir);
+  for (const [id, ext, bytes] of homebrew()) {
+    const folder = join(dir, 'games', id);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'Sol Test - ' + id + '.' + ext), bytes, { flag: 'wx' });
+  }
+} else if (process.argv.length === 4 && process.argv[2] === '--write') {
   const dir = resolve(process.argv[3]!);
   mkdirSync(dir);
   await prepare(dir);
@@ -143,5 +131,5 @@ if (process.argv.length === 4 && process.argv[2] === '--write') {
     rmSync(dir, { recursive: true, force: true });
   }
 } else {
-  throw new Error('usage: node tools/check-resume.ts [--write NEW_DIRECTORY]');
+  throw new Error('usage: node tools/check-resume.ts [--write NEW_DIRECTORY | --homebrew NEW_DIRECTORY]');
 }

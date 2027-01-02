@@ -91,7 +91,7 @@
           session = started;
           session.stats = stats;
           if (session.resumed) toast(t.resumed, 'play');
-          else if (['psp', 'ps2', 'xbox'].includes(game.system)) toast(t.discExperimental, 'warn');
+          else if (['psp', 'ps2', 'xbox', 'n3ds', 'wii'].includes(game.system)) toast(t.discExperimental, 'warn');
           else if (game.system === 'dc') toast(t.dcExperimental, 'warn');
           else if (game.system === 'gamecube') toast(t.gcExperimental, 'warn');
           opened();

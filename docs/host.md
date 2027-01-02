@@ -16,8 +16,15 @@ the display, speaks to it over a control socket and carries the pad across as `p
 and draws a cursor on the lower one. Move it with either stick or LT and the D-pad. RT touches
 the screen. Images over 128 MiB use a read-only file mapping.
 
+[Sega CD](segacd.md) and [PC Engine CD](pcecd.md) take an unpacked data track.
+The host owns small tracks in memory and maps tracks above 128 MiB read-only.
+It reads the whole track once to identify the disc. Keep the file available
+and unchanged while the game is running. Save states exclude the track.
+
 [Nintendo 3DS](n3ds.md) runs plain `.3dsx` homebrew from `games/n3ds`.
 Hold LT and use the D-pad to steer the stylus, then press RT to touch the lower screen.
+
+[Wii](wii.md) runs plain `.dol` homebrew from `games/wii` with SI gamepads.
 
 [PlayStation Portable](psp.md) reads uncompressed UMD images from `games/psp`.
 [PlayStation 2](ps2.md) reads ELF, ISO and CHD files from `games/ps2`.
@@ -68,6 +75,8 @@ without the front, the host still runs a game from a shell.
 
 ## Tools and verification
 
+The [homebrew guide](diagnostics.md) explains how to generate a card-ready test set for the experimental systems.
+
 `tools/gpu-probe/` asks a board's drivers what they really expose (EGL/GLES and Vulkan, pure
 Rust, loading the vendor libraries at run time). `tools/pi-run.sh` builds the host for a Pi
 with [solui's cross-linker](../solui/tools/pi-build.sh), waits for no other run to hold the
@@ -86,7 +95,7 @@ the board build of `solhost` into one directory on the board, then run
 `SOLHOST=./solhost sh check-resume.sh --fixtures games-test`.
 
 Copy the entire directory, including `adapters/`. The generated set checks
-all 31 native console IDs plus four adapter configurations under `gb` and
+all 32 native console IDs plus four adapter configurations under `gb` and
 `snes`. Super Game Boy runs once with the built-in adapter and once with a
 synthetic SNES base image. The test checks the state headers and TV preview
 size so both paths must work. It also checks a Sufami Turbo slot B read and

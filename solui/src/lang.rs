@@ -5,7 +5,7 @@
 //!
 //! Written from the mockup's English, do not edit by hand.
 
-pub static EN: [(&str, &str); 885] = [
+pub static EN: [(&str, &str); 887] = [
     (" Dopiszesz go w WebUI, przy tej grze w bibliotece.", " Add one in the WebUI, at this game in the library."),
     (" Konsola nie jest jeszcze połączona z żadną siecią. Wybierzesz ją i wpiszesz hasło padem.", " The console is not on any network yet. Pick one and type the password with the pad."),
     (" Pobierze się sam, gdy konsola będzie w sieci, a osiągnięcia zadziałają potem także bez niej.", " It comes by itself once the console is online, and achievements then work without a network too."),
@@ -77,6 +77,7 @@ pub static EN: [(&str, &str); 885] = [
     ("Czekam na logowanie", "Waiting for the sign-in"),
     ("Czekam na przeglądarkę", "Waiting for a browser"),
     ("Czerwony obraz", "Red display"),
+    ("Cztery kontrolery", "Four controllers"),
     ("Cztery odcienie zieleni, tysiące godzin.", "Four shades of green, thousands of hours."),
     ("Cztery pady, jeden kanapowy turniej.", "Four pads, one couch tournament."),
     ("Czy widzisz wszystkie cztery narożniki?", "Can you see all four corners?"),
@@ -470,6 +471,7 @@ pub static EN: [(&str, &str); 885] = [
     ("Profile", "Profiles"),
     ("Programy BLL z nagłówkiem BS93.", "BLL homebrew with a BS93 header."),
     ("Programy homebrew w formacie 3DSX.", "Homebrew programs in 3DSX format."),
+    ("Programy homebrew w formacie DOL.", "Homebrew programs in DOL format."),
     ("Proporcje", "Aspect ratio"),
     ("Przed wyjściem zapisz grę w jej menu.", "Save in the game’s own menu before you quit."),
     ("Przeglądaj", "Browse"),

@@ -137,6 +137,17 @@ pub unsafe extern "C" fn open(sys: *const u8, sys_len: usize, rom: *const u8, ro
     })
 }
 
+/// Open a complete Sega CD or PC Engine CD data track without a second copy.
+///
+/// # Safety
+/// Pass the live pointer returned by alloc(len), exactly once. This call
+/// consumes the allocation even on error. Do not call free on it.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub unsafe extern "C" fn open_track(ptr: *mut u8, len: usize, sega: u32) -> i32 {
+    let rom = unsafe { Vec::from_raw_parts(ptr, len, len) };
+    power_on(|_| cores::open_track(rom, sega != 0))
+}
+
 /// A DS cartridge can be 512 MiB. Transfer its buffer to the emulator
 /// instead of copying the whole image a second time in wasm memory.
 ///

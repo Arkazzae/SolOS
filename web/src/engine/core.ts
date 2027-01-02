@@ -20,6 +20,7 @@ interface Exports {
   open_saturn(len: number): number;
   cd_system(len: number): number;
   open_nds(rom: number, romLen: number): number;
+  open_track(rom: number, romLen: number, sega: number): number;
   close(): void;
   run_frame(pad1: number, pad2: number, pad3: number, pad4: number): void;
   stylus(x: number, y: number): void;
@@ -70,6 +71,12 @@ export type StreamedSystem = 'ps2' | 'psp' | 'xbox' | 'gamecube' | 'dc';
 
 export function streamed(system?: string): system is StreamedSystem {
   return system === 'ps2' || system === 'psp' || system === 'xbox' || system === 'gamecube' || system === 'dc';
+}
+
+// Large images live as Blobs in IndexedDB. When read into an ArrayBuffer,
+// the worker should take the buffer instead of receiving a structured clone.
+export function largeImage(system: string): boolean {
+  return streamed(system) || ['nds', 'ps1', 'saturn', 'segacd', 'pcecd'].includes(system);
 }
 
 interface DiscSource {
@@ -145,11 +152,12 @@ export class Machine {
     if (this.disc) {
       if (system === 'saturn') result = this.x.open_saturn(this.disc.length);
       else result = this.x.open_ps1(this.disc.length);
-    } else if (system === 'nds') {
-      // DS cards can be 512 MiB. open_nds takes ownership of this allocation even on failure.
+    } else if (system === 'nds' || system === 'segacd' || system === 'pcecd') {
+      // Both entry points consume this allocation even on failure.
       const ptr = this.x.alloc(rom.length);
       new Uint8Array(this.x.memory.buffer, ptr, rom.length).set(rom);
-      result = this.x.open_nds(ptr, rom.length);
+      result = system === 'nds' ? this.x.open_nds(ptr, rom.length)
+        : this.x.open_track(ptr, rom.length, Number(system === 'segacd'));
     } else {
       result = this.pass(encode.encode(system), (s, sLen) => this.pass(rom, (r, rLen) => this.x.open(s, sLen, r, rLen)));
     }

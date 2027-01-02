@@ -16,7 +16,7 @@
 // request's success comes before the commit, and only the commit means the data is kept.
 
 import wasmUrl from '../../../target/wasm32-unknown-unknown/release/solweb.wasm?url';
-import { Machine, streamed } from './core.ts';
+import { Machine, largeImage } from './core.ts';
 import { catalogEntry, cartridgeCrc, dsEntry, hasCatalog, saturnEntry, type CatalogEntry } from './gamedb.ts';
 import { Remote } from './remote.ts';
 import type { Saved } from './protocol.ts';
@@ -277,7 +277,7 @@ export async function add(file: File, selection: readonly File[] = []): Promise<
   if (hasCatalog(system)) title.crc = cartridgeCrc(system, rom);
   await write(['roms', 'games'], (tx) => {
     // DS cards and disc images can exceed the serialized value limit. IndexedDB stores Blob data separately.
-    tx.objectStore('roms').put(system === 'nds' || system === 'ps1' || system === 'saturn' || streamed(system) ? file.slice() : rom, id);
+    tx.objectStore('roms').put(largeImage(system) ? file.slice() : rom, id);
     if (hasFiles) tx.objectStore('roms').put(files, 'media/' + id);
     tx.objectStore('games').put(title);
   });

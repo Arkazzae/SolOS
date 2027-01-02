@@ -288,7 +288,7 @@ function dropZone(compact = false) {
   const big = phone.matches ? (compact ? T('Wybierz więcej plików') : T('Wybierz pliki z telefonu')) : compact ? T('Upuść więcej plików albo kliknij') : T('Przeciągnij gry tutaj');
   return `<label class="drop${compact ? ' is-compact' : ''}" for="files" data-drop>${ICON.upload}<b>${big}</b>
     <p>${phone.matches ? '' : T('albo kliknij, żeby wybrać pliki. ')}${T('Konsola rozpozna każdą grę i odłoży ją do folderu jej konsoli.')}</p>
-    <small>${T('ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), PS2 (.iso, .chd, .elf), PSP (.iso), Xbox (.iso, .xiso, .xbe), Sega Saturn (.iso, .bin, .chd), GameCube (.gcm, .rvz, .iso), Dreamcast (.chd), kartridże PICO-8 (.p8.png). Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Do gier Sufami Turbo i Satellaview dołącz odpowiednio sufami.rom lub bsx.rom.')}</small></label>`;
+    <small>${T('ROM-y, także w archiwach .zip, .rar i .7z, obrazy płyt PlayStation (.chd, .cue z .bin, .iso, .img, .pbp), PS2 (.iso, .chd, .elf), PSP (.iso), Xbox (.iso, .xiso, .xbe), Sega Saturn (.iso, .bin, .chd), GameCube (.gcm, .rvz, .iso), Dreamcast (.chd), Sega CD (.scd, .iso, .bin, .img), PC Engine CD (.pcecd, .iso) i kartridże PICO-8 (.p8.png). Programy homebrew dla 3DS i Wii wgraj jako .3dsx i .dol. Gry Nintendo DS (.nds, .srl) wgraj bez archiwum. Do gier Sufami Turbo i Satellaview dołącz odpowiednio sufami.rom lub bsx.rom.')}</small></label>`;
 }
 // Only the queue's own rows change while a file goes, so a choice in progress elsewhere on the page stays.
 function drawProgress(f) {
@@ -387,9 +387,12 @@ function waitingRows() {
 
 const gameParams = g => ({ dir: g.dir, file: g.file });
 const saveCount = g => (g.qr ? 1 : 0) + (g.sram ? 1 : 0) + g.states;
-const experimentalDisc = g => ['ps2', 'psp', 'xbox'].includes(g.sys);
+const experimentalCore = g => [
+  'ps2', 'psp', 'xbox', 'sg1000', 'sgx', 'a2600', 'segacd', 'pcecd', 'mars',
+  'neogeo', 'a7800', 'lynx', 'ws', 'vb', 'n3ds', 'wii',
+].includes(g.sys);
 const sharedStorage = g => g.sys === 'gamecube' || g.sys === 'psp';
-const raOf = g => (V.S.ra && !experimentalDisc(g) ? raOverview()?.games.find(x => x.dir === g.dir && x.file === g.file) ?? null : null);
+const raOf = g => (V.S.ra && !experimentalCore(g) ? raOverview()?.games.find(x => x.dir === g.dir && x.file === g.file) ?? null : null);
 const raOverview = () => (V.S.ra ? ask('ra:overview', '/api/ra/overview') : null);
 const raHistory = () => (V.S.ra ? ask('ra:history', '/api/ra/history') : null);
 
@@ -397,7 +400,7 @@ function gameHead(g) {
   const flags = [g.qr && `<span class="flag">${ICON.pause}Quick Resume</span>`, g.isNew && `<span class="new-tag">${T('Nowa')}</span>`].filter(Boolean).join('');
   const meta = [sysOf(g.sys).name, g.y, g.dev].filter(Boolean).join(' · ');
   return `<div class="g-head">${cover(g)}<div class="g-title"><h1>${esc(g.t)}</h1><p class="g-meta">${esc(meta)}</p>
-    ${experimentalDisc(g) ? `<p class="g-meta">${T('Eksperymentalna obsługa gier na {0}. Nie wszystkie gry działają poprawnie.', sysOf(g.sys).short)}</p>` : ''}
+    ${experimentalCore(g) ? `<p class="g-meta">${T('Eksperymentalna obsługa gier na {0}. Nie wszystkie gry działają poprawnie.', sysOf(g.sys).short)}</p>` : ''}
     ${g.sys === 'n3ds' ? `<p class="g-meta">${T('Przytrzymaj LT i użyj krzyżaka, aby poruszać rysikiem. RT dotyka dolnego ekranu.')}</p>` : ''}
     ${g.sys === 'nds' ? `<p class="g-meta">${T('Poruszaj rysikiem gałkami lub przytrzymaj LT i użyj krzyżaka. Naciśnij RT, aby dotknąć ekranu.')}</p>` : ''}
     ${g.sys === 'gamecube' ? `<p class="g-meta">${T('Obsługa GameCube jest eksperymentalna. Szybkość zależy od gry i urządzenia. Niektóre gry mogą działać wolno lub się nie uruchomić.')}</p>` : ''}
@@ -460,7 +463,7 @@ function savesHtml(g, narrow = false) {
 }
 
 function achHtml(g) {
-  if (experimentalDisc(g)) return `<div class="empty">${T('Sol nie obsługuje jeszcze osiągnięć w grach na {0}.', sysOf(g.sys).short)}</div>`;
+  if (experimentalCore(g)) return `<div class="empty">${T('Sol nie obsługuje jeszcze osiągnięć w grach na {0}.', sysOf(g.sys).short)}</div>`;
   if (g.sys === 'dc') return `<div class="empty">${T('Sol nie obsługuje jeszcze osiągnięć Dreamcasta.')}</div>`;
   if (g.sys === 'gamecube') return `<div class="empty">${T('Sol nie obsługuje jeszcze osiągnięć GameCube.')}</div>`;
   if (!V.S.ra) return `<div class="empty">${T('Zaloguj się do RetroAchievements w ustawieniach konsoli, a tu pojawi się zestaw tej gry.')}

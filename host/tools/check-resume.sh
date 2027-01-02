@@ -9,6 +9,7 @@ consoles=$("$host" --consoles)
 all=0
 adapters=
 reference=
+reference_systems=
 case "${1:-}" in
     --fixtures)
         [ "$#" -eq 2 ] || fail "usage: $0 --fixtures DIRECTORY"
@@ -80,11 +81,19 @@ if [ -n "$reference" ]; then
     # A display refresh must correspond to one guest frame even for
     # 50 Hz and 75 Hz machines when comparing with the WebAssembly run.
     export SOLHOST_ONE_FRAME=1
+    reference_systems=$(cat "$reference/systems") || fail "missing reference manifest"
+    [ -n "$reference_systems" ] || fail "empty reference manifest"
+    for id in $reference_systems; do
+        case " $consoles " in *" $id "*) ;; *) fail "unknown reference console $id" ;; esac
+        for frame in 2 "$SOLHOST_FRAMES" "$((SOLHOST_FRAMES + 2))" "$((2 * SOLHOST_FRAMES))"; do
+            [ -s "$reference/$id-$frame" ] || fail "missing reference for $id at frame $frame"
+        done
+    done
     [ "$SOLHOST_FRAMES" = "$(cat "$reference/frames")" ] || fail "reference set uses a different frame count"
 fi
 
 check_reference() {
-    [ -n "$reference" ] && [ -f "$reference/$sys-2" ] || return 0
+    case " $reference_systems " in *" $sys "*) ;; *) return 0 ;; esac
     digest=$(sha256sum "$dir/$1")
     [ "${digest%% *}" = "$(cat "$reference/$sys-$2")" ] || fail "$sys $1 differs from WebAssembly at frame $2"
     echo "MATCH $sys $1 at $2"

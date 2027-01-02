@@ -23,6 +23,15 @@ mod sms;
 mod snes;
 pub(crate) use snes::Media;
 
+/// Take ownership of the track buffer already allocated in WebAssembly.
+pub fn open_track(rom: Vec<u8>, sega: bool) -> Result<Box<dyn Core>, String> {
+    if sega {
+        Ok(Box::new(standard::Console(Box::new(segacd::SegaCd::with_track(rom)?))))
+    } else {
+        Ok(Box::new(pce::Pce::with_track(rom)?))
+    }
+}
+
 /// The time now, as the page gives it: seconds since 1970 in UTC, and the
 /// same in the player's time zone.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -100,6 +109,7 @@ pub fn open(sys: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, Strin
         "ws" => Box::new(standard::Console(Box::new(ws::WonderSwan::new(rom)?))),
         "vb" => Box::new(standard::Console(Box::new(vb::VirtualBoy::new(rom)?))),
         "n3ds" => Box::new(standard::Console(Box::new(n3ds::ThreeDs::new(rom)?))),
+        "wii" => Box::new(standard::Console(Box::new(wii::Wii::new(rom)?))),
         "a2600" => Box::new(atari::Atari::new(rom)?),
         "sg1000" => Box::new(sms::Sms::new(rom, ::sms::System::Sg1000)?),
         "sgx" => Box::new(pce::Pce::new_sgx(rom)?),
@@ -179,7 +189,7 @@ mod tests {
             // Headerless homebrew cartridges can be just a few instructions.
             assert!(open(sys, &[]).is_err());
         }
-        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "sgx", "segacd", "mars", "pcecd", "neogeo", "a7800", "lynx", "ws", "vb", "n3ds", "a2600", "pico8"] {
+        for sys in ["nes", "snes", "sgb", "gb", "gbc", "gba", "n64", "nds", "ps1", "saturn", "dc", "gamecube", "ps2", "psp", "xbox", "md", "pce", "sgx", "segacd", "mars", "pcecd", "neogeo", "a7800", "lynx", "ws", "vb", "n3ds", "wii", "a2600", "pico8"] {
             assert!(open(sys, &[0; 16]).is_err(), "{sys} took 16 zeros for a game");
         }
     }

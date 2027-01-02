@@ -126,6 +126,10 @@ const IDENTITY: Readonly<Record<SystemId, Identity>> = {
     hue: '#8a3853',
     epic: { en: 'Dual screens', pl: 'Dwa ekrany 3DS' },
   },
+  wii: {
+    hue: '#306887',
+    epic: { en: 'Four controllers', pl: 'Cztery kontrolery' },
+  },
   pico8: {
     hue: '#8f4869',
     epic: { en: 'The Fantasy Console', pl: 'Fantazyjna Konsola' },

@@ -136,6 +136,7 @@ const PAGE: &[(&str, &str, &[u8])] = &[
     ("/img/ws.webp", "image/webp", include_bytes!("../web/img/ws.webp")),
     ("/img/vb.webp", "image/webp", include_bytes!("../web/img/vb.webp")),
     ("/img/n3ds.webp", "image/webp", include_bytes!("../web/img/n3ds.webp")),
+    ("/img/wii.webp", "image/webp", include_bytes!("../web/img/wii.webp")),
     ("/img/pico8.webp", "image/webp", include_bytes!("../web/img/pico8.webp")),
 ];
 
@@ -684,8 +685,9 @@ fn place_archive(games: &Path, file: &str) -> Result<Place, (u16, String)> {
     let carts = || CONSOLES.iter().filter(|(sys, ..)| archive::extensions(sys).is_some());
     // A .bin is a Mega Drive cartridge as often as a disc's track or anything else's dump, so it does not
     // decide a console (a Mega Drive's own .md, .gen and .smd do).
+    // A .o can be an unrelated object file. Only a loose BLL image is probed here.
     fn decisive<'a>(exts: &[&'a str]) -> Vec<&'a str> {
-        exts.iter().copied().filter(|e| *e != "bin").collect()
+        exts.iter().copied().filter(|e| !matches!(*e, "bin" | "o")).collect()
     }
     if let Some(&(sys, ..)) =
         carts().find(|(_, _, exts)| holds(&exts[..1])).or_else(|| carts().find(|(_, _, exts)| holds(&decisive(exts))))
@@ -1871,6 +1873,18 @@ mod tests {
             put("Game.zip", archive::zip(&[(file, b"disc")], false));
             assert_eq!(place_archive(&games, "Game.zip").unwrap_err().0, 415);
         }
+        for (file, id) in [
+            ("Demo.NEO", "neogeo"), ("Demo.a78", "a7800"), ("Demo.lyx", "lynx"),
+            ("Mono.WS", "ws"), ("Colour.wsc", "ws"), ("Red.VB", "vb"), ("Red.vboy", "vb"),
+            ("Upper.3DSX", "n3ds"), ("Test.DOL", "wii"),
+        ] {
+            assert_eq!(place(&games, file), Place::Console(id, "rozszerzeniu"));
+            let zip = format!("{file}.zip");
+            put(&zip, archive::zip(&[(file, b"homebrew")], false));
+            assert_eq!(place_archive(&games, &zip).unwrap(), Place::Console(id, "archiwum"));
+        }
+        put("Object.zip", archive::zip(&[("Object.o", b"unrelated object")], false));
+        assert_eq!(place_archive(&games, "Object.zip").unwrap(), Place::Unsorted);
         put("Stuff.zip", archive::zip(&[("dump.bin", b"what")], false));
         assert_eq!(place_archive(&games, "Stuff.zip").unwrap(), Place::Unsorted);
         // The later part of a set goes where its first did, whichever came first. A .zip's bytes

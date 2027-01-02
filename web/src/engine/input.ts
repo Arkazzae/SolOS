@@ -110,7 +110,7 @@ export class Input {
   }
 
   private get usesTriggers(): boolean {
-    return this.system === 'nds' || this.system === 'n3ds' || this.system === 'vb'
+    return this.system === 'nds' || this.system === 'n3ds' || this.system === 'vb' || this.system === 'wii'
       || this.system === 'n64' || this.system === 'ps1' || this.system === 'saturn' || this.analogPad;
   }
 

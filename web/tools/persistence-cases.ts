@@ -11,6 +11,7 @@ import { lynx } from './lynx.ts';
 import { ws } from './ws.ts';
 import { vb } from './vb.ts';
 import { n3ds } from './n3ds.ts';
+import { wii } from './wii.ts';
 import { huCard } from './hucard.ts';
 import { checkMbc3Clock } from './rtc.ts';
 import { catalogEntry } from '../src/engine/gamedb.ts';
@@ -223,9 +224,33 @@ async function resumeDiagnostic(
     check(touchPoint(40, 240, 400, 480, system)?.join() === '0,0', '3DS lower screen origin');
     check(touchPoint(719, 959, 800, 960, system)?.join() === '319,239', '3DS scaled lower corner');
   }
+  if (system === 'wii') {
+    const broken = rom.slice();
+    new DataView(broken.buffer).setUint32(0xe0, 0x80000001);
+    check(detect(file, broken) === null, 'Wii DOL accepted an unaligned entry point');
+    const header = new DataView(broken.buffer);
+    header.setUint32(0xe0, new DataView(rom.buffer).getUint32(0xe0));
+    // Mirror the first text section into a data slot at the same address.
+    for (const at of [0, 0x48, 0x90]) header.setUint32(at + 7 * 4, header.getUint32(at));
+    check(detect(file, broken) === null, 'Wii DOL accepted overlapping sections');
+    check(detect(file, rom.subarray(0, 0x100)) === null, 'Wii DOL accepted missing sections');
+  }
+  if (system === 'n3ds' || system === 'vb' || system === 'wii') {
+    const target = new EventTarget();
+    const input = new Input(target);
+    input.system = system;
+    input.keyboard = true;
+    for (const code of ['Digit1', 'Digit3']) target.dispatchEvent(new KeyboardEvent('keydown', { code }));
+    const poll = input.poll();
+    check(poll.pads[0] === (Pad.l2 | Pad.r2) && !poll.fast, system + ' lost a trigger');
+    input.keyboard = false;
+  }
   if (system === 'mars') check(detect('game.bin', rom) === 'mars', '32X misidentified as Mega Drive');
   const { game } = await store.add(new File([rom], file));
   check(game.system === system, system + ' imported on the wrong shelf');
+  if (system === 'segacd' || system === 'pcecd') {
+    check(await store.storedImage(game.id) instanceof Blob, system + ' must store the track as a Blob');
+  }
   const speaker = await Speaker.start();
   try {
     const first = await openSession(game, speaker);
@@ -265,6 +290,10 @@ async function resumeDiagnostic(
       const touch = pixel(40, 240);
       check(touch[0]! > 200 && touch[1]! > 200 && touch[2]! < 32, '3DS touch did not reach lower screen');
       check(pixel(0, 0)[0]! > 200, '3DS B button did not switch the upper screen');
+    }
+    if (system === 'wii') {
+      const rgb = pixel(0, 0);
+      check(rgb[0]! > 220 && rgb[1]! > 220 && rgb[2]! > 220, 'Wii pad did not switch XFB colour');
     }
     if (system === 'ws') {
       check(pixel(0, 0)[0]! < 32, 'WonderSwan A did not switch to night');
@@ -1306,6 +1335,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['WonderSwan slot and Quick Resume', () => resumeDiagnostic('ws', 'test.WS', ws(), 224, 144)],
     ['Virtual Boy slot and Quick Resume', () => resumeDiagnostic('vb', 'test.VB', vb(), 384, 224)],
     ['Nintendo 3DS slot and Quick Resume', () => resumeDiagnostic('n3ds', 'test.3DSX', n3ds(), 400, 480)],
+    ['Wii slot and Quick Resume', () => resumeDiagnostic('wii', 'test.DOL', wii(), 320, 240)],
     ['PICO-8 cartdata and Quick Resume', () => cartridgeResume('pico8')],
     ['worker retains uncommitted SRAM', uncommittedWorkerSave],
     ['manual save retries failed cartridge persistence', manualRetry],

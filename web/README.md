@@ -8,6 +8,8 @@ Consoles: NES (`.nes`), Mega Drive (`.md`, `.gen`, `.smd`, `.bin`), Master Syste
 Game Boy (`.gb`), Super Game Boy (`.sgb`), Game Boy Color (`.gbc`, `.cgb`), Game Boy Advance (`.gba`), Nintendo DS (`.nds`, `.srl`), Nintendo 64 (`.z64`, `.n64`, `.v64`, `.u64`), PC Engine / TurboGrafx-16 HuCards (`.pce`) and PICO-8 (`.p8`, `.p8.png`).
 Super Nintendo accepts `.sfc`, `.smc`, `.swc`, `.fig`, Sufami Turbo (`.st`) and Satellaview (`.bs`).
 
+Use the [interactive diagnostic set](../docs/diagnostics.md) to try the experimental systems and check their controls.
+
 [Sega CD](../docs/segacd.md) accepts homebrew data tracks in `.scd`, `.iso`, `.bin` or `.img` files.
 [PC Engine CD](../docs/pcecd.md) accepts single 2048-byte sector data tracks in `.pcecd` or `.iso` files.
 [Sega 32X](../docs/mars.md) accepts raw `.32x` and `.bin` cartridges. These three cores have
@@ -19,6 +21,7 @@ interactive diagnostics, limited boot services and no confirmed commercial compa
 [WonderSwan](../docs/ws.md) takes raw `.ws` or `.wsc` images with a 16-byte cartridge footer.
 [Virtual Boy](../docs/vb.md) shows the left eye from `.vb` and `.vboy` cartridges.
 [Nintendo 3DS](../docs/n3ds.md) runs experimental `.3dsx` homebrew. Touch or drag on the lower screen, or hold LT and steer the D-pad, then press RT.
+[Wii](../docs/wii.md) runs experimental PowerPC homebrew programs in plain `.dol` format.
 
 [Nintendo GameCube](../docs/gamecube.md) accepts `.iso`, `.gcm` and `.rvz` (zstd or uncompressed).
 This experimental port can run well below real time. Each game has its own 251-block

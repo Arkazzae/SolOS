@@ -5,6 +5,10 @@ use crate::pad::*;
 pub struct Pce(pce::Pce);
 
 impl Pce {
+    pub fn with_track(rom: Vec<u8>) -> Result<Self, String> {
+        pce::Pce::with_cd_track(rom).map(Self)
+    }
+
     pub fn new_cd(rom: &[u8]) -> Result<Self, String> {
         pce::Pce::new_cd(rom).map(Self).map_err(|e| e.to_string())
     }

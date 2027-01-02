@@ -34,6 +34,7 @@ interface Exports {
   audio_stereo(): number;
   sample_hz(): number;
   save_state(): number;
+  save_checkpoint(): number;
   load_state(ptr: number, len: number): number;
   sram(): number;
   load_sram(ptr: number, len: number): void;
@@ -215,9 +216,9 @@ export class Machine {
     return new Int16Array(this.x.memory.buffer, ptr, this.x.audio_len());
   }
 
-  /** The whole machine, for Quick Resume. */
-  saveState(): Uint8Array<ArrayBuffer> {
-    const size = this.x.save_state();
+  /** Raw snapshots for rollback, or a persistent state with cartridge clock metadata. */
+  saveState(kind: 'raw' | 'checkpoint' = 'raw'): Uint8Array<ArrayBuffer> {
+    const size = kind === 'checkpoint' ? this.x.save_checkpoint() : this.x.save_state();
     if (!size) throw new Error('Empty snapshot');
     return this.outBytes(size);
   }

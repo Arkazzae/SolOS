@@ -101,3 +101,34 @@ fn clock_in_save_data() {
     gb.pass_time(1);
     assert_eq!(registers(&gb.save_data(0).unwrap()), [0, 1, 0, 0, 0]);
 }
+
+/// A cartridge that never reads or writes its clock. A battery export must
+/// still include all completed seconds, without disturbing the live state.
+#[test]
+fn idle_mbc3_clock_is_current_in_the_battery_file() {
+    for model in [Model::Dmg, Model::Cgb] {
+        let mut rom = vec![0; 0x8000];
+        rom[0x100..0x102].copy_from_slice(&[0x18, 0xfe]); // JR -2
+        rom[0x147] = 0x0f;
+        let mut gb = Gb::new(&rom, model).unwrap();
+        for _ in 0..90 {
+            gb.run_frame(0);
+        }
+        let state = gb.save_state();
+        let data = gb.save_data(100).unwrap();
+        assert_eq!(data[0], 1, "{model:?}");
+        assert_eq!(data[20], 0, "the previous latch is independent");
+        assert_eq!(gb.save_state(), state);
+        assert_eq!(gb.save_data(100).unwrap(), data);
+
+        let mut loaded = Gb::new(&rom, model).unwrap();
+        loaded.load_save_data(&data, 105);
+        assert_eq!(loaded.save_data(105).unwrap()[0], 6);
+        loaded.load_state(&state).unwrap();
+        loaded.pass_time(5);
+        for _ in 0..40 {
+            loaded.run_frame(0);
+        }
+        assert_eq!(loaded.save_data(106).unwrap()[0], 7, "the partial second survived");
+    }
+}

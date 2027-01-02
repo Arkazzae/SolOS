@@ -3,6 +3,7 @@
 
 import * as images from './resume-images.ts';
 import { huCard } from './hucard.ts';
+import { checkMbc3Clock } from './rtc.ts';
 import { catalogEntry } from '../src/engine/gamedb.ts';
 import { Pad } from '../src/engine/core.ts';
 import { touchPoint } from '../src/engine/stylus.ts';
@@ -1151,6 +1152,7 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['v2 Sega cartridges gain metadata and keep their saves', upgradeCatalog],
     ['Sega cartridge metadata follows content and console', recognizeCartridges],
     ['HuCard copier headers and Saturn region and disc metadata', retroMetadata],
+    ['MBC3 clock advances once on Quick Resume', checkMbc3Clock],
     ['transaction abort rejects and allows retry', abortedWrite],
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],

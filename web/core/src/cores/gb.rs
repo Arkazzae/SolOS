@@ -7,10 +7,55 @@ use crate::pad::*;
 
 pub struct Gb {
     gb: gb::Gb,
-    /// The time the page last gave, for the clock an MBC3 cartridge keeps
-    /// beside its save (the save holds when it was taken, so the clock moves
-    /// on by the time between).
-    now: u64,
+    clock: CartridgeClock,
+}
+
+/// Shared by the handheld and both Super Game Boy adapters. Keep the UTC
+/// time with each persistent snapshot, independently of newer battery saves.
+pub(super) struct CartridgeClock {
+    timed: bool,
+    pub(super) utc: Option<u64>,
+    resume_from: Option<u64>,
+}
+
+impl CartridgeClock {
+    const TAG: &[u8; 8] = b"SOLRTC01";
+
+    pub(super) fn new(timed: bool) -> Self {
+        Self { timed, utc: None, resume_from: None }
+    }
+
+    pub(super) fn checkpoint(&self, mut raw: Vec<u8>) -> Vec<u8> {
+        if self.timed && let Some(utc) = self.utc {
+            raw.extend_from_slice(Self::TAG);
+            raw.extend_from_slice(&utc.to_le_bytes());
+        }
+        raw
+    }
+
+    pub(super) fn restore(
+        &mut self,
+        data: &[u8],
+        load: impl FnOnce(&[u8]) -> Result<(), String>,
+    ) -> Result<(), String> {
+        // Old snapshots and netplay states contain only the machine.
+        self.resume_from = if self.timed
+            && let Some((raw, tail)) = data.split_last_chunk::<16>()
+            && &tail[..8] == Self::TAG
+        {
+            load(raw)?;
+            Some(u64::from_le_bytes(tail[8..].try_into().unwrap()))
+        } else {
+            load(data)?;
+            None
+        };
+        Ok(())
+    }
+
+    pub(super) fn update(&mut self, utc: u64) -> u64 {
+        self.utc = Some(utc);
+        self.resume_from.take().map_or(0, |saved| utc.saturating_sub(saved))
+    }
 }
 
 /// The original Game Boy's four shades, lightest first: its green.
@@ -30,7 +75,7 @@ pub(super) const MAP: [(u32, u8); 8] = [
 impl Gb {
     pub fn new(rom: &[u8]) -> Result<Gb, String> {
         let gb = gb::Gb::new(rom, gb::Model::detect(rom)).map_err(|e| e.to_string())?;
-        Ok(Gb { gb, now: 0 })
+        Ok(Gb { gb, clock: CartridgeClock::new(gb::has_rtc(rom)) })
     }
 }
 
@@ -68,19 +113,23 @@ impl Core for Gb {
         self.gb.save_state()
     }
 
+    fn save_checkpoint(&self) -> Vec<u8> {
+        self.clock.checkpoint(self.save_state())
+    }
+
     fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
-        self.gb.load_state(data).map_err(|e| e.to_string())
+        self.clock.restore(data, |raw| self.gb.load_state(raw).map_err(|e| e.to_string()))
     }
 
     fn sram(&self) -> Option<Vec<u8>> {
-        self.gb.save_data(self.now)
+        self.gb.save_data(self.clock.utc.unwrap_or_default())
     }
 
     fn load_sram(&mut self, data: &[u8]) {
-        self.gb.load_save_data(data, self.now);
+        self.gb.load_save_data(data, self.clock.utc.unwrap_or_default());
     }
 
     fn set_clock(&mut self, now: Clock) {
-        self.now = now.utc;
+        self.gb.pass_time(self.clock.update(now.utc));
     }
 }

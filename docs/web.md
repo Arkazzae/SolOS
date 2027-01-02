@@ -140,7 +140,12 @@ as UTC and the player's offset, at power-on, after a state goes in and before ea
 clock (Pokémon Ruby, Sapphire and Emerald) is set to the local time at power-on and after a state, and then
 runs with the game, fast forward included; the Game Boy's MBC3 clock keeps the UTC time beside its save, so it
 moves on by the time between; PICO-8 takes its `stat(80)` time of day and, the first time, the seed of
-`rnd()`. No test ROM here has a cartridge clock, so none of this is covered by the check below.
+`rnd()`. The browser persistence test exercises MBC3 with a synthetic cartridge.
+
+The browser uses `save_checkpoint` for Quick Resume and manual slots. For an MBC3 cartridge
+in GB, GBC or Super Game Boy mode the checkpoint records UTC, so the first clock update after
+loading can add elapsed time once. Older snapshots still load without that adjustment.
+Netplay keeps using deterministic raw snapshots from `save_state`.
 
 The memory can grow at any call that allocates. That makes old typed-array views stale, so `core.ts` makes its
 views again after every call. Only the wasm build exports the functions under their plain names: the native

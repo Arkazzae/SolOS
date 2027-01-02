@@ -36,6 +36,11 @@ The default renderer is software. The US release of Tekken 6 (`ULUS-10466`) trie
 OpenGL ES 3 worker and falls back to software if initialization fails. Set `SOL_PSP_GPU=0`
 to force software or `SOL_PSP_GPU=1` to try the experimental GPU path with another disc.
 
+The software renderer clips transformed lines and line strips at the near plane
+when depth clipping is enabled. Wireframe patches share this path. A fully hidden
+line now leaves the rest of the display list running. Line antialiasing remains
+unsupported.
+
 ## Tests
 
 Run from the workspace root. The host integration test uses a synthetic disc and a temporary

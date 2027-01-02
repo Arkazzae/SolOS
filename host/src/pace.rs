@@ -1,7 +1,7 @@
 //! How fast the game runs (Przyspieszenie in the game's menu) and what Licznik wydajności shows of
 //! it. A refresh runs as many of the core's frames as the speed asks: one at the game's own speed
 //! (none on a 50 Hz console's sixth refresh), up to two or four times as many fast, or as many as
-//! fit with no limit; only the last is shown and heard. Fast, a frame runs only while it still ends
+//! fit with no limit. All frames contribute audio at normal speed. Fast, a frame runs only while it still ends
 //! before the refresh has to be drawn, so the display keeps every refresh and a core too slow for
 //! more runs as it did.
 
@@ -60,6 +60,11 @@ impl Speed {
             Speed::Unlimited => MOST,
         }
     }
+}
+
+/// At normal speed the PAL option affects only machines running at about 50 Hz.
+pub fn playback_rate(native: f64, pal_60: bool, one_per_refresh: bool) -> f64 {
+    if one_per_refresh || (pal_60 && native.round() == 50.0) { 60.0 } else { native }
 }
 
 /// Which refreshes run frames, and how many: a console at `hz` frames a second on a 60 Hz display.
@@ -128,8 +133,8 @@ pub struct Meter {
 
 impl Meter {
     /// For a console of `hz` frames a second: its own, not the 60 a PAL game may be made to run at.
-    pub fn new(hz: u32) -> Meter {
-        Meter { hz: f64::from(hz.max(1)), since: Instant::now(), shown: 0, ran: 0, core: Duration::ZERO, reading: None }
+    pub fn new(hz: f64) -> Meter {
+        Meter { hz: hz.max(1.0), since: Instant::now(), shown: 0, ran: 0, core: Duration::ZERO, reading: None }
     }
 
     /// A refresh shown, with the core's frames it ran and their time; true when the reading changed.
@@ -170,6 +175,16 @@ mod tests {
     fn at_its_own_speed_a_60_hz_console_runs_a_frame_each_refresh_and_a_50_hz_one_five_in_six() {
         assert_eq!(refreshes(&mut Pace::new(60), Speed::Normal, 6), [1; 6]);
         assert_eq!(refreshes(&mut Pace::new(50), Speed::Normal, 6), [1, 0, 1, 1, 1, 1]);
+    }
+
+    #[test]
+    fn only_a_fixed_length_probe_can_override_the_wonderswan_refresh_rate() {
+        let rate = 12_000.0 / 159.0;
+        assert_eq!(playback_rate(rate, true, false), rate);
+        assert_eq!(playback_rate(rate, false, true), 60.0);
+        assert_eq!(playback_rate(49.7, true, false), 60.0);
+        assert_eq!(playback_rate(49.7, false, false), 49.7);
+        assert_eq!(playback_rate(59.18, true, false), 59.18);
     }
 
     #[test]
@@ -217,7 +232,7 @@ mod tests {
 
     #[test]
     fn the_meter_reads_once_a_second_against_the_consoles_own_speed() {
-        let mut meter = Meter::new(50);
+        let mut meter = Meter::new(50.0);
         let start = meter.since;
         // A PAL game made to run at 60: 60 frames a second, 120 % of its console.
         for i in 1..60 {

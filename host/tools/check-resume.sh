@@ -79,7 +79,7 @@ check_adapter() {
 if [ -n "$reference" ]; then
     # A display refresh must correspond to one guest frame even for
     # 50 Hz and 75 Hz machines when comparing with the WebAssembly run.
-    export SOLHOST_PAL=60
+    export SOLHOST_ONE_FRAME=1
     [ "$SOLHOST_FRAMES" = "$(cat "$reference/frames")" ] || fail "reference set uses a different frame count"
 fi
 

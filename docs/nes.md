@@ -1,6 +1,6 @@
 # NES emulator (`cores/nes`)
 
-A from-scratch NES (NTSC) core in Rust with no dependencies and no I/O. The caller supplies the cartridge image
+A from-scratch NES (NTSC) core in Rust with no I/O. The caller supplies the cartridge image
 and pad state and gets back video, audio and save state. The core is developed on a PC against public test ROMs
 and runs on the console inside the game host.
 
@@ -22,11 +22,22 @@ on the Zero 2 W.
   the pixel is produced, so a change also affects the last two pixels.
 - **APU:** two pulse channels, triangle, noise and DMC (samples fetched by DMA from CPU memory), the frame
   counter with IRQ, the console's non-linear mixer, high-pass filters and 48 kHz output.
-- **Mappers:** NROM, MMC1, UxROM, CNROM, MMC3 (scanline counter driven by PPU A12) and AxROM, which covers most
-  of the NES library. Battery RAM (game saves) can be saved and loaded by the host.
-- **Save state:** the whole machine is 15–23 KB. A state carries the ROM hash, so a state from another game or
+- **Mappers:** NROM, MMC1, UxROM, CNROM, MMC3 (scanline counter driven by PPU A12), AxROM,
+  [Color Dreams](https://www.nesdev.org/wiki/INES_Mapper_011) (11) and
+  [NINA-001/002 and BNROM](https://www.nesdev.org/wiki/INES_Mapper_034) (34). The host can save and load
+  battery RAM. Disabling [MMC3 RAM](https://www.nesdev.org/wiki/Programming_MMC3) exposes the open bus
+  and preserves the stored bytes.
+- **Save state:** the whole machine is about 7–23 KB, depending on cartridge RAM. A state carries the ROM hash, so a state from another game or
   a corrupted one is rejected without touching the machine. After loading, the game continues bit for bit
   (video and audio).
+
+### Cartridge variants
+
+NES 2.0 submapper 1 selects NINA and submapper 2 selects BNROM for mapper 34. With no recognized
+submapper, CHR ROM larger than 8 KiB selects NINA. NINA writes at `$7FFD`–`$7FFF` select the program
+bank and the two pattern banks while also storing the written bytes in work RAM. BNROM and Color
+Dreams model AND bus conflicts with the active program bank. Conflict-free Color Dreams variants
+may switch to the wrong bank.
 
 ## Testing
 
@@ -42,14 +53,17 @@ Passing, in over 70 ROMs:
 - `mmc3_test_2`, for MMC3 revision B (as in most cartridges).
 - Picture test: the `nmi_sync` demo draws a line with per-pixel `$2001` writes, as on the console
   (`tests/picture.rs`).
-- Save and load of state on boards with every mapper.
+- The synthetic tests in `src/cart/tests.rs` run without downloads. They check bank switching, RAM
+  protection and Quick Resume, including rejection of a state from the other mapper 34 board.
+- The 2005 APU and PPU suites report success as 1 at `$F0`. The sprite and VBlank suites use `$F8`.
+  A zero in either location indicates that the test has yet to report a result.
 
 Failing, from the rest of the collection:
 
 - `apu_reset` (APU state after reset).
 - `sprdma_and_dmc_dma` (sprite DMA timing when a DMC sample fetch lands inside it).
 - `6-MMC3_alt` and `6-MMC6` (other chip revisions).
-- ROMs for mappers the core lacks (5, 11, 22, 28, 34).
+- ROMs for mappers the core lacks (5, 22, 28).
 
 ## Tools
 

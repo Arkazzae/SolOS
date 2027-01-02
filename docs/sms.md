@@ -36,10 +36,15 @@ refresh rate for the machine's video standard.
 | Component | Behavior |
 |---|---|
 | CPU and timing | The [shared Z80](../shared/z80) runs 228 cycles per scanline. NTSC has 262 lines at 59.92 Hz. A PAL Master System has 313 at 49.70 Hz. Game Gear uses NTSC timing in every region. |
-| Cartridge | Sega and Codemasters bank switching, up to 4 MiB of ROM and optional 512-byte copier headers. The Sega mapper exposes two 16 KiB banks of cartridge RAM. |
+| Cartridge | Sega and Codemasters bank switching, up to 4 MiB of ROM and optional 512-byte copier headers. The Sega mapper exposes two 16 KiB RAM banks. Codemasters cartridges can map 8 KiB of work RAM. |
 | Video | Mode 4 backgrounds and sprites, scrolling, priority, collision, overflow and line interrupts. Master System draws 256×192 or 256×224, and can draw 256×240 in PAL. Game Gear shows a 160×144 window with a 12-bit palette. Known Game Gear cartridges that select Master System mode get the full TV picture. |
 | Sound | SN76489 PSG with three tones and a noise channel. Game Gear can route each channel to the left and right speakers independently. |
-| Saves | `save_data()` exposes 32 KiB once the cartridge enables RAM. `save_state()` also keeps the CPU, video, sound and mapper. Loading a state checks the ROM hash, machine and region before replacing the running state. |
+| Saves | `save_data()` exposes 32 KiB once the Sega mapper enables battery RAM. `save_state()` keeps the CPU, video, sound, mapper and cartridge RAM. Loading a state checks the ROM hash, machine and region before replacing the running state. |
+
+The [Codemasters mapper](https://www.smspower.org/Development/Mappers) starts with ROM banks 0, 1
+and 0. Bit 7 of the second bank register at `$4000` maps work RAM into `$A000–$BFFF`, leaving
+`$8000–$9FFF` on ROM. The [Game Gear cartridge that uses this RAM](https://www.smspower.org/Games/ErnieElsGolf-GG)
+has no battery. Quick Resume keeps the contents and the active mapping. A reset clears the work RAM.
 
 The export cartridge header alone does not distinguish Europe from North America. The core defaults to
 US timing for generic export cartridges and PAL for Codemasters Master System cartridges.
@@ -62,5 +67,4 @@ The web [parity check](web.md#checked-against-the-native-build) also runs both d
 
 Earlier headless measurements on a Raspberry Pi Zero 2 W ranged from 409 fps in Balloon Master to
 489 fps in Waternet, with rendering to the display and audio playback excluded. Compatibility limits
-include mid-scanline palette changes, legacy TMS9918 display modes, YM2413 FM audio, cartridge RAM
-on the Codemasters mapper and the Game Gear link cable.
+include mid-scanline palette changes, legacy TMS9918 display modes, YM2413 FM audio and the Game Gear link cable.

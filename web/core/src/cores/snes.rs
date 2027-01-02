@@ -1,6 +1,6 @@
 //! SNES and Super Game Boy share the TV output. A browser worker draws
 //! locally and receives optional firmware from the player's library.
-use super::{Clock, Core, buttons, rgb555};
+use super::{Clock, Core, buttons, gb::CartridgeClock, rgb555};
 use crate::pad::*;
 use ::snes::{Error, Region, Snes, SuperGameBoy};
 use std::collections::BTreeMap;
@@ -14,7 +14,7 @@ enum Machine {
 
 pub struct Nintendo {
     machine: Machine,
-    utc: Option<u64>,
+    clock: CartridgeClock,
 }
 
 pub fn open(system: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, String> {
@@ -51,7 +51,8 @@ pub fn open(system: &str, rom: &[u8], files: &Media) -> Result<Box<dyn Core>, St
         console.set_ppu_threads(0);
         Machine::Console(Box::new(console))
     };
-    Ok(Box::new(Nintendo { machine, utc: None }))
+    let clock = CartridgeClock::new(system == "sgb" && gb::has_rtc(rom));
+    Ok(Box::new(Nintendo { machine, clock }))
 }
 
 const PAD: [(u32, u16); 12] = [
@@ -140,15 +141,19 @@ impl Core for Nintendo {
         }
     }
 
+    fn save_checkpoint(&self) -> Vec<u8> {
+        self.clock.checkpoint(self.save_state())
+    }
+
     fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
-        match &mut self.machine {
-            Machine::Console(m) => m.load_state(data).map_err(|e| e.to_string()),
-            Machine::Adapter(m) => m.load_state(data).map_err(|e| e.to_string()),
-        }
+        self.clock.restore(data, |raw| match &mut self.machine {
+            Machine::Console(m) => m.load_state(raw).map_err(|e| e.to_string()),
+            Machine::Adapter(m) => m.load_state(raw).map_err(|e| e.to_string()),
+        })
     }
 
     fn sram(&self) -> Option<Vec<u8>> {
-        let now = self.utc.unwrap_or_default();
+        let now = self.clock.utc.unwrap_or_default();
         match &self.machine {
             Machine::Console(m) => m.save_data_at(now),
             Machine::Adapter(m) => m.game().save_data(now),
@@ -156,7 +161,7 @@ impl Core for Nintendo {
     }
 
     fn load_sram(&mut self, data: &[u8]) {
-        let now = self.utc.unwrap_or_default();
+        let now = self.clock.utc.unwrap_or_default();
         match &mut self.machine {
             Machine::Console(m) => {
                 let _ = m.load_save_data_at(data, now);
@@ -166,11 +171,17 @@ impl Core for Nintendo {
     }
 
     fn set_clock(&mut self, now: Clock) {
-        if self.utc.is_none()
+        if self.clock.utc.is_none()
             && let Machine::Console(m) = &mut self.machine
         {
             m.set_clock(now.local);
         }
-        self.utc = Some(now.utc);
+        let seconds = self.clock.update(now.utc);
+        if seconds != 0 {
+            match &mut self.machine {
+                Machine::Console(m) => m.pass_time(seconds),
+                Machine::Adapter(m) => m.pass_time(seconds),
+            }
+        }
     }
 }

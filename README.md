@@ -66,7 +66,7 @@ Every system lives in `cores/` as an independent library crate:
 | **Nintendo DS** | `cores/nds` | Dual ARM CPUs with ARMv7 and AArch64 recompilers, stacked screens, stylus input, 2D and 3D graphics, stereo sound, cartridge saves and Quick Resume on console and in the browser | [docs/nds.md](docs/nds.md) |
 | **Mega Drive / Genesis** | `cores/md` | 68000 and Z80 verified against SingleStepTests (821,967 68000 and 1,604,000 Z80 cases), VDP Mode 5, PSG, YM2612 (approximate FM), SRAM, 6-button pads; plays Sonic 1/2/3&K and Streets of Rage 3 | [docs/md.md](docs/md.md) |
 | **Master System / Game Gear** | `cores/sms` | Shared Z80, Mode 4 video, PSG sound with Game Gear stereo, Sega and Codemasters mappers, cartridge RAM, save states, and offline cartridge recognition in `web/` | [docs/sms.md](docs/sms.md) |
-| **NES** | `cores/nes` | Cycle-exact CPU, PPU, and APU; NROM, MMC1, UxROM, CNROM, MMC3, AxROM; passes `nestest` and 70+ Blargg ROMs; supports 2-player online rooms in the browser | [docs/nes.md](docs/nes.md) |
+| **NES** | `cores/nes` | Cycle-by-cycle CPU, PPU and APU, NROM, MMC1, UxROM, CNROM, MMC3, AxROM, Color Dreams, BNROM and NINA. Passes `nestest` and 70+ Blargg ROMs. Supports 2-player online rooms in the browser. | [docs/nes.md](docs/nes.md) |
 | **Super Nintendo** | `cores/snes` | 65C816 with bus access times and DMA/HDMA, every PPU mode up to 512×478 (interlace, pseudo-hires), SPC700 and S-DSP verified sample for sample against `snes_spc`; S-DD1, SA-1, Super FX, Cx4, DSP-1 to DSP-4, OBC1, Seta chips, SPC7110, cartridge clocks, Super Game Boy, Sufami Turbo, offline Satellaview, MSU-1 and light guns; passes `cputest`, `spctest` and GSUTest and runs Super Mario RPG, Star Ocean and Yoshi's Island | [docs/snes.md](docs/snes.md) |
 | **Nintendo GameCube** (experimental) | `cores/gamecube`, `cores/gamecube-gl` | PowerPC interpreter, software GX, stereo audio, four controllers, memory cards and Quick Resume. Native builds also support JIT, GPU rendering and paired discs. | [docs/gamecube.md](docs/gamecube.md) |
 | **Nintendo 64** | `cores/n64` | Interpreter and ARM dynarecs (CPU & RSP), NEON vector unit, multithreaded software RDP, graphics/audio HLE; boots and plays Super Mario 64, Mario Kart 64, GoldenEye 007, Paper Mario, Ocarina of Time, and Donkey Kong 64 with sound and saves | [docs/n64.md](docs/n64.md) |
@@ -74,7 +74,7 @@ Every system lives in `cores/` as an independent library crate:
 | **Sega Dreamcast** (experimental) | `cores/dreamcast` | GD-ROM CHD, SH-4, software PowerVR2, AICA audio, four controllers, a VMU per game and Quick Resume | [docs/dreamcast.md](docs/dreamcast.md) |
 | **Sega Saturn** (experimental) | `cores/saturn` | Dual SH-2 interpreters, software VDP1 and VDP2, SCSP audio, built-in BIOS, two digital pads, backup RAM and Quick Resume on console and in the browser | [docs/saturn.md](docs/saturn.md) |
 | **PlayStation 2** (experimental) | `cores/ps2` | ISO, CHD and ELF boot, EE and IOP, software graphics, stereo sound, a memory card per game and Quick Resume | [docs/ps2.md](docs/ps2.md) |
-| **Original Xbox** (experimental) | `cores/xbox` | XBE and XDVDFS, x86 interpreter, software NV2A, XID input, per-game E: volume and Quick Resume | [docs/xbox.md](docs/xbox.md) |
+| **Original Xbox** (experimental) | `cores/xbox`, `cores/xbox-gl` | XBE and XDVDFS, x86 interpreter, software NV2A, XID input, per-game E: volume and Quick Resume. Native builds have optional AArch64 JIT and GLES acceleration. | [docs/xbox.md](docs/xbox.md) |
 | **PlayStation Portable** (experimental) | `cores/psp`, `cores/psp-gl` | UMD ISO playback, Allegrex CPU, 480×272 display, stereo audio, analog input, Memory Stick and Quick Resume on console and web | [docs/psp.md](docs/psp.md) |
 | **PICO-8** | `cores/pico8` | Compatible console with its own P8 Lua compiler, register VM, coroutines, metatables, GC, 4-channel synth, and pause menu; 200 of 200 test carts run and replay from save state | [docs/pico8.md](docs/pico8.md) |
 | **PC Engine / TurboGrafx-16** | `cores/pce` | HuC6280 with every bus cycle in the chip's own order, VDC with per-line sprite limits, raster interrupts and VRAM DMA, six-channel PSG at 48 kHz; passes all 640,000 HuC6280 SingleStepTests cases and the console-measured VDC timing tests; HuCards first — the SuperGrafx and CD-ROM² are still to come | [docs/pce.md](docs/pce.md) |
@@ -116,10 +116,13 @@ on `main`. Each Actions artifact contains its own `sdcard.img` and checksum file
 ### Pi 5 performance
 
 On a Pi 5 Model B, the ARM64 host passed Quick Resume and manual slot
-restoration for all 19 native systems using offscreen EGL. The PSP hardware
+restoration for all 19 native systems and four additional adapter setups
+using offscreen EGL. The PSP hardware
 renderer ran a Tekken 6 fight at about 32 fps. PS2 performance varies greatly
 by scene. Mister Mosquito reached about 41 fields/s during startup and slowed
-significantly at the title screen. PS2, Xbox and PSP remain experimental.
+significantly at the title screen. On Xbox, 60 refreshes at the start of
+the Chapter I waterfall scene in Ninja Gaiden Black took 100 seconds with
+JIT and GLES enabled. PS2, Xbox and PSP remain experimental.
 
 ### Pi Zero 2 W performance
 

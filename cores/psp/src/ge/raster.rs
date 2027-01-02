@@ -3066,9 +3066,15 @@ impl<'a> Pipeline<'a> {
     }
 
     fn line(&self, memory: &mut Memory, a: Vertex, b: Vertex) -> Result<u64, GeError> {
-        if !self.through && !self.pretransformed && (!inside_clip(a) || !inside_clip(b)) {
-            return Err(self.ge.unsupported("clipped 3D lines"));
-        }
+        let flat = b;
+        let (a, b) = if self.through || self.pretransformed {
+            (a, b)
+        } else {
+            let Some(line) = clip_line(a, b, self.ge.registers[0x1c] & 1 != 0) else {
+                return Ok(0);
+            };
+            line
+        };
         let (Some(a), Some(b)) = (self.screen(a), self.screen(b)) else {
             return Ok(0);
         };
@@ -3103,6 +3109,11 @@ impl<'a> Pipeline<'a> {
             .abs()
             .max((end.position[1] - start.position[1]).abs())
             .ceil() as usize;
+        // A scissor fits in 1024 pixels. Reject extreme projections where
+        // floating point cancellation during clipping exceeds that span.
+        if !start.finite() || !end.finite() || steps > 1025 {
+            return Ok(0);
+        }
         let mut pixels = 0;
         for step in 0..=steps {
             let t = if steps == 0 {
@@ -3121,8 +3132,8 @@ impl<'a> Pipeline<'a> {
                     / steps as f32
             };
             if self.ge.registers[0x50] & 1 == 0 {
-                fragment.color = b.color.map(|value| value.clamp(0.0, 255.0) as u8);
-                fragment.secondary = b.secondary;
+                fragment.color = flat.color.map(|value| value.clamp(0.0, 255.0) as u8);
+                fragment.secondary = flat.secondary;
             }
             pixels += u64::from(self.pixel(
                 memory,
@@ -3151,6 +3162,42 @@ fn triangles(vertices: &[Vertex], primitive: u32) -> impl Iterator<Item = [Verte
 
 fn inside_clip(vertex: Vertex) -> bool {
     vertex.finite() && (0..3).all(|i| vertex.position[i].abs() <= vertex.position[3])
+}
+
+/// Transformed lines use the GE's common-plane reject, then optionally
+/// shorten the segment at Z = -W. The viewport and scissor handle the
+/// remaining XY extent. See PPSSPP's GPU/Software/Clipper.cpp, ProcessLine.
+fn clip_line(a: Vertex, b: Vertex, depth_clip: bool) -> Option<(Vertex, Vertex)> {
+    let (aw, bw) = (a.position[3], b.position[3]);
+    if !a.finite() || !b.finite() || (aw <= 0.0 && bw <= 0.0) {
+        return None;
+    }
+    for i in 0..3 {
+        let (x, y) = (a.position[i], b.position[i]);
+        if (x > aw && y > bw) || (x < -aw && y < -bw) {
+            return None;
+        }
+    }
+    if !depth_clip {
+        return (aw > 0.0 && bw > 0.0).then_some((a, b));
+    }
+
+    // Keep interpolation in homogeneous space, including the vertex
+    // attributes. A vertex behind the eye may still have a visible edge.
+    let da = a.position[2] + aw;
+    let db = b.position[2] + bw;
+    let intersection = |inside: Vertex, outside: Vertex, d: f32, other: f32| {
+        let mut vertex = inside.lerp(outside, d / (d - other));
+        vertex.position[2] = -vertex.position[3];
+        vertex
+    };
+    if da < 0.0 {
+        Some((intersection(b, a, db, da), b))
+    } else if db < 0.0 {
+        Some((a, intersection(a, b, da, db)))
+    } else {
+        Some((a, b))
+    }
 }
 
 /// A triangle clipped by the six planes, on the stack. Each plane adds at most one corner to a convex

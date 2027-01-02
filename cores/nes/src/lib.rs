@@ -401,9 +401,10 @@ impl Nes {
                     self.four.latch(self.pads);
                 }
             }
-            0x4020..0x8000 => self.cart.cpu_write(addr, value, self.cycles),
-            // Mapper registers: the PPU draws with the banks as they were.
-            0x8000.. => {
+            0x4020..0x7ffd => self.cart.cpu_write(addr, value, self.cycles),
+            // NINA starts at $7FFD, other mapper registers at $8000.
+            // Draw the dots up to this write with the previous CHR banks.
+            0x7ffd.. => {
                 self.sync_ppu();
                 self.cart.cpu_write(addr, value, self.cycles);
                 self.ppu.schedule(&self.cart);

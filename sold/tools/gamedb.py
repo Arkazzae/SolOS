@@ -46,9 +46,11 @@ SYSTEMS = {
     'n64': 'Nintendo - Nintendo 64',
     'gamecube': 'Nintendo - GameCube',
     'dreamcast': 'Sega - Dreamcast',
+    'pce': 'NEC - PC Engine - TurboGrafx 16',
+    'saturn': 'Sega - Saturn',
 }
 # The consoles whose games are Redump's discs, known by their serials.
-DISCS = {'ps1', 'ps2', 'psp', 'xbox', 'gamecube', 'dreamcast'}
+DISCS = {'ps1', 'ps2', 'psp', 'xbox', 'gamecube', 'dreamcast', 'saturn'}
 
 # A dump is left out when a tag of its name or of its file's (No-Intro puts Aftermarket and Unl on
 # the file only) has one of these words: not a game as it was sold. Unlicensed games stay (Tengen's

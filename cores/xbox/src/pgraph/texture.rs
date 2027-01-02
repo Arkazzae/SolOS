@@ -38,6 +38,9 @@ pub(super) enum Kind {
     X8r8g8b8,
     A8,
     A8y8,
+    /// Fixed-point shadow maps. X8Y24 shares the surface layout with Z24S8.
+    X8y24,
+    Y16,
     /// A byte indexes a 256-entry palette of A8R8G8B8.
     Palette,
     Dxt1,
@@ -50,7 +53,8 @@ impl Kind {
         match self {
             Kind::Y8 | Kind::Ay8 | Kind::A8 | Kind::Palette => 1,
             Kind::A1r5g5b5 | Kind::X1r5g5b5 | Kind::A4r4g4b4 | Kind::R5g6b5 | Kind::A8y8 => 2,
-            Kind::A8r8g8b8 | Kind::X8r8g8b8 => 4,
+            Kind::Y16 => 2,
+            Kind::A8r8g8b8 | Kind::X8r8g8b8 | Kind::X8y24 => 4,
             Kind::Dxt1 | Kind::Dxt3 | Kind::Dxt5 => 0,
         }
     }
@@ -85,6 +89,8 @@ fn color_format(number: u32) -> Option<(Kind, Layout)> {
         0x1e => (X8r8g8b8, Linear),
         0x1f => (A8, Linear),
         0x20 => (A8y8, Linear),
+        0x2e => (X8y24, Linear),
+        0x30 => (Y16, Linear),
         _ => return None,
     })
 }
@@ -109,6 +115,14 @@ pub(super) struct Stage {
 }
 
 impl Stage {
+    pub(super) fn depth_max(&self) -> Option<f32> {
+        match self.kind {
+            Kind::X8y24 => Some(0xff_ffff as f32),
+            Kind::Y16 => Some(65535.0),
+            _ => None,
+        }
+    }
+
     /// A transparent draw can avoid sampling only when no possible fetch
     /// can fault. Check every page of the byte texture and, for P8, all
     /// 256 palette entries the scalar sampler can address.
@@ -212,8 +226,7 @@ impl Stage {
         }))
     }
 
-    /// The color of texel (x, y) of level 0, as red, green, blue, alpha in 0..1 (None outside the
-    /// texture with a border wrap, which the caller turns into the border color).
+    /// Packed color or raw depth of a level-0 texel. Wrap is resolved by the caller.
     fn texel(&self, memory: &Memory, x: i32, y: i32) -> Result<Argb, Error> {
         let (x, y) = (x as u32, y as u32);
         let argb = match self.kind {
@@ -255,7 +268,8 @@ impl Stage {
                         let v = raw & 0xffff;
                         0xff00_0000 | expand5(v >> 11) << 16 | expand6(v >> 5) << 8 | expand5(v)
                     }
-                    Kind::A8r8g8b8 => word,
+                    Kind::A8r8g8b8 | Kind::X8y24 => word,
+                    Kind::Y16 => raw & 0xffff,
                     Kind::X8r8g8b8 => word | 0xff00_0000,
                     Kind::Palette => {
                         memory.read_physical32(self.palette + (raw & 0xff) * 4)?
@@ -348,9 +362,18 @@ impl Stage {
         }
     }
 
-    /// The color at coordinates (s, t) (0..1 for swizzled and compressed textures, in texels for
-    /// linear ones), as red, green, blue, alpha.
+    /// Color in RGBA units or depth in surface units, before the shadow test.
     pub(super) fn sample(&self, memory: &Memory, s: f32, t: f32) -> Result<[f32; 4], Error> {
+        match self.kind {
+            Kind::X8y24 => self.filter(memory, s, t, |v| [(v >> 8) as f32; 4]),
+            Kind::Y16 => self.filter(memory, s, t, |v| [(v & 0xffff) as f32; 4]),
+            _ => self.filter(memory, s, t, unpack),
+        }
+    }
+
+    fn filter(
+        &self, memory: &Memory, s: f32, t: f32, decode: impl Fn(u32) -> [f32; 4],
+    ) -> Result<[f32; 4], Error> {
         let (w, h) = (self.width as i32, self.height as i32);
         if w == 0 || h == 0 {
             return Ok([0.0; 4]);
@@ -365,7 +388,7 @@ impl Stage {
                 (Some(x), Some(y)) => self.texel(memory, x, y)?,
                 _ => self.border,
             };
-            Ok(unpack(argb))
+            Ok(decode(argb))
         };
         if !self.linear_filter {
             return fetch(u.floor() as i32, v.floor() as i32);
@@ -377,9 +400,9 @@ impl Stage {
             let (x, y) = (u as i32, v as i32);
             let colors = match self.interior_quad(memory, x as usize, y as usize) {
                 Some([0, 0, 0, 0]) => return Ok([0.0; 4]),
-                Some(words) => words.map(unpack),
+                Some(words) => words.map(&decode),
                 None => {
-                    let texel = |x, y| self.texel(memory, x, y).map(unpack);
+                    let texel = |x, y| self.texel(memory, x, y).map(&decode);
                     [texel(x, y)?, texel(x + 1, y)?, texel(x, y + 1)?, texel(x + 1, y + 1)?]
                 }
             };
@@ -469,6 +492,20 @@ mod tests {
             linear_filter: false,
             border: 0x8011_2233,
         }
+    }
+
+    #[test]
+    fn shadow_depth_uses_the_pitch_border_and_filter_before_comparison() {
+        let m = memory_with(&[2, 0, 4, 0, 99, 99, 99, 99, 6, 0, 9, 0]);
+        let mut s = stage(Kind::Y16, Layout::Linear, 2, 2);
+        s.pitch = 8;
+        s.wrap = [4, 4];
+        s.border = 0xffff_ffff;
+        assert_eq!(s.sample(&m, 1.5, 1.5), Ok([9.0; 4]));
+        assert_eq!(s.sample(&m, -1.0, 1.0), Ok([65535.0; 4]));
+        s.linear_filter = true;
+        assert_eq!(s.sample(&m, 1.0, 1.0), Ok([5.25; 4]));
+        assert!(s.sample(&Memory::new(), 0.5, 0.5).is_err());
     }
 
     #[test]

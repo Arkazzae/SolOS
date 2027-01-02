@@ -281,6 +281,58 @@ fn texture_rig(texels: [u32; 4]) -> Rig {
 }
 
 #[test]
+fn point_sprites_replace_t3_and_clip_without_stretching() {
+    let texels = [0xffff_0000, 0xff00_ff00, 0xff00_00ff, 0xffff_ffff];
+    let mut rig = texture_rig(texels);
+    rig.send(0x1b0c, 0);
+    rig.send(0x1bc0, 0);
+    rig.send(0x1bc4, 0x0111_0622); // 2x2 swizzled ARGB, DMA B
+    rig.send(0x1bc8, 0x0001_0303);
+    rig.send(0x1bcc, 1 << 30);
+    rig.send(0x1bd4, 0x0101_0000);
+    rig.send(0x1e70, 1 << 15);
+    rig.send(0x0ac0, 0x0b04_0000);
+    rig.send(0x0260, 0x1b14_0000);
+    rig.send(0x031c, 1);
+    rig.send(0x043c, 4 * 8);
+    rig.send(0x0308, 1); // Polygon culling does not apply.
+    rig.send(0x039c, 0x0408);
+    let point = [1.0, 2.0, 0.0, 1.0, 0.0, 0.0, 0.0];
+    let effect = rig.draw(1, &[point], &[u32::MAX]).unwrap();
+    assert_eq!(effect, Effect::Draw { primitive: 1, vertices: 1, pixels: 12 });
+    for (x, y, i) in [(0, 1, 0), (1, 1, 1), (0, 2, 2), (2, 3, 3)] {
+        assert_eq!(rig.pixel(x, y), texels[i]);
+    }
+    assert_eq!(rig.pixel(3, 2), 0xff00_0000);
+}
+
+#[test]
+fn projected_shadow_map_compares_depth_after_dividing_by_q() {
+    // The depths straddle the reference, with one exactly equal. A nonzero
+    // stencil byte must not make the first depth greater than 42.
+    let mut rig = texture_rig([42 << 8 | 255, 43 << 8, 41 << 8, 44 << 8]);
+    rig.send(0x1b04, 0x0001_2e22); // linear X8Y24, DMA B
+    rig.send(0x1e70, 2); // PROJECT3D
+    rig.send(0x1784, 0x42); // S, T, R, Q
+    for (function, expected) in [(6, [1, 1, 0, 1]), (4, [0, 1, 0, 1]), (1, [0, 0, 1, 0])] {
+        rig.send(0x1e6c, function);
+        rig.send(0x17fc, 6);
+        for [x, y, z, w, _, u, v] in quad(2.0, 2.0, 6.0, 6.0, 0.0) {
+            for value in [x, y, z, w] {
+                rig.send(0x1818, float(value));
+            }
+            rig.send(0x1818, 0xffff_ffff);
+            for value in [4.0 * u, 4.0 * v, 84.0, 2.0] {
+                rig.send(0x1818, float(value));
+            }
+        }
+        rig.send(0x17fc, 0);
+        let pixels = [(3, 3), (4, 3), (3, 4), (4, 4)].map(|(x, y)| rig.pixel(x, y));
+        assert_eq!(pixels, expected.map(|lit| if lit == 1 { u32::MAX } else { 0 }));
+    }
+}
+
+#[test]
 fn a_textured_quad_shows_each_texel_where_the_coordinates_put_it() {
     let texels = [0xffff_0000, 0xff00_ff00, 0xff00_00ff, 0xffff_ffff];
     let mut rig = texture_rig(texels);
@@ -344,9 +396,9 @@ fn a_palette_texture_looks_its_bytes_up_in_the_palette() {
 #[test]
 fn what_is_not_modelled_stops_the_draw_instead_of_drawing_it_wrong() {
     for (method, value, what) in [
-        (0x032cu16, 1u32, "stencil test"),
+        (0x032cu16, 1u32, "stencil comparison"),
         (0x17bc, 1, "logic op"),
-        (0x02a4, 1, "fog"),
+        (0x02a4, 1, "fog mode"),
     ] {
         let mut rig = Rig::new(0xff00_0000);
         rig.send(method, value);
@@ -355,18 +407,18 @@ fn what_is_not_modelled_stops_the_draw_instead_of_drawing_it_wrong() {
             Err(Error::Unsupported(what))
         );
     }
-    // A fixed-function transform (mode 0) is not modelled either.
+    // A fixed-function draw must have a complete composite matrix.
     let mut rig = Rig::new(0xff00_0000);
     rig.send(0x1e94, 0);
     assert_eq!(
         rig.strip(&quad(0.0, 0.0, 4.0, 4.0, 0.0), &[0xffff_ffff; 4]),
-        Err(Error::Unsupported("fixed-function vertex processing"))
+        Err(Error::MissingState("composite matrix"))
     );
     // Lines are not drawn yet.
     let mut rig = Rig::new(0xff00_0000);
     assert_eq!(
         rig.draw(2, &quad(0.0, 0.0, 4.0, 4.0, 0.0), &[0xffff_ffff; 4]),
-        Err(Error::Unsupported("points and lines"))
+        Err(Error::Unsupported("line primitives"))
     );
 }
 
@@ -410,4 +462,73 @@ fn an_attribute_without_an_array_reads_its_current_value() {
     }
     rig.send(0x17fc, 0);
     assert_eq!(rig.pixel(1, 1), 0xff00_ff00);
+}
+
+#[test]
+fn vertex_fog_reaches_the_final_combiner_after_interpolation() {
+    let mut rig = Rig::new(0);
+    // Replace the last instruction with MOV oFog, v0.zzzz.
+    rig.send(0x1e9c, 2);
+    for (i, word) in [0, (1 << 21) | 0xaa, 2 << 26, 0xf000 | 0x800 | (5 << 3) | 1].into_iter().enumerate() {
+        rig.send(0x0b00 + 4 * i as u16, word);
+    }
+    rig.send(0x029c, 0x2601);
+    rig.send(0x02a4, 1);
+    rig.send(0x02a8, 0x00ff_0000); // blue in Kelvin's ABGR order
+    rig.send(0x09c0, float(2.0));
+    rig.send(0x09c4, float(-0.25));
+    // fog.a * diffuse + (1 - fog.a) * fog.rgb, and fog.a as alpha.
+    rig.send(0x0288, 0x1304_0300);
+    rig.send(0x028c, 0x1300);
+    let mut rect = quad(0.0, 0.0, 4.0, 2.0, 0.0);
+    rect[1][2] = 8.0;
+    rect[3][2] = 8.0;
+    rig.strip(&rect, &[0xffff_0000; 4]).unwrap();
+    // Endpoint factors 1 and -1. Clamping before interpolation would
+    // leave red in the right half of the strip.
+    for y in 0..2 {
+        assert_eq!(rig.pixel(0, y), 0xbfbf_0040);
+        assert_eq!(rig.pixel(1, y), 0x4040_00bf);
+        assert_eq!(rig.pixel(2, y), 0x0000_00ff);
+        assert_eq!(rig.pixel(3, y), 0x0000_00ff);
+    }
+    rig.send(0x02a4, 0);
+    rig.strip(&rect, &[0xffff_0000; 4]).unwrap();
+    assert_eq!(rig.pixel(3, 1), 0xffff_0000);
+}
+
+#[path = "draw/fixed.rs"]
+mod fixed;
+#[path = "draw/stencil.rs"]
+mod stencil;
+
+#[test]
+fn depth_only_pass_never_touches_unbacked_color_pages() {
+    for format in [3, 8] {
+        let mut rig = Rig::new(0);
+        // DMA range is valid but no page backs the unused color target.
+        dma(&mut rig.memory, COLOR_DMA, 0x9000, 4095);
+        rig.send(0x0208, 0x120 | format);
+        rig.send(0x0358, 0);
+        rig.send(0x030c, 1);
+        rig.send(0x0354, 0x207);
+        rig.send(0x035c, 1);
+        let rect = quad(0., 0., 4., 4., 32.);
+        rig.strip(&rect, &[0; 4]).unwrap();
+        assert_eq!(rig.depth(2, 2), 32);
+        rig.send(0x0358, 1);
+        assert!(matches!(rig.strip(&rect, &[0; 4]), Err(Error::Memory(_))));
+    }
+}
+
+#[test]
+fn rgb565_masks_packed_channels_and_preserves_the_adjacent_pixel() {
+    for (enabled, bits) in [(0x10000, 0xf800), (0x100, 0x07e0), (1, 0x001f), (0x1000000, 0)] {
+        let mut rig = Rig::new(0x5555_5555);
+        rig.send(0x0208, 0x123);
+        rig.send(0x020c, (WIDTH * 4) << 16 | WIDTH * 2);
+        rig.send(0x0358, enabled);
+        rig.strip(&quad(1., 0., 2., 1., 0.), &[0xffff_ffff; 4]).unwrap();
+        assert_eq!(rig.memory.read_physical32(COLOR).unwrap(), 0x5555_5555 | (bits << 16));
+    }
 }

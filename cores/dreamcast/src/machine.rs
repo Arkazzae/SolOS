@@ -10,12 +10,14 @@ use crate::aica::{Aica, SAMPLE_CYCLES};
 use crate::bios::Bios;
 use crate::cpu::{Bus, Fault};
 use crate::disc::Disc;
-use crate::holly::Holly;
+use crate::holly::{Holly, YUV_BASE, YUV_CTRL};
 use crate::maple::{Pad, SB_MDST, SB_MDTSEL, Vmu};
 use crate::onchip::{Hit, OnChip, extract, merge};
 use crate::pvr::{Picture, Pvr};
 use crate::ta::Ta;
 use std::collections::{BTreeMap, HashMap};
+
+mod yuv;
 
 pub const RAM_SIZE: usize = 16 << 20;
 pub const VRAM_SIZE: usize = 8 << 20;
@@ -148,6 +150,8 @@ pub struct Machine {
     pub maple_card_log: Vec<(u8, Vec<u32>, Vec<u32>, u32)>,
     /// The tile accelerator's command stream, cut into display lists.
     pub ta: Ta,
+    /// Bytes of a partially received PowerVR2 YUV macroblock.
+    yuv: Vec<u8>,
     /// The renderer.
     pub pvr: Pvr,
     /// Things that happen later: (cycle, ISTNRM bits to raise).
@@ -236,6 +240,7 @@ impl Machine {
             aram_watch_from: 0,
             vram_watch_log: Vec::new(),
             ta: Ta::default(),
+            yuv: Vec::with_capacity(512),
             pvr: Pvr::default(),
             events: Vec::new(),
             renders: 0,
@@ -547,8 +552,7 @@ impl Machine {
             }
             0x04 | 0x06 | 0x11 => self.vram.write((p & (VRAM_SIZE as u32 - 1)) as usize, size, value),
             0x10 => {
-                // The tile accelerator's FIFO: the polygon window takes its commands a word at a time; the
-                // YUV converter's window (bit 23) is not modelled.
+                // Bit 23 selects the YUV converter instead of the polygon FIFO.
                 if p & 0x0080_0000 == 0 {
                     let mut raised = self.ta.write(value as u32);
                     if size == 8 {
@@ -558,7 +562,7 @@ impl Machine {
                         self.schedule(200, raised);
                     }
                 } else {
-                    self.note(p & !3, true, value as u32);
+                    self.write_yuv(&value.to_le_bytes()[..size as usize]);
                 }
             }
             0x05 | 0x07 | 0x13 => {
@@ -606,6 +610,7 @@ impl Machine {
                     0x005F_6808 if value & 1 != 0 => self.ch2_dma(),
                     // TA_LIST_INIT: a new set of lists.
                     0x005F_8144 if value & 0x8000_0000 != 0 => self.ta.reset(),
+                    YUV_BASE | YUV_CTRL => self.yuv.clear(),
                     // STARTRENDER: draw what the TA has collected.
                     0x005F_8014 => self.start_render(),
                     _ => {}
@@ -792,6 +797,7 @@ impl savestate::State for Machine {
         self.last_vblank.save(out);
         self.sq.save(out);
         crate::state::save_map(&self.plain, out);
+        self.save_yuv(out);
     }
 
     fn load(&mut self, input: &mut &[u8]) -> Result<(), savestate::BadState> {
@@ -819,6 +825,7 @@ impl savestate::State for Machine {
         self.last_vblank.load(input)?;
         self.sq.load(input)?;
         crate::state::load_map(&mut self.plain, input)?;
+        self.load_yuv(input)?;
         self.vram.dirty.fill(u64::MAX);
         if self.cycles > u64::MAX >> 16 || self.aica_next.abs_diff(self.cycles) > 200_000_000
             || !self.onchip.valid_at(self.cycles) || !self.aica.valid_timers()

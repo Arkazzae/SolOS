@@ -1,5 +1,5 @@
-//! Cartridge: the ROM behind the Sega or the Codemasters mapper, and the cartridge RAM the Sega mapper can put at
-//! $8000. The header at $7FF0 (or $3FF0, $1FF0) names the system and the region when a cartridge has one.
+//! Cartridge ROM, Sega save RAM and Codemasters work RAM.
+//! The header at $7FF0 (or $3FF0, $1FF0) names the system and the region when a cartridge has one.
 use std::sync::Arc;
 
 use savestate::state;
@@ -12,8 +12,17 @@ const PAGE: usize = 0x4000;
 pub(crate) enum Mapper {
     /// Registers at $FFFC-$FFFF; the first 1 KiB is always page 0.
     Sega,
-    /// Registers at $0000, $4000 and $8000, one 16 KiB bank each, no fixed area.
+    /// Registers mirrored across each 16 KiB slot, no fixed area.
     Codemasters,
+}
+
+impl Mapper {
+    fn initial_banks(self) -> [u8; 3] {
+        match self {
+            Self::Sega => [0, 1, 2],
+            Self::Codemasters => [0, 1, 0],
+        }
+    }
 }
 
 /// What the 16-byte "TMR SEGA" header says, when there is one.
@@ -33,9 +42,9 @@ pub(crate) struct Cart {
     pub crc: u32,
     pub mapper: Mapper,
     pub header: Option<Header>,
-    /// Cartridge RAM: two 16 KiB banks.
+    /// Two 16 KiB Sega banks. Codemasters uses the first 8 KiB as volatile RAM.
     pub ram: Vec<u8>,
-    /// Whether a game has switched the RAM on, which is when it is worth saving.
+    /// Whether a game has switched on battery-backed RAM.
     pub ram_used: bool,
     /// $FFFC: bit 3 puts cartridge RAM at $8000, bit 2 picks its bank.
     control: u8,
@@ -95,17 +104,28 @@ impl Cart {
             ram: vec![0; 2 * PAGE],
             ram_used: false,
             control: 0,
-            banks: [0, 1, 2],
+            banks: mapper.initial_banks(),
         })
     }
 
     pub fn reset(&mut self) {
         self.control = 0;
-        self.banks = [0, 1, 2];
+        self.banks = self.mapper.initial_banks();
+        if self.mapper == Mapper::Codemasters {
+            self.ram.fill(0);
+        }
     }
 
     fn rom_at(&self, bank: u8, addr: usize) -> u8 {
         self.rom[((usize::from(bank) & self.page_mask) << 14) | (addr & (PAGE - 1))]
+    }
+
+    // Bit 7 of the second slot's register overlays the upper half of the third.
+    // Keep that bit in the register so existing snapshots capture the mapping.
+    fn codemasters_ram(&self, addr: u16) -> bool {
+        self.mapper == Mapper::Codemasters
+            && self.banks[1] & 0x80 != 0
+            && (0xa000..0xc000).contains(&addr)
     }
 
     pub fn read(&self, addr: u16) -> u8 {
@@ -113,7 +133,9 @@ impl Cart {
         match a >> 14 {
             0 if self.mapper == Mapper::Sega && a < 0x400 => self.rom[a],
             0 => self.rom_at(self.banks[0], a),
+            1 if self.mapper == Mapper::Codemasters => self.rom_at(self.banks[1] & 0x7f, a),
             1 => self.rom_at(self.banks[1], a),
+            _ if self.codemasters_ram(addr) => self.ram[a - 0xa000],
             _ if self.mapper == Mapper::Sega && self.control & 8 != 0 => {
                 self.ram[(usize::from(self.control >> 2) & 1) << 14 | (a & (PAGE - 1))]
             }
@@ -121,15 +143,16 @@ impl Cart {
         }
     }
 
-    /// A write to $0000-$BFFF: the Codemasters bank registers, or cartridge RAM where the Sega mapper has put it.
+    /// A write to $0000-$BFFF targets mapped RAM or a Codemasters register.
     pub fn write(&mut self, addr: u16, value: u8) {
         match self.mapper {
-            Mapper::Codemasters => match addr {
-                0x0000 => self.banks[0] = value,
-                0x4000 => self.banks[1] = value,
-                0x8000 => self.banks[2] = value,
-                _ => {}
-            },
+            Mapper::Codemasters => {
+                if self.codemasters_ram(addr) {
+                    self.ram[usize::from(addr) - 0xa000] = value;
+                } else if addr < 0xc000 {
+                    self.banks[usize::from(addr) >> 14] = value;
+                }
+            }
             Mapper::Sega => {
                 if addr >= 0x8000 && self.control & 8 != 0 {
                     let at = (usize::from(self.control >> 2) & 1) << 14
@@ -225,12 +248,43 @@ mod tests {
         let mut c = Cart::parse(&data).unwrap();
         assert_eq!(c.mapper, Mapper::Codemasters);
         // No fixed kilobyte, and the registers sit in the ROM area.
-        assert_eq!((c.read(0), c.read(0x4000), c.read(0x8000)), (0, 1, 2));
+        assert_eq!((c.read(0), c.read(0x4000), c.read(0x8000)), (0, 1, 0));
         c.write(0x8000, 3);
         c.write(0x4000, 2);
         assert_eq!((c.read(0x4000), c.read(0x8000)), (2, 3));
         c.mapper_write(0xfffe, 0);
         assert_eq!(c.read(0x4000), 2, "the Sega registers do nothing");
+        c.write(0x3fff, 3);
+        c.write(0x7fff, 0);
+        c.write(0xbfff, 1);
+        assert_eq!((c.read(0), c.read(0x4000), c.read(0x8000)), (3, 0, 1));
+        c.reset();
+        assert_eq!((c.read(0), c.read(0x4000), c.read(0x8000)), (0, 1, 0));
+    }
+
+    #[test]
+    fn codemasters_ram_overlays_only_the_upper_half_of_slot_two() {
+        let mut data = rom(4);
+        data[0x7fe6..0x7fea].copy_from_slice(&[0x34, 0x12, 0xcc, 0xed]);
+        let mut c = Cart::parse(&data).unwrap();
+        c.write(0x8000, 3);
+        c.write(0x4000, 0x82);
+        assert_eq!((c.read(0x4000), c.read(0x9fff)), (2, 3));
+        c.write(0xa000, 0x51);
+        c.write(0xbfff, 0x52);
+        assert_eq!((c.read(0xa000), c.read(0xbfff)), (0x51, 0x52));
+        assert_eq!(c.read(0x9fff), 3, "RAM writes leave the ROM bank alone");
+        c.write(0x9fff, 1);
+        assert_eq!((c.read(0x8000), c.read(0xa000)), (1, 0x51));
+        c.write(0x4000, 2);
+        assert_eq!((c.read(0xa000), c.read(0xbfff)), (1, 1));
+        c.write(0x7fff, 0x80);
+        assert_eq!((c.read(0xa000), c.read(0xbfff)), (0x51, 0x52));
+        assert!(!c.ram_used);
+        c.reset();
+        assert_eq!(c.read(0xa000), 0);
+        c.write(0x4000, 0x80);
+        assert_eq!(c.read(0xbfff), 0, "reset clears the volatile RAM");
     }
 
     #[test]

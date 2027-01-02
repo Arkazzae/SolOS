@@ -25,6 +25,11 @@ A dump that lacks a year, studio, publisher, genre, players or series has them f
 the likelier first (`share()` in `sold/tools/gamedb.py`): libretro-database gives Super Mario Advance 2 a year
 for Europe and Japan and none for the USA. A release date and a rating stay the release's own.
 
+The PC Engine table identifies HuCards by CRC, including the payload after a copier header.
+The Saturn table uses Redump serials. The scanner reads the IP.BIN product number, disc number
+and area from the first sector of an ISO, BIN or CHD. A PICO-8 cartridge can supply its own
+picture and has no corresponding libretro-thumbnails directory.
+
 ## What is cut
 
 A dump is dropped when a tag in parentheses (in the game's name or its file name) contains one of the words
@@ -53,7 +58,7 @@ table has one. The lists are `JUNK` and `LATER` in `sold/tools/gamedb.py`.
 
 Those tags are about the No-Intro and Redump sets. libretro-database also lists romhacks, translations and homebrew
 in folders of their own, `hacks` and `homebrew`, and `extras()` in `sold/tools/gamedb.py` appends those to the
-table: 355 rows on ten consoles, with a homebrew game's description where it has one. Nothing already in a table
+table, with a homebrew game's description where it has one. Nothing already in a table
 changes.
 
 - A row whose CRC is a sold game's is left out, as it would take that game's place.

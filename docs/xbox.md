@@ -4,6 +4,32 @@ This experimental core runs x86 code with emulated kernel services, an NV2A
 software renderer, audio and one XID controller. Compatibility varies by title.
 A game may stop at boot or run slowly enough for sound to break up.
 
+## Graphics compatibility
+
+The software NV2A path supports vertex programs and a subset of the fixed
+vertex pipeline. The latter handles model and projection matrices, skinning,
+directional lighting, texture coordinate generation and depth clipping.
+Fragment processing includes fog, packed RGB565 color masks and stencil
+operations on Z24S8 surfaces. Projected shadows sample linear X8Y24 and
+Y16 fixed-point depth maps. The sampler filters the depth before comparing
+it with the projected reference. Point sprites can use distance attenuation
+and generated coordinates on texture stage 3. Line primitives, floating-point
+shadow maps, positional lights and two-sided lighting remain unsupported.
+
+On Raspberry Pi 5, Ninja Gaiden Black reaches the rendered waterfall sequence
+in Chapter I. The first 60 refreshes after the chapter prompt transition took
+about 100 seconds with both accelerators enabled. The GPU handled 60 of
+34,953 draws. The state and per-refresh video and audio hashes matched the
+x86-64 software reference. Real-time gameplay remains out of reach in this
+scene.
+
+After the cutscene, movement and attacks change the rendered game. To
+replay the input check from a checkpoint just before control returns,
+compare 60 refreshes with no input, with `--pad-at 0 lx=32767`, and with
+`--pad-at 0 x --pad-at 17 0 --pad-at 24 x --pad-at 30 0`. The latter two
+runs showed the player running through water and swinging a sword. Input
+in these checks came from the benchmark's emulated XID pad.
+
 ## Playing
 
 Put a standalone `.xbe` or an Xbox `.iso` or `.xiso` in `/games/xbox`.

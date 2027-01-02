@@ -75,6 +75,11 @@ pub struct Cart {
     motor: bool,
 }
 
+/// Only MBC3 types 0x0F and 0x10 contain a real-time clock.
+pub fn has_rtc(rom: &[u8]) -> bool {
+    matches!(rom.get(0x147), Some(0x0f | 0x10))
+}
+
 impl Cart {
     pub fn parse(rom: &[u8]) -> Result<Cart, Error> {
         if rom.len() < 0x8000 || rom.len() % 0x4000 != 0 {
@@ -109,7 +114,7 @@ impl Cart {
             ram: vec![0; ram_size],
             battery,
             mbc,
-            rtc: matches!(kind, 0x0f | 0x10).then(Rtc::default),
+            rtc: has_rtc(rom).then(Rtc::default),
             // ROM+RAM boards have no bank controller to switch RAM on.
             ram_enabled: matches!(kind, 0x08 | 0x09),
             rumble: matches!(kind, 0x1c..=0x1e),
@@ -237,24 +242,24 @@ impl Cart {
 
     /// What the battery keeps (game saves): the RAM, then the clock's
     /// registers and the time of the save, if the cartridge has them.
-    pub fn save_data(&self, unix_time: u64) -> Option<Vec<u8>> {
+    pub fn save_data(&self, unix_time: u64, clocks: u64) -> Option<Vec<u8>> {
         if !self.battery || (self.ram.is_empty() && self.rtc.is_none()) {
             return None;
         }
         let mut out = self.ram.clone();
         if let Some(rtc) = &self.rtc {
-            rtc.save(unix_time, &mut out);
+            rtc.save(unix_time, clocks, &mut out);
         }
         Some(out)
     }
 
-    pub fn load_save_data(&mut self, data: &[u8], unix_time: u64) {
+    pub fn load_save_data(&mut self, data: &[u8], unix_time: u64, clocks: u64) {
         let n = data.len().min(self.ram.len());
         self.ram[..n].copy_from_slice(&data[..n]);
         if let Some(rtc) = &mut self.rtc
             && data.len() >= n + 44
         {
-            rtc.load(&data[n..], unix_time);
+            rtc.load(&data[n..], unix_time, clocks);
         }
     }
 
@@ -330,7 +335,7 @@ mod tests {
             cart.write_ram(0xa321, 0x59, 0);
             cart.write_rom(0, 0, 0);
             assert_eq!(cart.read_ram(0xa321), 0x59);
-            assert_eq!(cart.save_data(0).is_some(), kind == 9);
+            assert_eq!(cart.save_data(0, 0).is_some(), kind == 9);
         }
     }
 

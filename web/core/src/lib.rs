@@ -323,11 +323,20 @@ pub extern "C" fn sample_hz() -> u32 {
     with(|m| m.core.sample_hz())
 }
 
-/// The whole machine, for Quick Resume: its length, the bytes at out.
+/// Raw machine state for rollback and comparisons.
 #[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
 pub extern "C" fn save_state() -> usize {
+    state_out(with(|m| m.core.save_state()))
+}
+
+/// Quick Resume and manual slots also keep a cartridge clock's save time.
+#[cfg_attr(target_arch = "wasm32", unsafe(no_mangle))]
+pub extern "C" fn save_checkpoint() -> usize {
+    state_out(with(|m| m.core.save_checkpoint()))
+}
+
+fn state_out(state: Vec<u8>) -> usize {
     // Keep ownership of the serialized buffer. A second copy can cost over 64 MiB.
-    let state = with(|m| m.core.save_state());
     let len = state.len();
     OUT.set(state);
     len

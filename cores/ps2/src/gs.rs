@@ -565,7 +565,13 @@ impl Gs {
             }
             0x53 => self.start_transfer(value as u8 & 3)?,
             0x54 => self.write_hwreg(value)?,
-            6 | 7 => self.load_clut(value)?,
+            6 | 7 => {
+                let context = usize::from(index - 6);
+                if self.registers[0x14 + context] & (1 << 9) != 0 {
+                    self.generate_mip_bases(context, value);
+                }
+                self.load_clut(value)?;
+            }
             0x16 | 0x17 => {
                 let target = usize::from(index - 0x10);
                 let mask = (0x3fu64 << 20) | (!0u64 << 37);
@@ -788,11 +794,41 @@ impl Gs {
         Ok(())
     }
 
+    /// MTBA updates MIPTBP1 on a TEX0 write. TEX2 and later changes to TEX1
+    /// leave the table alone. As in PCSX2's GIFRegHandlerTEX0, TW determines
+    /// both dimensions of the allocation, independently of TH, TBW and MXL.
+    fn generate_mip_bases(&mut self, context: usize, tex0: u64) {
+        let bits = match field(tex0, 20, 6) {
+            // CT24 and high-byte indices still occupy a 32-bit slot.
+            0 | 1 | 0x1b | 0x24 | 0x2c => 32,
+            2 | 0xa => 16,
+            0x13 => 8,
+            0x14 => 4,
+            _ => return, // Depth and reserved formats do not trigger MTBA.
+        };
+        let tw = field(tex0, 26, 4);
+        if !(5..=10).contains(&tw) || (bits == 32 && tw == 10) {
+            return;
+        }
+        let mut width = 1u32 << tw;
+        let mut base = field(tex0, 0, 14);
+        let mut table = self.registers[0x34 + context] & (0xf << 60);
+        for shift in [0, 20, 40] {
+            // Each level starts at least one 256-byte block after its parent.
+            let blocks = (width * width * bits / (256 * 8)).max(1);
+            base = (base + blocks) & 0x3fff;
+            width /= 2;
+            let stride = (width / 64).max(1);
+            table |= u64::from(base | (stride << 14)) << shift;
+        }
+        self.registers[0x34 + context] = table;
+    }
+
     fn texture_surface(&self, context: usize) -> Surface {
         self.texture_level_surface(context, 0)
     }
     /// Level 0 is TEX0's; levels 1-3 come from MIPTBP1 and 4-6 from MIPTBP2, each a base pointer
-    /// (bits 0-13, 20-33, 40-53, in 256-word units) and a buffer width (bits 14-19, 34-39, 54-59,
+    /// (bits 0-13, 20-33, 40-53, in 256-byte units) and a buffer width (bits 14-19, 34-39, 54-59,
     /// in 64-pixel units). The format is the texture's own.
     fn texture_level_surface(&self, context: usize, level: u32) -> Surface {
         let t = self.registers[6 + context];
@@ -804,23 +840,13 @@ impl Gs {
                 psm,
             };
         }
-        let table = self.registers[0x34 + context * 2 + usize::from(level > 3)];
+        let table = self.registers[0x34 + context + 2 * usize::from(level > 3)];
         let shift = ((level - 1) % 3) * 20;
         Surface {
             base: field(table, shift, 14) * 256,
             width: field(table, shift + 14, 6) * 64,
             psm,
         }
-    }
-    fn validate_texture(&self, context: usize) -> Result<(), GsError> {
-        self.validate_surface(self.texture_surface(context))?;
-        let t = self.registers[0x14 + context];
-        if (2..=5).contains(&field(t, 6, 3)) && field(t, 2, 3) > 0 && t & (1 << 9) != 0 {
-            return Err(GsError::Unsupported(
-                "mipmap base addresses derived from the texture (MTBA)",
-            ));
-        }
-        Ok(())
     }
     fn texture_alpha(&self, raw: u32, psm: u8) -> u32 {
         let a = self.registers[0x3b];
@@ -1191,7 +1217,7 @@ impl Gs {
             return Err(GsError::Unsupported("antialiasing"));
         }
         if mode & (1 << 4) != 0 {
-            self.validate_texture(context)?;
+            self.validate_surface(self.texture_surface(context))?;
             if vertices[..needed]
                 .iter()
                 .any(|v| v.texture.iter().any(|c| !c.is_finite()) || v.texture[2] == 0.0)

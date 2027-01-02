@@ -112,6 +112,31 @@ fn detect_reads_the_header_and_the_mapper() {
 }
 
 #[test]
+fn game_gear_resumes_codemasters_work_ram_without_a_battery_save() {
+    let mut rom = vec![0; 0x8000];
+    rom[0x7fe6..0x7fea].copy_from_slice(&[0x34, 0x12, 0xcc, 0xed]);
+    let program = [
+        0x3e, 0x81, 0x32, 0x00, 0x40, // Enable cartridge RAM.
+        0x3e, 0xa5, 0x32, 0xff, 0xbf, // Write its last byte.
+        0xdb, 0x00, 0xe6, 0x80, 0x20, 0xfa, // Wait for Start (active low).
+        0x3a, 0xff, 0xbf, 0xd3, 0xfd, 0x76, // Report the byte and halt.
+    ];
+    rom[..program.len()].copy_from_slice(&program);
+    let mut a = Sms::new(&rom, System::GameGear).unwrap();
+    a.run_frame([0, 0]);
+    assert!(a.take_console_output().is_empty());
+    assert!(a.save_data().is_none());
+    let mut b = Sms::new(&rom, System::GameGear).unwrap();
+    b.load_state(&a.save_state()).unwrap();
+    for machine in [&mut a, &mut b] {
+        machine.run_frame([sms::START, 0]);
+        assert_eq!(machine.take_console_output(), [0xa5]);
+        assert!(machine.save_data().is_none());
+    }
+    assert_eq!(a.save_state(), b.save_state());
+}
+
+#[test]
 fn pal_console_runs_a_longer_frame_at_50_hz() {
     let mut pal =
         Sms::with_region(&support::sms_rom(), System::MasterSystem, Region::Europe).unwrap();

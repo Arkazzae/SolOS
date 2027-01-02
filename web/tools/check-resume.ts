@@ -35,11 +35,9 @@ function dreamcastChd() {
 }
 
 function prepare(dir: string) {
-  const args: string[] = [];
   function add(id: string, ext: string, bytes: Uint8Array) {
     const file = join(dir, id + '.' + ext);
     writeFileSync(file, bytes, { flag: 'wx' });
-    args.push(id, file);
   }
   add('ps2', 'elf', images.ps2());
   add('xbox', 'xbe', images.xbox());
@@ -59,7 +57,18 @@ function prepare(dir: string) {
   add('saturn', 'iso', images.saturn());
   add('gamecube', 'iso', images.gameCube());
   add('dc', 'chd', dreamcastChd());
-  return args;
+  // Use separate directories so the integrated SGB path cannot pick up
+  // the synthetic adapter ROM that selects the paired SNES core.
+  const { handheld, sgb, bios, a, b, bsx, pack } = images.nintendoAdapters();
+  mkdirSync(join(dir, 'adapters', 'paired'), { recursive: true });
+  add('adapters/builtin', 'sgb', handheld);
+  add('adapters/paired/tv', 'sgb', handheld);
+  add('adapters/paired/sgb', 'rom', sgb);
+  add('adapters/duo', 'st', a);
+  add('adapters/duo', 'slot-b', b);
+  add('adapters/sufami', 'rom', bios);
+  add('adapters/pack', 'bs', pack);
+  add('adapters/bsx', 'rom', bsx);
 }
 
 if (process.argv.length === 4 && process.argv[2] === '--write') {
@@ -69,7 +78,8 @@ if (process.argv.length === 4 && process.argv[2] === '--write') {
 } else if (process.argv.length === 2) {
   const dir = mkdtempSync(join(tmpdir(), 'sol-images-'));
   try {
-    execFileSync('sh', [script, '--all', ...prepare(dir)], { stdio: 'inherit' });
+    prepare(dir);
+    execFileSync('sh', [script, '--fixtures', dir], { stdio: 'inherit' });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -22,7 +22,7 @@ pub use sgb::Sgb;
 use savestate::state;
 
 pub use apu::SAMPLE_HZ;
-pub use cart::Error;
+pub use cart::{Error, has_rtc};
 pub use ppu::{HEIGHT, WIDTH};
 
 // Buttons, as bits of what run_frame takes.
@@ -304,13 +304,13 @@ impl Gb {
     /// and the MBC3's clock with the time of the save (as BGB and VBA-M save
     /// it), for the host to keep between sessions.
     pub fn save_data(&self, unix_time: u64) -> Option<Vec<u8>> {
-        self.cart.save_data(unix_time)
+        self.cart.save_data(unix_time, self.clocks)
     }
 
     /// Puts back what the battery kept, before running; the clock moves on
     /// by the time since it was saved.
     pub fn load_save_data(&mut self, data: &[u8], unix_time: u64) {
-        self.cart.load_save_data(data, unix_time);
+        self.cart.load_save_data(data, unix_time, self.clocks);
     }
 
     /// Moves the cartridge's clock on by time the game did not run (while

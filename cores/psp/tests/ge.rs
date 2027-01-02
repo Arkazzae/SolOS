@@ -3413,3 +3413,162 @@ fn gpu_textured_handoff_refuses_the_states_it_cannot_draw() {
         assert!(diffs(&dumped, &written).is_empty(), "{name}: {:?}", diffs(&dumped, &written));
     }
 }
+
+#[test]
+fn transformed_lines_clip_near_depth_before_shading() {
+    // The projected line runs from x=2 to x=6. Its midpoint lies on z=-w.
+    for (clip, gouraud, midpoint, last) in [
+        (1, 0, 0xff0000, 0),
+        (1, 1, 0x7f007f, 0),
+        (0, 1, 0x7f007f, 0xff0000),
+    ] {
+        let mut memory = Memory::new();
+        let mut data = vertex(0xff0000ff, -0.5, 0., 0.);
+        data.extend(vertex(0xffff0000, 0.5, 0., -2.));
+        memory.load(VERTICES, &data).unwrap();
+        let mut list = setup(3, 8, 8);
+        identity_transform(&mut list);
+        list.extend([
+            command(0x1c, clip),
+            command(0x50, gouraud),
+            command(0x12, (3 << 7) | (7 << 2)),
+            command(0x04, (1 << 16) | 2),
+        ]);
+        execute(&mut Ge::new(), &mut memory, &list);
+        // Flat shading always uses the original last vertex, even if it is outside.
+        assert_eq!(
+            rgb(&memory, 2, 4),
+            if gouraud == 1 { 0xff } else { 0xff0000 }
+        );
+        assert_eq!(rgb(&memory, 4, 4), midpoint);
+        assert_eq!(rgb(&memory, 6, 4), last);
+    }
+}
+
+#[test]
+fn a_line_strip_crossing_the_eye_clips_homogeneously_only_with_depth_clip() {
+    for clip in [0, 1] {
+        let mut memory = Memory::new();
+        let data: Vec<u8> = [(-1., -1.), (0., 1.), (1., -1.)]
+            .into_iter()
+            .flat_map(|(x, z)| vertex(0xff00ff00, x, 0., z))
+            .collect();
+        memory.load(VERTICES, &data).unwrap();
+        let mut list = setup(3, 8, 8);
+        identity_transform(&mut list);
+        // Clip Z = -0.5, W = input Z. At W=0.5 the two intersections
+        // project to x=2 and x=6. The outside endpoints cannot be projected.
+        list.extend([
+            command(0x3e, 10),
+            float(0x3f, 0.),
+            float(0x3f, 1.),
+            command(0x3e, 14),
+            float(0x3f, -0.5),
+            float(0x3f, 0.),
+            command(0x1c, clip),
+            command(0x12, (3 << 7) | (7 << 2)),
+            command(0x04, (2 << 16) | 3),
+        ]);
+        let mut ge = Ge::new();
+        execute(&mut ge, &mut memory, &list);
+        assert_eq!(ge.stats().primitives, 2);
+        for x in 0..8 {
+            let visible = clip == 1 && (2..=6).contains(&x);
+            assert_eq!(rgb(&memory, x, 4), if visible { 0x00ff00 } else { 0 });
+        }
+    }
+}
+
+#[test]
+fn rejected_3d_lines_still_advance_to_the_next_draw() {
+    let mut memory = Memory::new();
+    let mut data = Vec::new();
+    for axis in 0..3 {
+        for value in [-2., 2.] {
+            for t in [-0.5, 0.5] {
+                let mut p = [0.; 3];
+                p[axis] = value;
+                p[(axis + 1) % 3] = t;
+                data.extend(vertex(0xffff0000, p[0], p[1], p[2]));
+            }
+        }
+    }
+    data.extend(vertex(0xffff0000, f32::NAN, 0., 0.));
+    data.extend(vertex(0xffff0000, 0., 0., 0.));
+    data.extend(vertex(0xff00ff00, 0., 0., 0.));
+    memory.load(VERTICES, &data).unwrap();
+    let mut list = setup(3, 8, 8);
+    identity_transform(&mut list);
+    // Keep x/y=±2 in the scissor so culling cannot be hidden by bounds checks.
+    list.extend([
+        float(0x42, 1.),
+        float(0x43, 1.),
+        command(0x1c, 1),
+        command(0x12, (3 << 7) | (7 << 2)),
+        command(0x04, (1 << 16) | 14),
+        command(0x04, 1),
+    ]);
+    let mut ge = Ge::new();
+    execute(&mut ge, &mut memory, &list);
+    assert_eq!(ge.stats().draw_calls, 2);
+    assert_eq!(ge.stats().primitives, 8);
+    assert_eq!(ge.stats().pixels, 1);
+    assert_eq!(rgb(&memory, 4, 4), 0x00ff00);
+}
+
+#[test]
+fn bezier_wireframe_clips_crossing_edges_and_drops_the_outside_edge() {
+    let mut memory = Memory::new();
+    let mut data = patch_plane(0xff0000ff, false);
+    for row in 0..4 {
+        let z = (row * 4 + 3) * 16 + 12;
+        data[z..z + 4].copy_from_slice(&(-2f32).to_le_bytes());
+    }
+    memory.load(VERTICES, &data).unwrap();
+    let mut list = setup(3, 8, 8);
+    identity_transform(&mut list);
+    list.extend([
+        command(0x1c, 1),
+        command(0x12, (3 << 7) | (7 << 2)),
+        command(0x36, 0x0101),
+        command(0x37, 1),
+        command(0x05, 0x0404),
+    ]);
+    let mut ge = Ge::new();
+    execute(&mut ge, &mut memory, &list);
+    assert_eq!(ge.stats().primitives, 3);
+    assert_eq!(rgb(&memory, 0, 4), 0xff);
+    assert_eq!(rgb(&memory, 4, 4), 0xff);
+    assert_eq!(rgb(&memory, 5, 3), 0);
+}
+
+#[test]
+fn lines_crossing_opposite_sides_use_the_screen_scissor() {
+    let mut memory = Memory::new();
+    let mut data = vertex(0xff0000ff, -2., 0., 0.);
+    data.extend(vertex(0xff0000ff, 2., 0., 0.));
+    // Both endpoints of the next line are in screen space, outside the
+    // homogeneous cube. Through mode must bypass the common-plane test.
+    data.extend(vertex(0xff00ff00, 1., 5., 100.));
+    data.extend(vertex(0xff00ff00, 7., 5., 100.));
+    memory.load(VERTICES, &data).unwrap();
+    let mut list = setup(3, 8, 8);
+    identity_transform(&mut list);
+    list.extend([
+        command(0xd4, xy(2, 0)),
+        command(0xd5, xy(5, 7)),
+        command(0x1c, 1),
+        command(0x12, (3 << 7) | (7 << 2)),
+        command(0x04, (1 << 16) | 2),
+        command(0x12, THROUGH_FLOAT),
+        command(0x04, (1 << 16) | 2),
+    ]);
+    let mut ge = Ge::new();
+    execute(&mut ge, &mut memory, &list);
+    assert_eq!(ge.stats().pixels, 8);
+    for x in 0..8 {
+        let visible = (2..=5).contains(&x);
+        assert_eq!(rgb(&memory, x, 4), if visible { 0xff } else { 0 });
+        assert_eq!(rgb(&memory, x, 5), if visible { 0xff00 } else { 0 });
+    }
+}

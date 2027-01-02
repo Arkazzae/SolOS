@@ -1,4 +1,5 @@
-// Offline cartridge metadata. Sega cartridges use CRC-32. DS cards have a game code in the header.
+// Cartridges use CRC-32. DS and Saturn use a code in the boot header.
+import cards from '../../../sold/gamedb/pce.tsv?raw';
 import gg from '../data/gamedb/gg.json';
 import sms from '../data/gamedb/sms.json';
 import type { SystemId } from './systems.ts';
@@ -10,10 +11,19 @@ export interface CatalogEntry {
   players?: number;
 }
 
-const catalogs: Record<'sms' | 'gg', Readonly<Record<string, CatalogEntry>>> = { sms, gg };
+// The native tables are part of the build, including in the offline cache.
+const pce: Record<string, CatalogEntry> = Object.create(null);
+for (const line of cards.split('\n')) {
+  const [title, crc, year, studio, , , players] = line.split('\t');
+  if (!title || !crc || !/^[0-9A-F]{8}$/.test(crc)) continue;
+  pce[crc] ??= { title, year: year ? Number(year) : undefined, studio: studio || undefined,
+    players: players ? Number(players) : undefined };
+}
+
+const catalogs: Record<'sms' | 'gg' | 'pce', Readonly<Record<string, CatalogEntry>>> = { sms, gg, pce };
 
 export function hasCatalog(system: SystemId): system is keyof typeof catalogs {
-  return system === 'sms' || system === 'gg';
+  return system === 'sms' || system === 'gg' || system === 'pce';
 }
 
 export function catalogEntry(system: SystemId, crc?: string): CatalogEntry | undefined {
@@ -34,9 +44,10 @@ function crc32(bytes: Uint8Array): string {
 }
 
 /** Prefer an exact dump. A copier can put a 512-byte prefix before the cartridge. */
-export function cartridgeCrc(system: 'sms' | 'gg', rom: Uint8Array): string {
+export function cartridgeCrc(system: keyof typeof catalogs, rom: Uint8Array): string {
   const full = crc32(rom);
-  if (rom.length > 512 && rom.length % 1024 === 512 && !catalogEntry(system, full)) {
+  const alignment = system === 'pce' ? 8192 : 1024;
+  if (rom.length > 512 && rom.length % alignment === 512 && !catalogEntry(system, full)) {
     return crc32(rom.subarray(512));
   }
   return full;
@@ -65,4 +76,28 @@ export async function dsEntry(rom: Uint8Array): Promise<CatalogEntry | undefined
     return table;
   });
   return (await dsTable).get(serial) ?? undefined;
+}
+
+// Keep the first match for a serial, just like the native disc catalogue.
+// The probe places disc-specific and regional alternatives in lookup order.
+let saturnTable: Promise<Map<string, CatalogEntry>> | undefined;
+
+export async function saturnEntry(products: readonly string[]): Promise<CatalogEntry | undefined> {
+  if (!products.length) return;
+  saturnTable ??= import('../../../sold/gamedb/saturn.tsv?raw').then(({ default: text }) => {
+    const table = new Map<string, CatalogEntry>();
+    for (const line of text.split('\n')) {
+      const [title, codes] = line.split('\t');
+      if (!title || !codes || codes === 'serial' || title.startsWith('#')) continue;
+      for (const code of codes.split(' ')) {
+        if (code && !table.has(code)) table.set(code, { title });
+      }
+    }
+    return table;
+  });
+  const table = await saturnTable;
+  for (const key of products) {
+    const game = table.get(key);
+    if (game) return game;
+  }
 }

@@ -197,7 +197,7 @@ async function request(message: Request): Promise<unknown> {
       lastSram = sram;
       return {
         sram: sram !== null && !same(sram, keptSram) ? sram : null,
-        state: message.state ? m.saveState() : null,
+        state: message.state ? m.saveState('checkpoint') : null,
         shot: message.shot ? await shot(m) : null,
       } satisfies Saved;
     }

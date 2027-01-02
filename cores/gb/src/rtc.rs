@@ -65,8 +65,8 @@ impl Rtc {
             return;
         }
         let [s, m, h] = [SECONDS, MINUTES, HOURS].map(|i| u64::from(self.registers[i]));
-        let time = h * 3600 + m * 60 + s + seconds;
-        let days = self.days() + time / 86400;
+        let time = h * 3600 + m * 60 + s + seconds % 86400;
+        let days = self.days() + seconds / 86400 + time / 86400;
         let time = time % 86400;
         self.registers[HOURS] = (time / 3600) as u8;
         self.registers[MINUTES] = (time / 60 % 60) as u8;
@@ -133,8 +133,12 @@ impl Rtc {
     /// The registers and the latched ones as BGB and VBA-M keep them after
     /// the RAM in a save file: ten little-endian 32-bit words and the UNIX
     /// time of the save.
-    pub fn save(&self, unix_time: u64, out: &mut Vec<u8>) {
-        for value in self.registers.iter().chain(&self.latched) {
+    pub fn save(&self, unix_time: u64, clocks: u64, out: &mut Vec<u8>) {
+        // A game need not touch the clock between saves. Sync a copy so
+        // exporting a battery file cannot change a rollback snapshot.
+        let mut current = *self;
+        current.sync(clocks);
+        for value in current.registers.iter().chain(&current.latched) {
             out.extend_from_slice(&u32::from(*value).to_le_bytes());
         }
         out.extend_from_slice(&unix_time.to_le_bytes());
@@ -142,7 +146,9 @@ impl Rtc {
 
     /// The same back (also with a 32-bit time, as some emulators write it),
     /// moved on by the time since the save.
-    pub fn load(&mut self, data: &[u8], unix_time: u64) {
+    pub fn load(&mut self, data: &[u8], unix_time: u64, clocks: u64) {
+        self.now = clocks;
+        self.sub = 0;
         let word = |i: usize| data[i * 4..i * 4 + 4].try_into().map(u32::from_le_bytes).unwrap_or(0);
         for i in 0..5 {
             self.registers[i] = word(i) as u8 & MASKS[i];

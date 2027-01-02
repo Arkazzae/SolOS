@@ -59,8 +59,12 @@ pub trait Core {
     fn audio(&self) -> (&[i16], bool);
     /// The sound's samples a second.
     fn sample_hz(&self) -> u32;
-    /// The whole machine, for Quick Resume, and back from it.
+    /// Raw snapshots stay deterministic for rollback.
     fn save_state(&self) -> Vec<u8>;
+    /// Persistent snapshots may need a timestamp for a cartridge clock.
+    fn save_checkpoint(&self) -> Vec<u8> {
+        self.save_state()
+    }
     fn load_state(&mut self, data: &[u8]) -> Result<(), String>;
     /// The cartridge's own save (battery RAM, EEPROM, flash), when it has
     /// one, and back from it.

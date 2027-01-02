@@ -140,7 +140,12 @@ as UTC and the player's offset, at power-on, after a state goes in and before ea
 clock (Pokémon Ruby, Sapphire and Emerald) is set to the local time at power-on and after a state, and then
 runs with the game, fast forward included; the Game Boy's MBC3 clock keeps the UTC time beside its save, so it
 moves on by the time between; PICO-8 takes its `stat(80)` time of day and, the first time, the seed of
-`rnd()`. No test ROM here has a cartridge clock, so none of this is covered by the check below.
+`rnd()`. The browser persistence test exercises MBC3 with a synthetic cartridge.
+
+The browser uses `save_checkpoint` for Quick Resume and manual slots. For an MBC3 cartridge
+in GB, GBC or Super Game Boy mode the checkpoint records UTC, so the first clock update after
+loading can add elapsed time once. Older snapshots still load without that adjustment.
+Netplay keeps using deterministic raw snapshots from `save_state`.
 
 The memory can grow at any call that allocates. That makes old typed-array views stale, so `core.ts` makes its
 views again after every call. Only the wasm build exports the functions under their plain names: the native
@@ -271,11 +276,16 @@ keyed `<profile>/<game>`.
 | `resume` | the whole machine, for Quick Resume | every minute, when the tab is hidden, when leaving the game |
 | `slots` | the menu's save state, one per game | from the menu |
 
-For Master System and Game Gear the library looks up the CRC-32 in the selected console's local
+For Master System, Game Gear and PC Engine the library looks up the CRC-32 in the selected console's local
 catalogue. It checks the full dump first, then the payload for files with a 512-byte copier prefix.
-On first read, the library computes and caches checksums for previously imported Sega ROMs one at a time.
+On first read, the library computes and caches checksums for previously imported cartridges one at a time.
 Later reads only need the shared game record, which keeps the filename-based title as a fallback.
 The game ID and profile keys still use the SHA-1 of the complete file, including any prefix.
+
+For Saturn imports the same disc reader as the native catalogue inspects the boot sector
+in an ISO, BIN or CHD. The product code, region and disc number distinguish editions.
+The browser keeps the matching title alongside the game. A disc without a match keeps
+its filename. The PC Engine and Saturn tables come directly from `sold/gamedb`.
 
 The web build includes 595 Master System entries and 490 Game Gear entries. The tables contain release
 titles and, where known, years, developers and player counts for the original games. To regenerate

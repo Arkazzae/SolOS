@@ -3,6 +3,8 @@
 
 import * as images from './resume-images.ts';
 import { huCard } from './hucard.ts';
+import { checkMbc3Clock } from './rtc.ts';
+import { catalogEntry } from '../src/engine/gamedb.ts';
 import { Pad } from '../src/engine/core.ts';
 import { touchPoint } from '../src/engine/stylus.ts';
 import { Input } from '../src/engine/input.ts';
@@ -534,6 +536,41 @@ async function dreamcast(): Promise<void> {
   }
 }
 
+async function retroMetadata(): Promise<void> {
+  const game = catalogEntry('pce', 'FDE08D6D');
+  check(game?.title === '1943 Kai (Japan)' && game.studio === 'Capcom' && game.players === 2, 'missing PC Engine metadata');
+  const cart = huCard();
+  const header = new Uint8Array(512);
+  const a = await store.add(new File([cart], 'plain.pce'));
+  const b = await store.add(new File([header, cart], 'backup.pce'));
+  try {
+    check(a.game.crc && a.game.crc === b.game.crc && a.game.id !== b.game.id, 'HuCard prefix changed lookup or identity');
+  } finally {
+    await store.remove(a.game.id);
+    await store.remove(b.game.id);
+  }
+
+  const iso = images.saturn();
+  const text = new TextEncoder();
+  iso.set(text.encode('MK-81307  '), 0x20);
+  iso.set(text.encode('CD-3/4  '), 0x38);
+  iso.set(text.encode('U         '), 0x40);
+  const track = new Uint8Array(32 * 2352);
+  track.fill(0xff, 1, 11);
+  track[15] = 1;
+  track.set(iso.subarray(0, 2048), 16);
+  track[16 + 0x40] = 69; // E
+  for (const [file, region] of [[new File([iso], 'dump.iso'), 'USA'], [new File([track], 'raw.bin'), 'Europe']] as const) {
+    const { game } = await store.add(file);
+    try {
+      check(game.metadata?.title === `Panzer Dragoon Saga (${region}) (Disc 3)`, 'Saturn IP.BIN lookup failed');
+      check((await store.game(game.id))?.metadata?.title === game.metadata.title, 'Saturn metadata lost after import');
+    } finally {
+      await store.remove(game.id);
+    }
+  }
+}
+
 async function saturn(): Promise<void> {
   const iso = images.saturn();
   const raw = new Uint8Array(32 * 2352);
@@ -739,33 +776,8 @@ async function dsCartridge(): Promise<void> {
 
 // Synthetic cartridge and base images, including a real slot B read.
 async function nintendoAdapters(): Promise<void> {
-  const handheld = new Uint8Array(0x8000);
-  handheld[0x100] = 0x76;
-  handheld[0x146] = 3;
-  handheld[0x14b] = 0x33;
+  const { handheld, sgb, bios, a, b, bsx, pack } = images.nintendoAdapters();
   const cart = images.snes();
-  const bios = new Uint8Array(0x40000);
-  const a = new Uint8Array(0x80000);
-  const b = new Uint8Array(0x80000);
-  for (const image of [bios, a, b]) image.set(new TextEncoder().encode('BANDAI SFC-ADX'));
-  bios.set(new TextEncoder().encode('SFC-ADX BACKUP'), 16);
-  bios.set([0x5c, 0x80, 0x80, 0x20], 0x40);
-  bios.set([0x40, 0x80], 0x7ffc);
-  a.set([4, 1], 0x36);
-  b.set([4, 4], 0x36);
-  b[16] = 0x37;
-  a.set([0xaf, 0x10, 0, 0x40, 0x8f, 0, 0x80, 0x60, 0xdb], 0x80);
-  const sgb = new Uint8Array(0x8000);
-  sgb.set([0x20, 0xe3], 0x7fd5);
-  sgb[0x7ffd] = 0x80;
-  sgb[0] = 0xdb;
-  const bsx = new Uint8Array(0x100000);
-  bsx[0] = 0xdb;
-  bsx.set([0x30, 0xe5], 0x7fd5);
-  bsx[0x7ffd] = 0x80;
-  const pack = new Uint8Array(0x100000).fill(0xff);
-  pack.set(new TextEncoder().encode('LOCAL TEST      '), 0xffc0);
-  pack.set([0x31, 0x90, 0x33], 0xffd8);
   const gb = await store.add(new File([handheld], 'demo.gb'));
   const speaker = await Speaker.start();
   try {
@@ -1139,6 +1151,8 @@ export async function run(): Promise<{ ok: boolean; cases: { name: string; resul
     ['database open can be retried', openRetry],
     ['v2 Sega cartridges gain metadata and keep their saves', upgradeCatalog],
     ['Sega cartridge metadata follows content and console', recognizeCartridges],
+    ['HuCard copier headers and Saturn region and disc metadata', retroMetadata],
+    ['MBC3 clock advances once on Quick Resume', checkMbc3Clock],
     ['transaction abort rejects and allows retry', abortedWrite],
     ['game import is atomic and can be retried', atomicAdd],
     ['Master System and Game Gear import, play and resume', segaCartridges],

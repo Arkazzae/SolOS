@@ -2,8 +2,8 @@
 //! the rasteriser and the pixel pipeline into the color and depth surfaces.
 //!
 //! Per fragment the pipeline is: attributes interpolated (perspective-correct by the vertex
-//! programs' w), the texture stages sampled, the register combiners, the alpha test, the depth
-//! test, the blend and the color mask. The stencil, fog, logic ops, dithering, antialiasing and
+//! programs' w), the texture stages sampled, the register combiners, the alpha, stencil and
+//! depth tests, the blend and the color mask. Logic ops, dithering, antialiasing and
 //! mipmapping are not modelled: a draw that turns one on is an error, so a title that needs them
 //! stops the run instead of drawing it wrong. Surfaces are addressed in physical RAM through the
 //! DMA objects the title bound.
@@ -18,6 +18,9 @@ use crate::xvs::{self, Vec4, output};
 use std::collections::BTreeMap;
 
 pub(super) mod blit;
+mod fixed;
+mod fog;
+mod stencil;
 
 #[cfg(test)]
 mod transparent;
@@ -28,6 +31,7 @@ struct Vertex {
     position: Vec4,
     diffuse: Vec4,
     specular: Vec4,
+    fog: f32,
     textures: [Vec4; 4],
 }
 
@@ -188,8 +192,9 @@ struct Pipeline {
     color_format: u32,
     zeta: Option<(Surface, u32)>,
     bounds: Bounds,
+    stencil: Option<stencil::Stencil>,
     depth_write: bool,
-    depth_function: u32,
+    depth_function: Option<u32>,
     clip: (f32, f32),
     alpha_test: Option<(u32, u32)>,
     blend: Option<(u32, u32, u32, Vec4)>,
@@ -199,6 +204,7 @@ struct Pipeline {
     stages: [Option<Stage>; 4],
     texture_modes: [u32; 4],
     combiner: Combiner,
+    fog_enabled: bool,
     fog: Vec4,
 }
 
@@ -234,7 +240,12 @@ impl Pipeline {
         let depth_test = r.get(0x030c) != 0;
         let depth_write = depth_test && r.get(0x035c) != 0;
         let zeta_format = (format >> 4) & 0xf;
-        let zeta = if depth_test {
+        let stencil = stencil::Stencil::new(&r, zeta_format)?;
+        let clip = (r.float(0x0394), r.float(0x0398));
+        if depth_test && (clip.0.is_nan() || clip.1.is_nan() || clip.0 > clip.1) {
+            return Err(Error::InvalidGeometry("depth clip range"));
+        }
+        let zeta = if depth_test || stencil.is_some() {
             let bytes = match zeta_format {
                 1 => 2,
                 2 => 4,
@@ -254,14 +265,8 @@ impl Pipeline {
         } else {
             None
         };
-        if r.get(0x032c) != 0 {
-            return Err(Error::Unsupported("stencil test"));
-        }
         if r.get(0x17bc) != 0 {
             return Err(Error::Unsupported("logic op"));
-        }
-        if r.get(0x02a4) != 0 {
-            return Err(Error::Unsupported("fog"));
         }
         let combiner = Combiner::new(&state.latch);
         let mut stages = [None, None, None, None];
@@ -297,14 +302,21 @@ impl Pipeline {
             color_format,
             zeta,
             bounds: Bounds { left: 0, top: 0, right: width as i32, bottom: height as i32 },
+            stencil,
             depth_write,
-            depth_function: r.get(0x0354),
-            clip: (r.float(0x0394), r.float(0x0398)),
+            depth_function: depth_test.then(|| r.get(0x0354)),
+            clip,
             alpha_test: (r.get(0x0300) != 0).then(|| (r.get(0x033c), r.get(0x0340) & 0xff)),
             blend,
-            // Each enabled channel is bit 0 of its byte. Expand to full
-            // channel masks once per draw. RGB565 uses the packed result.
-            keep: if color_format == 3 { 0 } else { !((mask & 0x0101_0101) * 0xff) },
+            // Each enable is bit 0 of its byte. Convert it to a mask in
+            // the destination's layout. A 565 target has no alpha bits.
+            keep: if color_format == 3 {
+                !(((mask >> 16) & 1) * 0xf800
+                    | ((mask >> 8) & 1) * 0x07e0
+                    | (mask & 1) * 0x001f)
+            } else {
+                !((mask & 0x0101_0101) * 0xff)
+            },
             cull: if r.get(0x0308) != 0 {
                 // 0x404 culls the front faces, 0x405 the back ones, 0x408 both; the front face is
                 // the clockwise one (as drawn on the screen) when 0x03a0 says 0x900.
@@ -315,6 +327,7 @@ impl Pipeline {
             stages,
             texture_modes,
             combiner,
+            fog_enabled: r.get(0x02a4) != 0,
             fog: [
                 (fog_color & 0xff) as f32 / 255.0,
                 ((fog_color >> 8) & 0xff) as f32 / 255.0,
@@ -347,10 +360,7 @@ impl Pipeline {
 
 /// Runs the vertex program on each vertex.
 fn transform(state: &State, attributes: &[[Vec4; 16]]) -> Result<Vec<Vertex>, Error> {
-    let mode = state.latch.get(&0x1e94).copied().unwrap_or(0) & 3;
-    if mode != 2 {
-        return Err(Error::Unsupported("fixed-function vertex processing"));
-    }
+    let fog = fog::Fog::new(state)?;
     let start = state.latch.get(&0x1ea0).copied().unwrap_or(0) as usize;
     let constants: Vec<Vec4> = state
         .constants
@@ -365,6 +375,7 @@ fn transform(state: &State, attributes: &[[Vec4; 16]]) -> Result<Vec<Vertex>, Er
                 position: out[output::POSITION],
                 diffuse: out[output::DIFFUSE],
                 specular: out[output::SPECULAR],
+                fog: fog.factor(out[output::FOG][0]),
                 textures: std::array::from_fn(|i| out[output::TEXCOORD0 + i]),
             })
         })
@@ -427,7 +438,11 @@ pub(super) fn draw(
         return Ok(0);
     }
     let pipeline = Pipeline::new(state, memory)?;
-    let vertices = transform(state, attributes)?;
+    let (primitive, vertices) = match Registers(&state.latch).get(0x1e94) & 3 {
+        0 => fixed::transform(state, primitive, attributes)?,
+        2 => (primitive, transform(state, attributes)?),
+        _ => return Err(Error::Unsupported("transform execution mode")),
+    };
     if let Some(pixels) = device.draw(&pipeline, memory, primitive, &vertices)? {
         return Ok(pixels);
     }
@@ -477,10 +492,15 @@ fn fragment(
     };
     let diffuse = mix(&|v| v.diffuse, correct);
     let specular = mix(&|v| v.specular, correct);
+    let mut fog = p.fog;
+    if p.fog_enabled {
+        fog[3] = (correct[0] * v[0].fog + correct[1] * v[1].fog + correct[2] * v[2].fog)
+            .clamp(0.0, 1.0);
+    }
     let mut inputs = Inputs {
         diffuse,
         specular,
-        fog: p.fog,
+        fog,
         textures: [[0.0; 4]; 4],
         texture0: p.stages[0].is_some(),
     };
@@ -507,21 +527,37 @@ fn fragment(
         }
     }
     if let Some((zeta, format)) = &p.zeta {
-        let z = weights[0] * v[0].position[2] + weights[1] * v[1].position[2] + weights[2] * v[2].position[2];
-        let depth = z.clamp(p.clip.0, p.clip.1).floor() as u32;
-        let stored = zeta.read(memory, x, y)?;
-        let stored = if *format == 2 { stored >> 8 } else { stored & 0xffff };
-        if !compare(p.depth_function, depth, stored)? {
-            return Ok(false);
+        let prior = zeta.read(memory, x, y)?;
+        let mut word = prior;
+        let stencil_ok = match &p.stencil {
+            Some(s) => s.test(prior as u8)?,
+            None => true,
+        };
+        let mut depth_ok = true;
+        if stencil_ok && let Some(function) = p.depth_function {
+            let z = weights[0] * v[0].position[2] + weights[1] * v[1].position[2] + weights[2] * v[2].position[2];
+            let depth = z.clamp(p.clip.0, p.clip.1).floor() as u32;
+            let stored = if *format == 2 { prior >> 8 } else { prior & 0xffff };
+            depth_ok = compare(function, depth, stored)?;
+            if depth_ok && p.depth_write {
+                word = if *format == 2 { depth << 8 | (prior & 0xff) } else { depth & 0xffff };
+            }
         }
-        if p.depth_write {
-            let word = if *format == 2 {
-                depth << 8 | (zeta.read(memory, x, y)? & 0xff)
-            } else {
-                depth & 0xffff
-            };
+        if let Some(s) = &p.stencil {
+            let byte = s.update(prior as u8, stencil_ok, depth_ok);
+            word = (word & !0xff) | u32::from(byte);
+        }
+        if word != prior {
             zeta.write(memory, x, y, word)?;
         }
+        if !stencil_ok || !depth_ok {
+            return Ok(false);
+        }
+    }
+    // A depth-only pass may bind a color DMA range with no backing
+    // pages. Coverage and Z/stencil updates still count for this draw.
+    if p.keep == u32::MAX {
+        return Ok(true);
     }
     let previous = p.color.read(memory, x, y)?;
     let destination = p.unpack(previous);

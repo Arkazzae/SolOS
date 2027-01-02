@@ -4,6 +4,20 @@ This experimental core runs x86 code with emulated kernel services, an NV2A
 software renderer, audio and one XID controller. Compatibility varies by title.
 A game may stop at boot or run slowly enough for sound to break up.
 
+## Graphics compatibility
+
+The software NV2A path supports vertex programs and a subset of the fixed
+vertex pipeline. The latter handles model and projection matrices, skinning,
+directional lighting, texture coordinate generation and depth clipping.
+Fragment processing includes fog, packed RGB565 color masks and stencil
+operations on Z24S8 surfaces. Positional lights and two-sided lighting are
+among the remaining limitations.
+
+On Raspberry Pi 5, Ninja Gaiden Black reaches the rendered waterfall sequence
+in Chapter I. The first 60 refreshes after the chapter prompt transition took
+about 100 seconds with both accelerators enabled. This is a compatibility
+checkpoint. Real-time gameplay remains out of reach in this scene.
+
 ## Playing
 
 Put a standalone `.xbe` or an Xbox `.iso` or `.xiso` in `/games/xbox`.

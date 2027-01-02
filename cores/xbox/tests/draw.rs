@@ -344,9 +344,9 @@ fn a_palette_texture_looks_its_bytes_up_in_the_palette() {
 #[test]
 fn what_is_not_modelled_stops_the_draw_instead_of_drawing_it_wrong() {
     for (method, value, what) in [
-        (0x032cu16, 1u32, "stencil test"),
+        (0x032cu16, 1u32, "stencil comparison"),
         (0x17bc, 1, "logic op"),
-        (0x02a4, 1, "fog"),
+        (0x02a4, 1, "fog mode"),
     ] {
         let mut rig = Rig::new(0xff00_0000);
         rig.send(method, value);
@@ -355,12 +355,12 @@ fn what_is_not_modelled_stops_the_draw_instead_of_drawing_it_wrong() {
             Err(Error::Unsupported(what))
         );
     }
-    // A fixed-function transform (mode 0) is not modelled either.
+    // A fixed-function draw must have a complete composite matrix.
     let mut rig = Rig::new(0xff00_0000);
     rig.send(0x1e94, 0);
     assert_eq!(
         rig.strip(&quad(0.0, 0.0, 4.0, 4.0, 0.0), &[0xffff_ffff; 4]),
-        Err(Error::Unsupported("fixed-function vertex processing"))
+        Err(Error::MissingState("composite matrix"))
     );
     // Lines are not drawn yet.
     let mut rig = Rig::new(0xff00_0000);
@@ -410,4 +410,73 @@ fn an_attribute_without_an_array_reads_its_current_value() {
     }
     rig.send(0x17fc, 0);
     assert_eq!(rig.pixel(1, 1), 0xff00_ff00);
+}
+
+#[test]
+fn vertex_fog_reaches_the_final_combiner_after_interpolation() {
+    let mut rig = Rig::new(0);
+    // Replace the last instruction with MOV oFog, v0.zzzz.
+    rig.send(0x1e9c, 2);
+    for (i, word) in [0, (1 << 21) | 0xaa, 2 << 26, 0xf000 | 0x800 | (5 << 3) | 1].into_iter().enumerate() {
+        rig.send(0x0b00 + 4 * i as u16, word);
+    }
+    rig.send(0x029c, 0x2601);
+    rig.send(0x02a4, 1);
+    rig.send(0x02a8, 0x00ff_0000); // blue in Kelvin's ABGR order
+    rig.send(0x09c0, float(2.0));
+    rig.send(0x09c4, float(-0.25));
+    // fog.a * diffuse + (1 - fog.a) * fog.rgb, and fog.a as alpha.
+    rig.send(0x0288, 0x1304_0300);
+    rig.send(0x028c, 0x1300);
+    let mut rect = quad(0.0, 0.0, 4.0, 2.0, 0.0);
+    rect[1][2] = 8.0;
+    rect[3][2] = 8.0;
+    rig.strip(&rect, &[0xffff_0000; 4]).unwrap();
+    // Endpoint factors 1 and -1. Clamping before interpolation would
+    // leave red in the right half of the strip.
+    for y in 0..2 {
+        assert_eq!(rig.pixel(0, y), 0xbfbf_0040);
+        assert_eq!(rig.pixel(1, y), 0x4040_00bf);
+        assert_eq!(rig.pixel(2, y), 0x0000_00ff);
+        assert_eq!(rig.pixel(3, y), 0x0000_00ff);
+    }
+    rig.send(0x02a4, 0);
+    rig.strip(&rect, &[0xffff_0000; 4]).unwrap();
+    assert_eq!(rig.pixel(3, 1), 0xffff_0000);
+}
+
+#[path = "draw/fixed.rs"]
+mod fixed;
+#[path = "draw/stencil.rs"]
+mod stencil;
+
+#[test]
+fn depth_only_pass_never_touches_unbacked_color_pages() {
+    for format in [3, 8] {
+        let mut rig = Rig::new(0);
+        // DMA range is valid but no page backs the unused color target.
+        dma(&mut rig.memory, COLOR_DMA, 0x9000, 4095);
+        rig.send(0x0208, 0x120 | format);
+        rig.send(0x0358, 0);
+        rig.send(0x030c, 1);
+        rig.send(0x0354, 0x207);
+        rig.send(0x035c, 1);
+        let rect = quad(0., 0., 4., 4., 32.);
+        rig.strip(&rect, &[0; 4]).unwrap();
+        assert_eq!(rig.depth(2, 2), 32);
+        rig.send(0x0358, 1);
+        assert!(matches!(rig.strip(&rect, &[0; 4]), Err(Error::Memory(_))));
+    }
+}
+
+#[test]
+fn rgb565_masks_packed_channels_and_preserves_the_adjacent_pixel() {
+    for (enabled, bits) in [(0x10000, 0xf800), (0x100, 0x07e0), (1, 0x001f), (0x1000000, 0)] {
+        let mut rig = Rig::new(0x5555_5555);
+        rig.send(0x0208, 0x123);
+        rig.send(0x020c, (WIDTH * 4) << 16 | WIDTH * 2);
+        rig.send(0x0358, enabled);
+        rig.strip(&quad(1., 0., 2., 1., 0.), &[0xffff_ffff; 4]).unwrap();
+        assert_eq!(rig.memory.read_physical32(COLOR).unwrap(), 0x5555_5555 | (bits << 16));
+    }
 }

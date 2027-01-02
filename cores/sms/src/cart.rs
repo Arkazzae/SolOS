@@ -10,6 +10,8 @@ const PAGE: usize = 0x4000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mapper {
+    /// Direct cartridge bus, optionally with volatile RAM at $8000.
+    Sg1000 { ram_bytes: usize },
     /// Registers at $FFFC-$FFFF; the first 1 KiB is always page 0.
     Sega,
     /// Registers mirrored across each 16 KiB slot, no fixed area.
@@ -19,7 +21,7 @@ pub(crate) enum Mapper {
 impl Mapper {
     fn initial_banks(self) -> [u8; 3] {
         match self {
-            Self::Sega => [0, 1, 2],
+            Self::Sega | Self::Sg1000 { .. } => [0, 1, 2],
             Self::Codemasters => [0, 1, 0],
         }
     }
@@ -43,6 +45,7 @@ pub(crate) struct Cart {
     pub mapper: Mapper,
     pub header: Option<Header>,
     /// Two 16 KiB Sega banks. Codemasters uses the first 8 KiB as volatile RAM.
+    /// SG-1000 boards have zero, two or eight KiB of volatile RAM.
     pub ram: Vec<u8>,
     /// Whether a game has switched on battery-backed RAM.
     pub ram_used: bool,
@@ -65,6 +68,51 @@ fn fnv(data: &[u8]) -> u64 {
 }
 
 impl Cart {
+    pub fn sg1000(input: &[u8]) -> Result<Self, Error> {
+        let data = if input.len() > 0x2000 && input.len() % 0x2000 == 512 {
+            &input[512..]
+        } else {
+            input
+        };
+        if data.is_empty() || data.len() > 0xc000 {
+            return Err(Error::NotRom);
+        }
+        // A short diagnostic is padded up to a single 8 KiB chip. Mirror
+        // smaller chips within the two ROM selects ($0000 and $8000).
+        let mut rom = vec![0xff; 0xc000];
+        rom[..data.len()].copy_from_slice(data);
+        match data.len() {
+            0..=0x2000 => {
+                for at in [0x2000, 0x4000, 0x6000] {
+                    rom.copy_within(..0x2000, at);
+                }
+            }
+            0x4000 => rom.copy_within(..0x4000, 0x4000),
+            0xa000 => rom.copy_within(0x8000..0xa000, 0xa000),
+            _ => {}
+        }
+        // Board variants identified in MAME's hash/sg1000.xml.
+        let crc = crc32fast::hash(data);
+        let ram_bytes = match crc {
+            0xaf4f14bc | 0x1d1a0ca3 => 0x800, // Othello
+            0x092f29d6 => 0x2000,             // The Castle
+            _ => 0,
+        };
+        let mapper = Mapper::Sg1000 { ram_bytes };
+        Ok(Self {
+            rom: rom.into(),
+            page_mask: 0,
+            hash: fnv(data),
+            crc,
+            mapper,
+            header: None,
+            ram: vec![0; ram_bytes],
+            ram_used: false,
+            control: 0,
+            banks: mapper.initial_banks(),
+        })
+    }
+
     pub fn parse(input: &[u8]) -> Result<Self, Error> {
         // Copiers put 512 bytes in front of the ROM.
         let data = if input.len() > 512 && input.len() % PAGE == 512 {
@@ -111,7 +159,7 @@ impl Cart {
     pub fn reset(&mut self) {
         self.control = 0;
         self.banks = self.mapper.initial_banks();
-        if self.mapper == Mapper::Codemasters {
+        if self.mapper != Mapper::Sega {
             self.ram.fill(0);
         }
     }
@@ -130,6 +178,13 @@ impl Cart {
 
     pub fn read(&self, addr: u16) -> u8 {
         let a = usize::from(addr);
+        if let Mapper::Sg1000 { ram_bytes } = self.mapper {
+            return if ram_bytes != 0 && (0x8000..0xa000).contains(&a) {
+                self.ram[a & (ram_bytes - 1)]
+            } else {
+                self.rom[a]
+            };
+        }
         match a >> 14 {
             0 if self.mapper == Mapper::Sega && a < 0x400 => self.rom[a],
             0 => self.rom_at(self.banks[0], a),
@@ -146,6 +201,11 @@ impl Cart {
     /// A write to $0000-$BFFF targets mapped RAM or a Codemasters register.
     pub fn write(&mut self, addr: u16, value: u8) {
         match self.mapper {
+            Mapper::Sg1000 { ram_bytes } => {
+                if ram_bytes != 0 && (0x8000..0xa000).contains(&addr) {
+                    self.ram[usize::from(addr) & (ram_bytes - 1)] = value;
+                }
+            }
             Mapper::Codemasters => {
                 if self.codemasters_ram(addr) {
                     self.ram[usize::from(addr) - 0xa000] = value;
@@ -181,7 +241,15 @@ impl Cart {
     }
 
     pub fn validate(&self) -> bool {
-        self.ram.len() == 2 * PAGE
+        match self.mapper {
+            Mapper::Sg1000 { ram_bytes } => {
+                self.ram.len() == ram_bytes
+                    && !self.ram_used
+                    && self.control == 0
+                    && self.banks == self.mapper.initial_banks()
+            }
+            _ => self.ram.len() == 2 * PAGE,
+        }
     }
 }
 
@@ -195,6 +263,38 @@ mod tests {
             page.fill(i as u8);
         }
         rom
+    }
+
+    #[test]
+    fn sg_chip_mirrors_and_volatile_memory() {
+        let mut data = vec![0; 0xa000];
+        data[0x0040] = 9;
+        data[0x8034] = 12;
+        let eight = Cart::sg1000(&data[..0x2000]).unwrap();
+        assert_eq!(eight.read(0x6040), 9);
+        assert_eq!(eight.read(0x8040), 0xff);
+        let forty = Cart::sg1000(&data).unwrap();
+        assert_eq!(forty.read(0xa034), 12);
+        for ram_bytes in [2048, 8192] {
+            let mut cart = Cart::sg1000(&data[..0x8000]).unwrap();
+            cart.mapper = Mapper::Sg1000 { ram_bytes };
+            cart.ram.resize(ram_bytes, 0);
+            cart.write(0x8020, 0x55);
+            cart.write(0x8820, 0xaa);
+            assert_eq!(
+                cart.read(0x8020),
+                if ram_bytes == 2048 { 0xaa } else { 0x55 }
+            );
+            assert_eq!(cart.read(0x8820), 0xaa);
+            cart.write(0xa020, 1);
+            assert_eq!(cart.read(0xa020), 0xff);
+            assert!(!cart.ram_used);
+            assert!(cart.validate());
+            cart.reset();
+            assert_eq!(cart.read(0x8820), 0);
+            cart.ram.pop();
+            assert!(!cart.validate());
+        }
     }
 
     #[test]

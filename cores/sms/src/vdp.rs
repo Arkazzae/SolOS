@@ -1,12 +1,14 @@
-//! The video chip of the Master System (315-5124/5246) and the Game Gear (315-5378): mode 4 only. Behaviour follows
+//! The SG-1000's TMS9918A and the mode 4 VDP of the Master System (315-5124/5246) and Game Gear (315-5378). Behaviour follows
 //! Charles MacDonald's VDP and hardware notes, and is that of the SMS 2 and Game Gear chips; the original
 //! chip's quirks (the name-table mirroring bit, zoomed sprites past the fourth) are not reproduced. The
-//! TMS9918 modes (the SG-1000's) show the backdrop colour only.
+//! SG-1000 uses a separate pattern generator, sprite evaluator and palette.
 //!
 //! Time is kept by the machine: it calls `render_line` for each line and `start_of_line` for the line after it, at
 //! the moments it picks (`FRAME_IRQ_AT` and the constants after it say where a line begins for the chip's counters and interrupts).
 
 use savestate::state;
+
+mod tms;
 
 /// Where in a 228-cycle line the next line begins for the chip, as the H counter reads at the program's port
 /// accesses (which `Hardware` stamps as their instruction starts): the frame interrupt is raised and the line's
@@ -71,6 +73,9 @@ pub(crate) struct Vdp {
     /// The sprites on that line (`find_sprites`), found as it began: derived, so not part of the saved state, and
     /// found again at the start of the next line.
     found: ([(usize, usize); 8], usize),
+    /// Only the SG-1000 has a TMS9918A. Its line of sprite pixels is
+    /// derived from VRAM at the start of the line, like `found` above.
+    tms: Option<Box<[u8; WIDTH]>>,
     gg: bool,
     pal: bool,
     frame: Vec<u16>,
@@ -105,6 +110,16 @@ fn rgb565(r: u16, g: u16, b: u16, max: u16) -> u16 {
 }
 
 impl Vdp {
+    pub fn for_system(system: crate::System, sms_mode: bool, pal: bool) -> Self {
+        let mut vdp = Self::new(system == crate::System::GameGear && !sms_mode, pal);
+        if system == crate::System::Sg1000 {
+            vdp.regs.fill(0);
+            vdp.status = 0x1f;
+            vdp.tms = Some(Box::new([0; WIDTH]));
+        }
+        vdp
+    }
+
     pub fn new(gg: bool, pal: bool) -> Self {
         let mut regs = [0; 16];
         // What the BIOS leaves, which games that skip their own set-up expect.
@@ -136,6 +151,7 @@ impl Vdp {
             hscroll: 0,
             line: 0,
             found: ([(0, 0); 8], 0),
+            tms: None,
             gg,
             pal,
             frame: vec![0; size],
@@ -157,7 +173,7 @@ impl Vdp {
     /// Height of the picture: 192 lines, or 224 and 240 when mode 4 asks for them (the Game Gear has 192 only).
     pub fn height(&self) -> usize {
         let (r0, r1) = (self.regs[0], self.regs[1]);
-        if self.gg || r0 & 0x04 == 0 || r0 & 0x02 == 0 {
+        if self.gg || self.tms.is_some() || r0 & 0x04 == 0 || r0 & 0x02 == 0 {
             return HEIGHT;
         }
         // The V counter has no 240-line sequence for 60 Hz (nor does the documentation say what the chip does), so
@@ -183,9 +199,19 @@ impl Vdp {
     }
 
     pub fn validate(&self) -> bool {
-        self.addr < 0x4000
+        let valid_registers = if self.tms.is_some() {
+            self.regs
+                .iter()
+                .zip(tms::MASKS)
+                .all(|(&r, mask)| r & !mask == 0)
+                && self.regs[8..].iter().all(|&r| r == 0)
+                && self.cram == [0; 32]
+        } else {
+            self.status & 0x1f == 0
+        };
+        valid_registers
+            && self.addr < 0x4000
             && self.code < 4
-            && self.status & 0x1f == 0
             && self.line < self.lines()
             && (self.collision_at == NO_COLLISION || u32::from(self.collision_at) < 228)
             && self
@@ -197,7 +223,7 @@ impl Vdp {
     /// The INT line: the frame interrupt flag and the line interrupt flag, each behind its enable bit.
     pub fn irq(&self) -> bool {
         (self.vint_irq && self.regs[1] & 0x20 != 0)
-            || (self.hint_pending && self.regs[0] & 0x10 != 0)
+            || (self.tms.is_none() && self.hint_pending && self.regs[0] & 0x10 != 0)
     }
 
     pub fn set_line(&mut self, line: u16) {
@@ -211,6 +237,10 @@ impl Vdp {
         }
         let height = self.height();
         self.collision_at = NO_COLLISION;
+        if self.tms.is_some() {
+            self.tms_sprites(usize::from(line));
+            return;
+        }
         self.found = ([(0, 0); 8], 0);
         if usize::from(line) < height && self.regs[1] & 0x40 != 0 && self.regs[0] & 0x04 != 0 {
             let (found, count, _) = self.find_sprites(usize::from(line), height);
@@ -272,8 +302,12 @@ impl Vdp {
             self.status |= 0x20;
             self.collision_at = NO_COLLISION;
         }
-        let value = self.status | 0x1f;
-        self.status = 0;
+        let value = if self.tms.is_some() {
+            self.status
+        } else {
+            self.status | 0x1f
+        };
+        self.status &= 0x1f;
         self.vint_irq = false;
         self.hint_pending = false;
         self.second = false;
@@ -283,7 +317,7 @@ impl Vdp {
     pub fn write_data(&mut self, value: u8) {
         self.second = false;
         self.read_buffer = value;
-        if self.code == 3 {
+        if self.code == 3 && self.tms.is_none() {
             if self.gg {
                 if self.addr & 1 == 0 {
                     self.cram_latch = value;
@@ -310,6 +344,12 @@ impl Vdp {
         self.second = false;
         self.code = value >> 6;
         self.addr = (u16::from(value & 0x3f) << 8) | u16::from(self.latch);
+        if self.tms.is_some() && value & 0x80 != 0 {
+            // TMS9918A only decodes three register address bits. No CRAM.
+            let reg = usize::from(value & 7);
+            self.regs[reg] = self.latch & tms::MASKS[reg];
+            return;
+        }
         match self.code {
             0 => {
                 self.read_buffer = self.vram[usize::from(self.addr)];
@@ -335,12 +375,18 @@ impl Vdp {
         self.hscroll = self.regs[8];
         if line == self.height() as u16 + 1 {
             self.vint_irq = true;
+            if self.tms.is_some() {
+                self.status |= 0x80;
+            }
         }
     }
 
     /// A little later, the line counter counts the lines of the picture and the one after it, and raises the line
     /// interrupt when it runs out.
     pub fn line_counter(&mut self, line: u16) {
+        if self.tms.is_some() {
+            return;
+        }
         if line <= self.height() as u16 {
             if self.counter == 0 {
                 self.counter = self.regs[10];
@@ -357,6 +403,9 @@ impl Vdp {
     /// the overflow flag, which shows to a program that has just seen the V counter step to the line (FluBBa's
     /// VDP test 58 and 59), not only after the line is drawn.
     pub fn line_flags(&mut self, line: u16) {
+        if self.tms.is_some() {
+            return;
+        }
         let active = self.height() as u16;
         if line == active + 1 {
             self.status |= 0x80;
@@ -386,6 +435,10 @@ impl Vdp {
         let y = usize::from(self.line);
         let height = self.height();
         if y >= height {
+            return;
+        }
+        if self.tms.is_some() {
+            self.tms_render(y);
             return;
         }
         let backdrop = 16 + (self.regs[7] & 15);

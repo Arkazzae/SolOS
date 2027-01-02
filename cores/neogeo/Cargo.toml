@@ -1,0 +1,14 @@
+[package]
+name = "neogeo"
+version = "0.1.0"
+edition = "2024"
+description = "Neo Geo AES cartridge emulation core for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+crc32fast = "1"
+m68k = { path = "../../shared/m68k" }
+retro = { path = "../../shared/retro" }
+savestate = { path = "../../shared/savestate" }
+z80 = { path = "../../shared/z80" }

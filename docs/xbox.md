@@ -10,13 +10,17 @@ The software NV2A path supports vertex programs and a subset of the fixed
 vertex pipeline. The latter handles model and projection matrices, skinning,
 directional lighting, texture coordinate generation and depth clipping.
 Fragment processing includes fog, packed RGB565 color masks and stencil
-operations on Z24S8 surfaces. Positional lights and two-sided lighting are
-among the remaining limitations.
+operations on Z24S8 surfaces. Projected shadows sample linear X8Y24 and
+Y16 fixed-point depth maps. The sampler filters the depth before comparing
+it with the projected reference. Floating-point shadow maps, positional
+lights and two-sided lighting remain unsupported.
 
 On Raspberry Pi 5, Ninja Gaiden Black reaches the rendered waterfall sequence
 in Chapter I. The first 60 refreshes after the chapter prompt transition took
-about 100 seconds with both accelerators enabled. This is a compatibility
-checkpoint. Real-time gameplay remains out of reach in this scene.
+about 100 seconds with both accelerators enabled. The GPU handled 60 of
+34,953 draws. The state and per-refresh video and audio hashes matched the
+x86-64 software reference. Real-time gameplay remains out of reach in this
+scene.
 
 ## Playing
 

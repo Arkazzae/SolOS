@@ -281,6 +281,32 @@ fn texture_rig(texels: [u32; 4]) -> Rig {
 }
 
 #[test]
+fn projected_shadow_map_compares_depth_after_dividing_by_q() {
+    // The white texels straddle the reference, with one exactly equal.
+    // A nonzero stencil byte must not make the first depth greater than 42.
+    let mut rig = texture_rig([42 << 8 | 255, 43 << 8, 41 << 8, 44 << 8]);
+    rig.send(0x1b04, 0x0001_2e22); // linear X8Y24, DMA B
+    rig.send(0x1e70, 2); // PROJECT3D
+    rig.send(0x1784, 0x42); // S, T, R, Q
+    for (function, expected) in [(6, [1, 1, 0, 1]), (4, [0, 1, 0, 1]), (1, [0, 0, 1, 0])] {
+        rig.send(0x1e6c, function);
+        rig.send(0x17fc, 6);
+        for [x, y, z, w, _, u, v] in quad(2.0, 2.0, 6.0, 6.0, 0.0) {
+            for value in [x, y, z, w] {
+                rig.send(0x1818, float(value));
+            }
+            rig.send(0x1818, 0xffff_ffff);
+            for value in [4.0 * u, 4.0 * v, 84.0, 2.0] {
+                rig.send(0x1818, float(value));
+            }
+        }
+        rig.send(0x17fc, 0);
+        let pixels = [(3, 3), (4, 3), (3, 4), (4, 4)].map(|(x, y)| rig.pixel(x, y));
+        assert_eq!(pixels, expected.map(|lit| if lit == 1 { u32::MAX } else { 0 }));
+    }
+}
+
+#[test]
 fn a_textured_quad_shows_each_texel_where_the_coordinates_put_it() {
     let texels = [0xffff_0000, 0xff00_ff00, 0xff00_00ff, 0xffff_ffff];
     let mut rig = texture_rig(texels);

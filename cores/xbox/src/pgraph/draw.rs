@@ -126,7 +126,7 @@ impl Surface {
 }
 
 /// The GL comparison enums the depth, alpha and stencil functions use (0x200 to 0x207).
-fn compare(function: u32, value: u32, reference: u32) -> Result<bool, Error> {
+fn compare<T: PartialOrd>(function: u32, value: T, reference: T) -> Result<bool, Error> {
     Ok(match function {
         0x200 => false,
         0x201 => value < reference,
@@ -203,6 +203,7 @@ struct Pipeline {
     cull: Option<(u32, bool)>,
     stages: [Option<Stage>; 4],
     texture_modes: [u32; 4],
+    shadow_function: u32,
     combiner: Combiner,
     fog_enabled: bool,
     fog: Vec4,
@@ -274,7 +275,7 @@ impl Pipeline {
         let program = r.get(0x1e70);
         for (index, (stage, mode)) in stages.iter_mut().zip(&mut texture_modes).enumerate() {
             *mode = (program >> (5 * index)) & 0x1f;
-            if !matches!(*mode, 0 | 1 | 4) {
+            if !matches!(*mode, 0 | 1 | 2 | 4) {
                 return Err(Error::Unsupported("shader stage program"));
             }
             if *mode != 0 {
@@ -326,6 +327,7 @@ impl Pipeline {
             },
             stages,
             texture_modes,
+            shadow_function: 0x200 | (r.get(0x1e6c) & 7),
             combiner,
             fog_enabled: r.get(0x02a4) != 0,
             fog: [
@@ -507,15 +509,21 @@ fn fragment(
     for (index, stage) in p.stages.iter().enumerate() {
         let Some(stage) = stage else { continue };
         let coordinates = mix(&|v| v.textures[index], correct);
-        let (s, t) = if p.texture_modes[index] == 1 && coordinates[3] != 0.0 {
-            (coordinates[0] / coordinates[3], coordinates[1] / coordinates[3])
+        let mode = p.texture_modes[index];
+        if mode == 4 {
+            inputs.textures[index] = coordinates;
+            continue;
+        }
+        let [s, t, z, q] = coordinates;
+        let q = if q == 0.0 { 1.0 } else { q };
+        let texel = stage.sample(memory, s / q, t / q)?;
+        inputs.textures[index] = if let Some(max) = stage.depth_max() {
+            // PROJECT3D compares the filtered depth against Z/Q. PROJECT2D
+            // uses zero. The result feeds every channel of the combiner.
+            let reference = if mode == 2 { (z / q).clamp(0.0, max) } else { 0.0 };
+            [if compare(p.shadow_function, texel[0], reference)? { 1.0 } else { 0.0 }; 4]
         } else {
-            (coordinates[0], coordinates[1])
-        };
-        inputs.textures[index] = if p.texture_modes[index] == 4 {
-            coordinates
-        } else {
-            stage.sample(memory, s, t)?
+            texel
         };
     }
     let color = p.combiner.run(&inputs);

@@ -645,21 +645,10 @@ fn csm1_reads_known_physical_palette_offsets_without_linearizing_vram() {
 }
 
 #[test]
-fn unsupported_mip_base_derivation_and_nonfinite_coordinates_do_not_draw_a_placeholder() {
+fn nonfinite_coordinates_do_not_draw_a_placeholder() {
     let mut g = setup();
     put(&mut g, 0, 0, 0, 0xffffffff);
     g.write_register(6, tex(0, 0, 0, 1, true)).unwrap();
-    // MTBA asks for mip base addresses derived from TEX0, which is not modelled.
-    g.write_register(0x14, (1 << 2) | (2 << 6) | (1 << 9))
-        .unwrap();
-    g.write_register(0, (1 << 4) | (1 << 8)).unwrap();
-    assert!(matches!(
-        g.write_register(5, 0),
-        Err(GsError::Unsupported(_))
-    ));
-    assert_eq!(g.draws(), 0);
-    assert_eq!(g.read_pixel(0, 64, 0, 0, 0).unwrap(), 0);
-    g.write_register(0x14, 0).unwrap();
     g.write_register(0, 1 << 4).unwrap();
     colour(&mut g, 0x80808080, 0.);
     assert!(matches!(
@@ -667,6 +656,102 @@ fn unsupported_mip_base_derivation_and_nonfinite_coordinates_do_not_draw_a_place
         Err(GsError::Unsupported(_))
     ));
     assert_eq!(g.draws(), 0);
+    assert_eq!(g.read_pixel(0, 64, 0, 0, 0).unwrap(), 0);
+}
+
+#[test]
+fn mtba_latches_three_levels_on_tex0_and_keeps_manual_overrides() {
+    let mut g = setup();
+    let texture = tex(0, 8, 2, 1, true);
+    g.write_register(6, texture).unwrap();
+    g.write_register(0x14, 1 << 9).unwrap();
+    assert_eq!(g.register(0x34), Some(0));
+    g.write_register(0x36, 0x1234).unwrap();
+    g.write_register(6, texture).unwrap();
+    // TW=8 gives 256x256 CT32, even with TBW=2 and TH=2. The first
+    // three levels follow 1024, 256 and 64 blocks of 256 bytes.
+    let table = 0x8500 | (0x4600u64 << 20) | (0x4640u64 << 40);
+    assert_eq!(g.register(0x34), Some(table));
+    assert_eq!(g.register(0x35), Some(0));
+    assert_eq!(g.register(0x36), Some(0x1234));
+    assert_eq!(g.register(0x14), Some(1 << 9)); // MXL unchanged
+    for (level, base) in [(1u64, 0x500), (2, 0x600), (3, 0x640)] {
+        let value = 0x8000_0000 | base;
+        g.write_pixel(base * 256, 128, 0, 0, 0, value).unwrap();
+        g.write_register(0x14, (1 << 9) | (2 << 6) | (3 << 2) | (level << 36))
+            .unwrap();
+        assert_eq!(point(&mut g, 0, 0, 0, 0), value);
+    }
+    // Explicit MIPTBP1 changes take effect immediately. A partial write
+    // through TEX2 must not trigger the automatic calculation again.
+    g.write_register(0x34, 0x4600u64 << 40).unwrap();
+    g.write_register(0x16, 0).unwrap();
+    assert_eq!(point(&mut g, 0, 0, 0, 0), 0x8000_0600);
+}
+
+#[test]
+fn mtba_uses_storage_depth_and_wraps_each_pointer_in_gs_memory() {
+    let mut g = setup();
+    g.write_register(0x15, 1 << 9).unwrap();
+    for (psm, blocks) in [
+        (0, 16u64),
+        (1, 16),
+        (0x1b, 16),
+        (0x24, 16),
+        (0x2c, 16),
+        (2, 8),
+        (0xa, 8),
+        (0x13, 4),
+        (0x14, 2),
+    ] {
+        // A 32-pixel base, one block before wrap. Every level takes at
+        // least one block and uses a stride of at least 64 pixels.
+        g.write_register(7, tex(psm, 5, 5, 1, true) | 0x3fff)
+            .unwrap();
+        let first = 0x4000 + blocks - 1;
+        let second = first + (blocks / 4).max(1);
+        assert_eq!(
+            g.register(0x35),
+            Some(first | (second << 20) | ((second + 1) << 40)),
+            "PSM {psm:#x}"
+        );
+    }
+    g.write_register(7, tex(2, 10, 10, 1, true)).unwrap();
+    let wide = 0x22100 | (0x12900u64 << 20) | (0xab00u64 << 40);
+    assert_eq!(g.register(0x35), Some(wide));
+    for (psm, tw) in [(0, 4), (0x30, 7), (0x32, 7), (0, 10), (0x1b, 10), (2, 11)] {
+        g.write_register(7, tex(psm, tw, 5, 1, true)).unwrap();
+        assert_eq!(g.register(0x35), Some(wide));
+    }
+    assert_eq!(g.register(0x34), Some(0));
+}
+
+#[test]
+fn mip_tables_are_paired_by_level_group_then_context() {
+    let mut g = setup();
+    for index in [0x4c, 0x40, 0x4e] {
+        g.write_register(index + 1, g.register(index).unwrap())
+            .unwrap();
+    }
+    for index in 0x34..=0x37 {
+        let base = u32::from(index) * 32;
+        g.write_register(index, u64::from(base) | (1 << 14))
+            .unwrap();
+        g.write_pixel(base * 256, 64, 0, 0, 0, 0x8000_0000 | base)
+            .unwrap();
+    }
+    for (ctx, level, table) in [(0, 1, 0x34), (1, 1, 0x35), (0, 4, 0x36), (1, 4, 0x37)] {
+        g.write_register(6 + ctx, tex(0, 6, 6, 1, true)).unwrap();
+        g.write_register(0x14 + ctx, (2 << 6) | (4 << 2) | (level << 36))
+            .unwrap();
+        g.write_register(0, (1 << 4) | (1 << 8) | (u64::from(ctx) << 9))
+            .unwrap();
+        g.write_register(5, 0).unwrap();
+        assert_eq!(
+            g.read_pixel(0, 64, 0, 0, 0).unwrap(),
+            0x8000_0000 | (table * 32)
+        );
+    }
 }
 
 const MIP1: u32 = 0x30000;

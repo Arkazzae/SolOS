@@ -2,7 +2,7 @@
 //! commands, and DMA channels 3 and 4.
 
 use ps2::ipu::{Fifo, Ipu, DEFAULT_INTRA_MATRIX, DEFAULT_NON_INTRA_MATRIX};
-use ps2::Memory;
+use ps2::{Memory, Ps2};
 
 #[test]
 fn ipu_fifo_push_pop_and_clear() {
@@ -155,4 +155,117 @@ fn ipu_dma_channels_3_and_4() {
     // Verify channel completed
     assert_eq!(mem.read_u32(0x1000_b400).unwrap() & 0x100, 0); // STR cleared
     assert_eq!(mem.read_u32(0x1000_b420).unwrap(), 0); // QWC == 0
+}
+
+const FDEC: u32 = 4 << 28;
+const SETIQ: u32 = 5 << 28;
+const BUSY: u64 = 1 << 63;
+
+#[test]
+fn fdec_skips_bits_and_peeks_in_stream_order_across_fifo_wrap() {
+    let mut ipu = Ipu::new();
+    assert_eq!(ipu.read_top(), BUSY);
+    // Put the first word of the stream in the last slot of the ring.
+    for _ in 0..7 {
+        assert!(ipu.push_in_fifo(16, 0));
+        ipu.advance_bp(128);
+    }
+    let first = [
+        0, 0, 1, 0xb3, 0x85, 0x4f, 0x73, 0x91, 0xde, 0xad, 0xab, 0x11, 0x22, 0x33, 0x44, 0x55,
+    ];
+    assert!(ipu.push_in_fifo(16, u128::from_le_bytes(first)));
+    assert_eq!(ipu.read_cmd(), 0x0000_01b3);
+    ipu.write_cmd(FDEC);
+    assert_eq!(ipu.read_cmd(), 0x0000_01b3);
+    assert_eq!(ipu.bp, 0);
+    ipu.write_cmd(FDEC | 36);
+    assert_eq!(ipu.read_cmd(), 0x54f7_391d);
+    assert_eq!(ipu.bp, 36);
+    ipu.write_cmd(FDEC | 60);
+    assert_eq!(ipu.read_cmd(), 0x2233_4455);
+    ipu.interrupt = false;
+    ipu.write_cmd(FDEC | 20);
+    assert_ne!(ipu.read_cmd() & BUSY, 0);
+    assert_eq!(ipu.read_top(), BUSY);
+    assert!(!ipu.interrupt);
+    assert!(ipu.push_in_fifo(16, 0x9988_7766));
+    assert_eq!(ipu.read_cmd(), 0x4556_6778);
+    assert_eq!(ipu.read_top(), ipu.read_cmd());
+    assert!(ipu.interrupt);
+    ipu.write_cmd(FDEC | 12);
+    assert_eq!(ipu.read_cmd(), 0x6677_8899);
+    assert_eq!(ipu.read_bp(), 1 << 8);
+}
+
+#[test]
+fn pending_fdec_resumes_with_dma_input_after_a_snapshot() {
+    let mut ps2 = Ps2::new(0x100000);
+    let mem = ps2.memory_mut();
+    mem.hardware.dma_control = 1;
+    mem.write_u32(0x1000_2000, 126).unwrap();
+    mem.write_u32(0x1000_f000, 1 << 8).unwrap();
+    mem.write_u32(0x1000_2000, FDEC | 3).unwrap();
+    mem.write_u128(0x1000_7010, 0).unwrap();
+    assert_eq!(mem.read_u64(0x1000_2000).unwrap() & BUSY, BUSY);
+    assert_eq!(mem.read_u32(0x1000_2010).unwrap() >> 31, 1);
+    assert_eq!(mem.hardware.intc_stat & (1 << 8), 0);
+    let state = ps2.save_state();
+    assert!(!state.is_empty());
+    let finish = |mem: &mut Memory| {
+        mem.write_u128(0x0010_0000, 0x00ff_6745_2301).unwrap();
+        mem.write_u32(0x1000_b410, 0x0010_0000).unwrap();
+        mem.write_u32(0x1000_b420, 1).unwrap();
+        mem.write_u32(0x1000_b400, 0x101).unwrap();
+        mem.advance(1);
+        assert_eq!(mem.read_u64(0x1000_2000).unwrap(), 0x0246_8acf);
+        assert_eq!(mem.read_u32(0x1000_2020).unwrap(), 0x101);
+        assert_eq!(mem.hardware.intc_stat & (1 << 8), 1 << 8);
+        mem.write_u32(0x1000_f000, 1 << 8).unwrap();
+        mem.advance(1);
+        assert_eq!(mem.hardware.intc_stat & (1 << 8), 0);
+    };
+    finish(ps2.memory_mut());
+    ps2.load_state(&state).unwrap();
+    finish(ps2.memory_mut());
+}
+
+#[test]
+fn setiq_waits_for_the_entire_unaligned_matrix_and_leaves_the_following_bits() {
+    let mut ipu = Ipu::new();
+    ipu.write_cmd(124);
+    ipu.interrupt = false;
+    ipu.write_cmd(SETIQ | 8);
+    // Skip one complete quadword and four bits. The 64-byte matrix
+    // straddles five further quadwords and is followed by 0x04142434.
+    assert!(ipu.push_in_fifo(16, 0));
+    for block in 0..4 {
+        let bytes = std::array::from_fn(|i| (block * 16 + i) as u8);
+        assert!(ipu.push_in_fifo(16, u128::from_le_bytes(bytes)));
+    }
+    assert!(ipu.busy);
+    assert!(!ipu.interrupt);
+    assert_eq!(ipu.intra_matrix, DEFAULT_INTRA_MATRIX);
+    assert!(ipu.push_in_fifo(16, 0x0044_4342_4140));
+    assert!(!ipu.busy);
+    assert!(ipu.interrupt);
+    let expected = std::array::from_fn(|i| ((i << 4) | ((i + 1) >> 4)) as u8);
+    assert_eq!(ipu.intra_matrix, expected);
+    assert_eq!(ipu.non_intra_matrix, DEFAULT_NON_INTRA_MATRIX);
+    assert_eq!(ipu.read_bp(), 0x104);
+    assert_eq!(ipu.read_top(), 0x0414_2434);
+}
+
+#[test]
+fn reset_aborts_a_starved_fdec_and_the_next_fifo_write_does_not_restart_it() {
+    let mut ipu = Ipu::new();
+    ipu.write_cmd(FDEC | 63);
+    assert!(ipu.busy);
+    assert!(!ipu.interrupt);
+    ipu.write_ctrl(1 << 30);
+    assert!(ipu.interrupt);
+    ipu.interrupt = false;
+    assert!(ipu.push_in_fifo(16, u128::MAX));
+    assert_eq!(ipu.bp, 0);
+    assert!(!ipu.busy);
+    assert!(!ipu.interrupt);
 }

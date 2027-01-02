@@ -24,6 +24,17 @@ has 16,384 pages of 528 bytes each, including spare bytes (8,650,752 bytes).
 A manual state or Quick Resume restores the card as it was at that point.
 Keep the same game image available. The read-only disc stays outside the snapshot.
 
+## Graphics and video
+
+The GS supports automatic mipmap addresses for the first three levels when
+MTBA is enabled at the time of a TEX0 write. Both drawing contexts accept
+explicit mipmap addresses for levels 1 through 6.
+
+The IPU handles bitstream lookahead, fixed-length reads (FDEC) and
+quantization table uploads (SETIQ). If a read is waiting for input, a saved
+state keeps the pending command and FIFO contents. MPEG picture decoding
+is still incomplete, so games can stall during movies.
+
 ## Tests
 
 Run `cargo test --locked -p ps2 --features chd` and

@@ -86,6 +86,13 @@ impl<const N: usize> Fifo<N> {
         }
     }
 
+    /// Byte offset from the oldest quadword, in EE memory order.
+    fn byte(&self, index: usize) -> u8 {
+        debug_assert!(index / 16 < self.count);
+        let word = self.data[(self.head + index / 16) % N];
+        (word >> (8 * (index % 16))) as u8
+    }
+
     pub fn clear(&mut self) {
         self.head = 0;
         self.tail = 0;
@@ -199,17 +206,35 @@ impl Ipu {
         (self.bp as u32 & 0x7f) | ((ifc & 0xf) << 8)
     }
 
-    pub fn read_top(&self) -> u64 {
-        if let Some(quad) = self.in_fifo.peek() {
-            let shift = self.bp as usize;
-            if shift < 128 {
-                (quad >> shift) as u64
-            } else {
-                0
-            }
+    /// MPEG consumes the most significant bit first within each byte.
+    /// FDEC and SETIQ both have a six-bit forward skip. Keep the skip
+    /// pending until the entire read fits, so a retry after DMA (or a
+    /// snapshot restore) cannot consume it twice.
+    fn bitstream<const LEN: usize>(&self) -> Option<[u8; LEN]> {
+        let skip = if self.busy {
+            (self.last_cmd & 63) as usize
         } else {
             0
+        };
+        let start = usize::from(self.bp) + skip;
+        if start + LEN * 8 > self.in_fifo.len() * 128 {
+            return None;
         }
+        let shift = start % 8;
+        Some(std::array::from_fn(|i| {
+            let at = start / 8 + i;
+            let byte = self.in_fifo.byte(at);
+            if shift == 0 {
+                byte
+            } else {
+                (byte << shift) | (self.in_fifo.byte(at + 1) >> (8 - shift))
+            }
+        }))
+    }
+
+    pub fn read_top(&self) -> u64 {
+        self.bitstream()
+            .map_or(1 << 63, |bytes| u64::from(u32::from_be_bytes(bytes)))
     }
 
     pub fn read_cmd(&self) -> u64 {
@@ -254,38 +279,9 @@ impl Ipu {
                 self.busy = false;
                 self.interrupt = true;
             }
-            0x4 => {
-                // FDEC (Fixed Decode)
-                let nbits = (val & 0x3f) as usize;
-                if nbits > 0 && nbits <= 32 {
-                    let mask = if nbits == 32 {
-                        u32::MAX
-                    } else {
-                        (1u32 << nbits) - 1
-                    };
-                    let bits = (self.read_top() as u32) & mask;
-                    self.cmd_result = bits;
-                    self.advance_bp(nbits);
-                }
-                self.busy = false;
-                self.interrupt = true;
-            }
-            0x5 => {
-                // SETIQ (Set Quantization Matrix)
-                let non_intra = (val & (1 << 27)) != 0;
-                let mut bytes = [0u8; 64];
-                for i in 0..4 {
-                    if let Some(quad) = self.in_fifo.pop() {
-                        bytes[i * 16..(i + 1) * 16].copy_from_slice(&quad.to_le_bytes());
-                    }
-                }
-                if non_intra {
-                    self.non_intra_matrix = bytes;
-                } else {
-                    self.intra_matrix = bytes;
-                }
-                self.busy = false;
-                self.interrupt = true;
+            0x4 | 0x5 => {
+                self.busy = true;
+                self.resume_bitstream_command();
             }
             0x6 => {
                 // SETIQ (Set Default Intra Matrix)
@@ -317,18 +313,50 @@ impl Ipu {
         }
     }
 
+    fn resume_bitstream_command(&mut self) {
+        let skip = (self.last_cmd & 63) as usize;
+        match self.last_cmd >> 28 {
+            4 => {
+                // FDEC only peeks at the next 32 bits after the skip.
+                let Some(bytes) = self.bitstream() else {
+                    return;
+                };
+                self.cmd_result = u32::from_be_bytes(bytes);
+                self.advance_bp(skip);
+            }
+            5 => {
+                // SETIQ consumes the matrix, including when it straddles
+                // five quadwords because of an unaligned start.
+                let Some(matrix) = self.bitstream() else {
+                    return;
+                };
+                if self.last_cmd & (1 << 27) != 0 {
+                    self.non_intra_matrix = matrix;
+                } else {
+                    self.intra_matrix = matrix;
+                }
+                self.advance_bp(skip + matrix.len() * 8);
+            }
+            _ => return,
+        }
+        self.busy = false;
+        self.interrupt = true;
+    }
+
     pub fn advance_bp(&mut self, nbits: usize) {
         let total = self.bp as usize + nbits;
-        if total >= 128 {
+        for _ in 0..(total / 128).min(self.in_fifo.len()) {
             self.in_fifo.pop();
-            self.bp = (total % 128) as u8;
-        } else {
-            self.bp = total as u8;
         }
+        self.bp = (total % 128) as u8;
     }
 
     pub fn push_in_fifo(&mut self, _width: usize, val: u128) -> bool {
-        self.in_fifo.push(val)
+        let accepted = self.in_fifo.push(val);
+        if accepted && self.busy {
+            self.resume_bitstream_command();
+        }
+        accepted
     }
 
     pub fn pop_out_fifo(&mut self, _width: usize) -> u128 {

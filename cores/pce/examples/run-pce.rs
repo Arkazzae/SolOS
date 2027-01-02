@@ -95,9 +95,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let picture = PathBuf::from(&positional[2]);
     let rom = fs::read(&positional[0])?;
-    let mut pce = match region {
-        Some(region) => Pce::with_region(&rom, region)?,
-        None => Pce::new(&rom)?,
+    let sgx = std::path::Path::new(&positional[0]).extension().is_some_and(|ext| ext.eq_ignore_ascii_case("sgx"));
+    let mut pce = match (sgx, region) {
+        (true, Some(Region::Usa)) => return Err("SuperGrafx only supports Japan".into()),
+        (true, _) => Pce::new_sgx(&rom)?,
+        (false, Some(region)) => Pce::with_region(&rom, region)?,
+        (false, None) => Pce::new(&rom)?,
     };
     if let Some(path) = load_state {
         pce.load_state(&fs::read(path)?)?;
@@ -133,7 +136,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some((at, len)) = ram {
         for row in (0..len).step_by(16) {
             let bytes: Vec<String> =
-                (row..len.min(row + 16)).map(|i| format!("{:02x}", pce.ram()[(at + i) & 0x1fff])).collect();
+                (row..len.min(row + 16)).map(|i| format!("{:02x}", pce.ram()[(at + i) % pce.ram().len()])).collect();
             eprintln!("{:04x}: {}", at + row, bytes.join(" "));
         }
     }

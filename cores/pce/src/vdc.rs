@@ -7,6 +7,7 @@
 //! before that the raster interrupt comes (`raster_time`), the vertical blank, and how long a DMA takes.
 
 use crate::vce::Vce;
+use crate::vpc::Vpc;
 use savestate::state;
 
 pub const MAX_WIDTH: usize = 1024;
@@ -103,6 +104,16 @@ fn set_half(register: &mut u16, value: u8, high: bool) {
 
 impl Vdc {
     pub fn new() -> Self {
+        Self::with_frame(MAX_WIDTH * MAX_HEIGHT)
+    }
+
+    /// The second SuperGrafx controller supplies an index line to the VPC.
+    /// Only the first controller needs storage for the composited frame.
+    pub fn secondary() -> Self {
+        Self::with_frame(0)
+    }
+
+    fn with_frame(pixels: usize) -> Self {
         Self {
             vram: vec![0; 0x8000].into_boxed_slice().try_into().unwrap(),
             sat: vec![0; 256].into_boxed_slice().try_into().unwrap(),
@@ -139,7 +150,7 @@ impl Vdc {
             vram_pending: false,
             burst: false,
             divider: 4,
-            frame: vec![0; MAX_WIDTH * MAX_HEIGHT],
+            frame: vec![0; pixels],
             row: 0,
             width: 256,
             height: 224,
@@ -151,6 +162,7 @@ impl Vdc {
     pub fn validate(&self) -> bool {
         self.index < 32
             && self.state <= VCR
+            && (1..=512).contains(&self.to_go)
             && self.dma_kind <= DMA_VRAM
             && matches!(self.divider, 2..=4)
             && (self.dma_left == 0) == (self.dma_kind == DMA_NONE)
@@ -224,7 +236,7 @@ impl Vdc {
     }
 
     /// The start of a line: the counters step and an active line is drawn, with the scroll registers as they are now.
-    pub fn start_line(&mut self, vce: &Vce) {
+    fn prepare_line(&mut self, vce: &Vce) -> Option<usize> {
         self.divider = vce.divider();
         self.byr_latch = self.byr_latch.wrapping_add(1);
         self.raster = self.raster.wrapping_add(1);
@@ -237,9 +249,48 @@ impl Vdc {
             self.next_state();
         }
         if self.state == VDW && self.row < MAX_HEIGHT {
-            self.draw_line(vce);
+            if self.row == 0 {
+                self.width = self.line_width();
+            }
+            let start = self.row * self.width;
+            self.draw_indices();
             self.row += 1;
             self.height = self.row;
+            Some(start)
+        } else {
+            None
+        }
+    }
+
+    pub fn start_line(&mut self, vce: &Vce) {
+        if let Some(start) = self.prepare_line(vce) {
+            let pixels = &mut self.frame[start..start + self.width];
+            for (dst, &index) in pixels.iter_mut().zip(&self.background) {
+                *dst = vce.rgb[usize::from(index)];
+            }
+        }
+    }
+
+    /// HSW and HDS count eight-dot groups minus one. The VPC counter
+    /// leads the VDC coordinates by 16 dots, so $0202 starts at dot 65.
+    fn first_dot(&self) -> usize {
+        let sync = usize::from(self.hsr & 31) + 1;
+        let delay = usize::from((self.hsr >> 8) & 127) + 1;
+        (sync + delay) * 8 + 17
+    }
+
+    /// The displayed rectangle follows VDC A. Each VDC still evaluates
+    /// all its own sprites and raises interrupts even when hidden.
+    pub fn start_pair(&mut self, other: &mut Self, vpc: &Vpc, vce: &Vce) {
+        let active = other.prepare_line(vce).is_some();
+        let Some(start) = self.prepare_line(vce) else { return };
+        let a = self.first_dot();
+        let b = other.first_dot();
+        let right = if active { b + other.width } else { b };
+        for (x, pixel) in self.frame[start..start + self.width].iter_mut().enumerate() {
+            let dot = a + x;
+            let index = if (b..right).contains(&dot) { other.background[dot - b] } else { 0x100 };
+            *pixel = vce.rgb[usize::from(vpc.mix(dot, self.background[x], index))];
         }
     }
 
@@ -297,6 +348,17 @@ impl Vdc {
         if self.vram_pending && self.dma_kind == DMA_NONE && free {
             self.vram_pending = false;
             self.start_dma(DMA_VRAM, u32::from(self.lenr) + 1);
+        }
+    }
+
+    #[inline(always)]
+    pub fn tick_dma(&mut self, clocks: u32) {
+        if self.dma_left != 0 {
+            if self.dma_left <= clocks {
+                self.finish_dma();
+            } else {
+                self.dma_left -= clocks;
+            }
         }
     }
 
@@ -564,11 +626,10 @@ impl Vdc {
         }
     }
 
-    fn draw_line(&mut self, vce: &Vce) {
+    /// Resolve sprites over tiles while keeping the nine-bit pixel code
+    /// for the priority controller. The tile row is scratch after this.
+    fn draw_indices(&mut self) {
         let width = self.line_width();
-        if self.row == 0 {
-            self.width = width;
-        }
         let frame_width = self.width;
         let background_on = self.cr & 0x80 != 0 && !self.burst;
         let sprites_on = self.cr & 0x40 != 0 && !self.burst;
@@ -578,14 +639,11 @@ impl Vdc {
         if sprites_on {
             self.draw_sprites(width);
         }
-        let rgb = &vce.rgb;
-        let start = self.row * frame_width;
-        let out = &mut self.frame[start..start + frame_width];
         let drawn = width.min(frame_width);
-        for (x, pixel) in out.iter_mut().enumerate().take(drawn) {
+        for x in 0..drawn {
             let sprite = if sprites_on { self.sprites[x] } else { 0 };
             let colour = sprite & 0xff;
-            let index = if background_on {
+            self.background[x] = if background_on {
                 let tile = self.background[x];
                 if colour != 0 && (sprite & IN_FRONT != 0 || tile == 0) { 0x100 | colour } else { tile }
             } else if sprites_on {
@@ -593,10 +651,8 @@ impl Vdc {
             } else {
                 0x100
             };
-            *pixel = rgb[usize::from(index)];
         }
-        let overscan = rgb[0x100];
-        out[drawn..].fill(overscan);
+        self.background[drawn..frame_width].fill(0x100);
     }
 }
 

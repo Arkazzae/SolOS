@@ -1,9 +1,9 @@
-//! PC Engine (TurboGrafx-16): a native Rust core with no host I/O. A host supplies the HuCard's bytes and the pads,
+//! PC Engine (TurboGrafx-16) and SuperGrafx: a native Rust core with no host I/O. A host supplies the HuCard and pads,
 //! then takes RGB565 frames, interleaved stereo PCM and portable Quick Resume states.
 //!
 //! One HuC6280 (a 65C02 with an MMU, a timer, a PSG and an I/O port) at 1.79 or 7.16 MHz, 8 KiB of RAM, a HuC6270
 //! video controller with 64 KiB of video memory, and a HuC6260 colour encoder. A HuCard needs no BIOS: it starts from
-//! its own reset vector. There is no SuperGrafx or CD-ROM yet (docs/pce.md).
+//! its own reset vector. SuperGrafx has 32 KiB of work RAM and a second HuC6270 behind a HuC6202 priority controller.
 //!
 //! All the chips hang off one clock, the 21.47727 MHz master. A line is 1365 of its ticks and a frame 262 or 263
 //! lines. The processor is the master clock over 3, or over 12 after a reset until the game calls CSH.
@@ -13,6 +13,7 @@ mod cart;
 mod psg;
 mod vce;
 mod vdc;
+mod vpc;
 
 use cpu::{Bus, Cpu};
 use savestate::{BadState, State, state};
@@ -71,9 +72,60 @@ impl From<BadState> for Error {
 }
 
 #[derive(Clone)]
+struct SuperGrafx {
+    second: vdc::Vdc,
+    vpc: vpc::Vpc,
+}
+
+state!(SuperGrafx { second, vpc });
+
+#[derive(Clone)]
+struct Board {
+    ram: Box<[u8]>,
+    sgx: Option<Box<SuperGrafx>>,
+}
+
+impl Board {
+    fn new(supergrafx: bool) -> Self {
+        Self {
+            ram: vec![0; if supergrafx { 0x8000 } else { 0x2000 }].into_boxed_slice(),
+            sgx: supergrafx.then(|| Box::new(SuperGrafx { second: vdc::Vdc::secondary(), vpc: vpc::Vpc::new() })),
+        }
+    }
+
+    fn ram_index(&self, addr: u32) -> usize {
+        addr as usize & (self.ram.len() - 1)
+    }
+
+    fn magic(&self) -> &'static [u8; 6] {
+        if self.sgx.is_some() { b"SOLSG\x01" } else { b"SOLPC\x01" }
+    }
+}
+
+// The header selects the layout. PC Engine saves keep their original 8 KiB
+// in this position, with no length or presence tag added.
+impl State for Board {
+    fn save(&self, out: &mut Vec<u8>) {
+        out.extend_from_slice(&self.ram);
+        if let Some(sgx) = &self.sgx {
+            sgx.save(out);
+        }
+    }
+
+    fn load(&mut self, input: &mut &[u8]) -> Result<(), BadState> {
+        let size = self.ram.len();
+        self.ram.copy_from_slice(savestate::take(input, size)?);
+        if let Some(sgx) = &mut self.sgx {
+            sgx.load(input)?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone)]
 struct Hardware {
     cart: cart::Cart,
-    ram: Box<[u8; 0x2000]>,
+    board: Board,
     vdc: vdc::Vdc,
     vce: vce::Vce,
     psg: psg::Psg,
@@ -103,15 +155,19 @@ struct Hardware {
 }
 
 state!(Hardware {
-    cart, ram, vdc, vce, psg, io_latch, timer_reload, timer_counter, timer_on, timer_left, timer_fired, irq_mask,
+    cart, board, vdc, vce, psg, io_latch, timer_reload, timer_counter, timer_on, timer_left, timer_fired, irq_mask,
     pad_lines, pad_port, clock, sound_debt, speed
 });
 
 impl Hardware {
     fn new(cart: cart::Cart, region: Region) -> Self {
+        Self::on_board(cart, region, Board::new(false))
+    }
+
+    fn on_board(cart: cart::Cart, region: Region, board: Board) -> Self {
         Self {
             cart,
-            ram: vec![0; 0x2000].into_boxed_slice().try_into().unwrap(),
+            board,
             vdc: vdc::Vdc::new(),
             vce: vce::Vce::new(),
             psg: psg::Psg::new(),
@@ -144,12 +200,9 @@ impl Hardware {
                 self.step_timer();
             }
         }
-        if self.vdc.dma_left != 0 {
-            if self.vdc.dma_left <= clocks {
-                self.vdc.finish_dma();
-            } else {
-                self.vdc.dma_left -= clocks;
-            }
+        self.vdc.tick_dma(clocks);
+        if let Some(sgx) = &mut self.board.sgx {
+            sgx.second.tick_dma(clocks);
         }
     }
 
@@ -202,7 +255,15 @@ impl Hardware {
 
     fn io_read(&mut self, offset: u16) -> u8 {
         match offset {
-            0x0000..=0x03ff => self.vdc.read(offset),
+            0x0000..=0x03ff => match &mut self.board.sgx {
+                None => self.vdc.read(offset),
+                Some(sgx) => match offset & 31 {
+                    0..=7 => self.vdc.read(offset),
+                    port @ 8..=15 => sgx.vpc.read(port),
+                    16..=23 => sgx.second.read(offset),
+                    _ => 0xff,
+                },
+            },
             0x0400..=0x07ff => self.vce.read(offset),
             0x0800..=0x0bff => self.io_latch,
             0x0c00..=0x0fff => {
@@ -227,7 +288,15 @@ impl Hardware {
 
     fn io_write(&mut self, offset: u16, value: u8) {
         match offset {
-            0x0000..=0x03ff => self.vdc.write(offset, value),
+            0x0000..=0x03ff => match &mut self.board.sgx {
+                None => self.vdc.write(offset, value),
+                Some(sgx) => match offset & 31 {
+                    0..=7 => self.vdc.write(offset, value),
+                    port @ 8..=15 => sgx.vpc.write(port, value),
+                    16..=23 => sgx.second.write(offset, value),
+                    _ => {}
+                },
+            },
             0x0400..=0x07ff => self.vce.write(offset, value),
             0x0800..=0x0bff => {
                 self.io_latch = value;
@@ -263,7 +332,8 @@ impl Hardware {
     }
 
     fn irq_status(&self) -> u8 {
-        (u8::from(self.vdc.irq()) << 1) | (u8::from(self.timer_fired) << 2)
+        let video = self.vdc.irq() || self.board.sgx.as_ref().is_some_and(|sgx| sgx.second.irq());
+        (u8::from(video) << 1) | (u8::from(self.timer_fired) << 2)
     }
 }
 
@@ -273,7 +343,7 @@ impl Bus for Hardware {
         self.tick(self.speed);
         match addr >> 13 {
             0x00..=0x7f => self.cart.read(addr),
-            0xf8..=0xfb => self.ram[(addr & 0x1fff) as usize],
+            0xf8..=0xfb => self.board.ram[self.board.ram_index(addr)],
             0xff => {
                 let offset = (addr & 0x1fff) as u16;
                 // The VDC and VCE hold the processor for a cycle when it runs fast.
@@ -291,7 +361,10 @@ impl Bus for Hardware {
         self.tick(self.speed);
         match addr >> 13 {
             0x00..=0x7f => self.cart.write(addr, value),
-            0xf8..=0xfb => self.ram[(addr & 0x1fff) as usize] = value,
+            0xf8..=0xfb => {
+                let i = self.board.ram_index(addr);
+                self.board.ram[i] = value;
+            }
             0xff => {
                 let offset = (addr & 0x1fff) as u16;
                 if offset < 0x0800 && self.speed == 3 {
@@ -301,6 +374,11 @@ impl Bus for Hardware {
             }
             _ => {}
         }
+    }
+
+    fn write_vdc(&mut self, addr: u32, value: u8) {
+        let second = self.board.sgx.as_ref().is_some_and(|sgx| sgx.vpc.st_second);
+        self.write(if second { addr | 0x10 } else { addr }, value);
     }
 
     #[inline(always)]
@@ -332,15 +410,21 @@ impl Pce {
     pub fn new(rom: &[u8]) -> Result<Self, Error> {
         let cart = cart::Cart::parse(rom)?;
         let region = if cart.reversed { Region::Usa } else { Region::Japan };
-        Ok(Self::from_cart(cart, region))
+        Ok(Self::with_hardware(Hardware::new(cart, region)))
+    }
+
+    /// A HuCard in a Japanese SuperGrafx. The host chooses the machine
+    /// explicitly since some cards can run on both models.
+    pub fn new_sgx(rom: &[u8]) -> Result<Self, Error> {
+        Ok(Self::with_hardware(Hardware::on_board(cart::Cart::parse(rom)?, Region::Japan, Board::new(true))))
     }
 
     pub fn with_region(rom: &[u8], region: Region) -> Result<Self, Error> {
-        Ok(Self::from_cart(cart::Cart::parse(rom)?, region))
+        Ok(Self::with_hardware(Hardware::new(cart::Cart::parse(rom)?, region)))
     }
 
-    fn from_cart(cart: cart::Cart, region: Region) -> Self {
-        let mut pce = Self { cpu: Cpu::new(), hw: Hardware::new(cart, region), frames: 0 };
+    fn with_hardware(hw: Hardware) -> Self {
+        let mut pce = Self { cpu: Cpu::new(), hw, frames: 0 };
         pce.cpu.reset(&mut pce.hw);
         pce.hw.clock = 0;
         pce.hw.sound_debt = 0;
@@ -350,7 +434,7 @@ impl Pce {
     pub fn reset(&mut self) {
         let region = self.hw.region;
         let cart = self.hw.cart.clone();
-        self.hw = Hardware::new(cart, region);
+        self.hw = Hardware::on_board(cart, region, Board::new(self.hw.board.sgx.is_some()));
         self.hw.cart.reset();
         self.cpu = Cpu::new();
         self.cpu.reset(&mut self.hw);
@@ -398,36 +482,65 @@ impl Pce {
     }
 
     fn run_line(&mut self, line: u32, lines: u32) {
-        self.hw.vdc.start_line(&self.hw.vce);
-        if self.hw.vdc.take_vblank_due() {
+        let blank_b = if let Some(sgx) = &mut self.hw.board.sgx {
+            self.hw.vdc.start_pair(&mut sgx.second, &sgx.vpc, &self.hw.vce);
+            sgx.second.take_vblank_due()
+        } else {
+            self.hw.vdc.start_line(&self.hw.vce);
+            false
+        };
+        // Both VDCs use the same dot clock but count active lines independently.
+        let blank_a = self.hw.vdc.take_vblank_due();
+        if blank_a || blank_b {
             let at = self.hw.vdc.vblank_time();
             self.run_cpu(at);
-            self.hw.vdc.vertical_blank();
+            if blank_a {
+                self.hw.vdc.vertical_blank();
+            }
+            if blank_b {
+                self.hw.board.sgx.as_mut().unwrap().second.vertical_blank();
+            }
         }
-        let raster_at = self.hw.vdc.raster_time();
-        let sync = line == lines - 4 || line == lines - 1;
-        if raster_at <= VSYNC_AT {
-            self.run_cpu(raster_at);
-            self.hw.vdc.compare_raster();
-            self.run_cpu(VSYNC_AT);
-            self.sync_edge(sync, line, lines);
-        } else {
-            self.run_cpu(VSYNC_AT);
-            self.sync_edge(sync, line, lines);
-            self.run_cpu(raster_at);
-            self.hw.vdc.compare_raster();
+        // Different display widths can place either raster IRQ before or
+        // after sync. Equal deadlines must be seen together by the CPU.
+        #[derive(PartialEq, Eq, PartialOrd, Ord)]
+        enum Event {
+            RasterA,
+            RasterB,
+            Sync,
+        }
+        let a = self.hw.vdc.raster_time();
+        let b = self.hw.board.sgx.as_ref().map_or(u32::MAX, |sgx| sgx.second.raster_time());
+        let mut events = [(a, Event::RasterA), (b, Event::RasterB), (VSYNC_AT, Event::Sync)];
+        events.sort_unstable();
+        for (at, kind) in events {
+            if at == u32::MAX {
+                break;
+            }
+            self.run_cpu(at);
+            match kind {
+                Event::RasterA => self.hw.vdc.compare_raster(),
+                Event::RasterB => self.hw.board.sgx.as_mut().unwrap().second.compare_raster(),
+                Event::Sync => self.sync_edge(line, lines),
+            }
         }
         self.run_cpu(LINE_CLOCKS);
         self.hw.clock -= LINE_CLOCKS;
         self.hw.sound_now();
     }
 
-    fn sync_edge(&mut self, sync: bool, line: u32, lines: u32) {
-        if sync {
-            if line == lines - 4 {
-                self.hw.vdc.vsync_start();
-            } else {
-                self.hw.vdc.vsync_end();
+    fn sync_edge(&mut self, line: u32, lines: u32) {
+        if line == lines - 4 || line == lines - 1 {
+            let edge = |vdc: &mut vdc::Vdc| {
+                if line == lines - 4 {
+                    vdc.vsync_start();
+                } else {
+                    vdc.vsync_end();
+                }
+            };
+            edge(&mut self.hw.vdc);
+            if let Some(sgx) = &mut self.hw.board.sgx {
+                edge(&mut sgx.second);
             }
         }
     }
@@ -456,8 +569,8 @@ impl Pce {
     }
 
     pub fn save_state(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(160 * 1024);
-        out.extend_from_slice(b"SOLPC\x01");
+        let mut out = Vec::with_capacity(if self.hw.board.sgx.is_some() { 200 * 1024 } else { 160 * 1024 });
+        out.extend_from_slice(self.hw.board.magic());
         out.push(self.hw.region as u8);
         self.hw.cart.hash.save(&mut out);
         self.save(&mut out);
@@ -467,7 +580,7 @@ impl Pce {
     /// Loading is transactional: corrupt or foreign states leave us intact.
     pub fn load_state(&mut self, data: &[u8]) -> Result<(), Error> {
         let mut input = data;
-        if savestate::take(&mut input, 6)? != b"SOLPC\x01" {
+        if savestate::take(&mut input, 6)? != self.hw.board.magic() {
             return Err(Error::BadState);
         }
         if savestate::take(&mut input, 1)?[0] != self.hw.region as u8 {
@@ -488,6 +601,7 @@ impl Pce {
             || candidate.hw.timer_counter > 0x7f
             || candidate.hw.irq_mask > 7
             || !candidate.hw.vdc.validate()
+            || candidate.hw.board.sgx.as_ref().is_some_and(|sgx| !sgx.vpc.validate() || !sgx.second.validate())
             || !candidate.hw.vce.validate()
             || !candidate.hw.psg.validate()
             || !candidate.hw.cart.validate()
@@ -500,14 +614,19 @@ impl Pce {
         Ok(())
     }
 
-    /// The 8 KiB of work RAM, for tools that read a program's results.
+    /// Work RAM, 8 KiB on PC Engine or 32 KiB on SuperGrafx.
     pub fn ram(&self) -> &[u8] {
-        &self.hw.ram[..]
+        &self.hw.board.ram
     }
 
     /// The video memory, for tools.
     pub fn vram(&self) -> &[u16] {
         self.hw.vdc.vram()
+    }
+
+    /// The second VDC's video memory is present only on SuperGrafx.
+    pub fn vram_b(&self) -> Option<&[u16]> {
+        self.hw.board.sgx.as_ref().map(|sgx| sgx.second.vram())
     }
 
     pub fn debug(&self) -> String {
@@ -628,6 +747,65 @@ mod tests {
         hw.clock = 0;
         hw.read(0x1f_0000);
         assert_eq!(hw.clock, 3, "memory has no wait");
+    }
+
+    fn video_register(hw: &mut Hardware, port: u16, register: u8, value: u16) {
+        hw.io_write(port, register);
+        hw.io_write(port + 2, value as u8);
+        hw.io_write(port + 3, (value >> 8) as u8);
+    }
+
+    #[test]
+    fn supergrafx_resumes_two_dmas_and_acknowledges_irq1_one_vdc_at_a_time() {
+        let rom = card(0x2000, &[0x80, 0xfe]);
+        let mut sgx = Pce::new_sgx(&rom).unwrap();
+        for (port, data) in [(0, 0x4321), (16, 0xabcd)] {
+            for (reg, value) in [(0, 5), (2, data), (15, 2), (16, 5), (17, 6), (18, 0)] {
+                video_register(&mut sgx.hw, port, reg, value);
+            }
+        }
+        sgx.hw.tick(8);
+        assert_eq!(sgx.hw.io_read(0x20), 0x40); // busy
+        assert_eq!(sgx.hw.io_read(0x30), 0x40);
+        assert_eq!(sgx.hw.interrupts(), 0);
+        let mut restored = Pce::new_sgx(&rom).unwrap();
+        restored.load_state(&sgx.save_state()).unwrap();
+        restored.hw.tick(8);
+        assert_eq!(restored.vram()[6], 0x4321);
+        assert_eq!(restored.vram_b().unwrap()[6], 0xabcd);
+        assert_eq!(restored.hw.interrupts(), 2);
+        assert_eq!(restored.hw.io_read(0), 0x10); // acknowledge A
+        assert_eq!(restored.hw.interrupts(), 2);
+        restored.hw.io_write(0x1402, 2);
+        assert_eq!(restored.hw.interrupts(), 0);
+        assert_eq!(restored.hw.irq_status(), 2);
+        restored.hw.io_write(0x1402, 0);
+        assert_eq!(restored.hw.interrupts(), 2);
+        assert_eq!(restored.hw.io_read(16), 0x10); // acknowledge B
+        assert_eq!(restored.hw.interrupts(), 0);
+    }
+
+    #[test]
+    fn hidden_second_vdc_still_compares_the_raster_and_enters_blank() {
+        let mut sgx = Pce::new_sgx(&card(0x2000, &[0x80, 0xfe])).unwrap();
+        video_register(&mut sgx.hw, 16, 5, 0x0c);
+        video_register(&mut sgx.hw, 16, 6, 0x41);
+        sgx.run_frame([0; PLAYERS]);
+        assert_eq!(sgx.hw.io_read(0), 0);
+        assert_eq!(sgx.hw.interrupts(), 2);
+        assert_eq!(sgx.hw.io_read(0x3f8), 0xff);
+        assert_eq!(sgx.hw.io_read(0x3f0), 0x24);
+        assert_eq!(sgx.hw.interrupts(), 0);
+    }
+
+    #[test]
+    fn an_inconsistent_dma_on_the_second_vdc_is_rejected_transactionally() {
+        let mut sgx = Pce::new_sgx(&card(0x2000, &[0x80, 0xfe])).unwrap();
+        let original = sgx.save_state();
+        let mut invalid = sgx.clone();
+        invalid.hw.board.sgx.as_mut().unwrap().second.dma_left = 123;
+        assert_eq!(sgx.load_state(&invalid.save_state()), Err(Error::BadState));
+        assert!(sgx.save_state() == original);
     }
 
     #[test]

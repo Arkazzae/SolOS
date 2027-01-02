@@ -21,6 +21,10 @@ const N: u8 = 0x80;
 pub trait Bus {
     fn read(&mut self, addr: u32) -> u8;
     fn write(&mut self, addr: u32, value: u8);
+    /// Only ST0/ST1/ST2 go through the SuperGrafx VDC selector.
+    fn write_vdc(&mut self, addr: u32, value: u8) {
+        self.write(addr, value);
+    }
     /// A cycle with nothing on the bus.
     fn idle(&mut self);
     /// The interrupts asserted and not disabled: bit 0 is IRQ2, bit 1 IRQ1 (the VDC), bit 2 the timer.
@@ -426,7 +430,7 @@ impl Cpu {
     fn store_vdc<B2: Bus>(&mut self, bus: &mut B2, address: u32) {
         let value = self.fetch(bus);
         bus.idle();
-        bus.write(address, value);
+        bus.write_vdc(address, value);
     }
 
     /// TII, TDD, TIN, TIA and TAI: A, X and Y are saved around the copy and hold its addresses and length. The

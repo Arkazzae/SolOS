@@ -1,0 +1,11 @@
+[package]
+name = "lynx"
+version = "0.1.0"
+edition = "2024"
+description = "Atari Lynx RAM-loadable homebrew emulation core for Sol OS"
+license = "MIT"
+publish = false
+
+[dependencies]
+retro = { path = "../../shared/retro" }
+savestate = { path = "../../shared/savestate" }

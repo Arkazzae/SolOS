@@ -1,7 +1,7 @@
 //! The cartridge: an iNES or NES 2.0 image, its PRG (program) and CHR
 //! (pattern) memory, and the mapper that pages them into the CPU's and the
 //! PPU's address spaces. Mappers here: NROM (0), MMC1 (1), UxROM (2),
-//! CNROM (3), MMC3 (4) and AxROM (7), most of the library.
+//! CNROM (3), MMC3 (4), AxROM (7), Color Dreams (11), NINA and BNROM (34).
 
 use std::fmt;
 
@@ -100,6 +100,12 @@ enum Mapper {
     Mmc3(Mmc3),
     /// A switchable 32 KB PRG bank, and one-screen mirroring.
     Axrom(u8),
+    /// Color Dreams: one latch selects 32 KiB of PRG and 8 KiB of CHR.
+    ColorDreams(u8),
+    /// iNES mapper 34 has two incompatible boards. BNROM pages PRG only.
+    Bnrom(u8),
+    /// NINA-001/002 latches at $7FFD-$7FFF: PRG, low CHR, high CHR.
+    Nina([u8; 3]),
 }
 
 #[derive(Clone)]
@@ -148,6 +154,7 @@ impl Cart {
         if rom.len() < start + prg_len + chr_len || prg_len == 0 {
             return Err(Error::Truncated);
         }
+        let submapper = if nes2 { rom[8] >> 4 } else { 0 };
         let mapper = match mapper {
             0 => Mapper::Nrom,
             // Powers on with the last PRG bank fixed at $C000.
@@ -157,6 +164,15 @@ impl Cart {
             // Its work RAM on, and writable, as most games expect.
             4 => Mapper::Mmc3(Mmc3 { ram_protect: 0x80, ..Mmc3::default() }),
             7 => Mapper::Axrom(0),
+            11 => Mapper::ColorDreams(0),
+            // NES 2.0 identifies the board. Otherwise a CHR ROM larger than
+            // the PPU window requires the two independent NINA banks.
+            34 => match submapper {
+                1 => Mapper::Nina([0, 0, 1]),
+                2 => Mapper::Bnrom(0),
+                _ if chr_units > 1 => Mapper::Nina([0, 0, 1]),
+                _ => Mapper::Bnrom(0),
+            },
             m => return Err(Error::Mapper(m)),
         };
         let four_screen = flags6 & 0x08 != 0;
@@ -171,13 +187,20 @@ impl Cart {
         let hash = rom[start..start + prg_len + chr_len]
             .iter()
             .fold(0xcbf2_9ce4_8422_2325u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3));
+        // Standard BNROM and Color Dreams boards have no work RAM.
+        // Some BxROM variants explicitly declare 8 KiB in the NES 2.0 header.
+        let has_ram = match mapper {
+            Mapper::Bnrom(_) => nes2 && rom[10] != 0,
+            Mapper::ColorDreams(_) => false,
+            _ => true,
+        };
         let mut cart = Cart {
             hash,
             prg: rom[start..start + prg_len].to_vec(),
             chr,
             chr_ram: chr_len == 0,
-            prg_ram: vec![0; 0x2000],
-            battery: flags6 & 0x02 != 0,
+            prg_ram: if has_ram { vec![0; 0x2000] } else { Vec::new() },
+            battery: has_ram && flags6 & 0x02 != 0,
             mirroring,
             four_screen,
             mapper,
@@ -234,6 +257,8 @@ impl Cart {
                 }
             }
             Mapper::Axrom(bank) => usize::from(bank & 7) * 4 + window,
+            Mapper::ColorDreams(bank) | Mapper::Bnrom(bank) => usize::from(bank & 3) * 4 + window,
+            Mapper::Nina([prg, ..]) => usize::from(prg & 1) * 4 + window,
         }
     }
 
@@ -246,6 +271,8 @@ impl Cart {
             }
             Mapper::Mmc1(m) => usize::from(m.chr0 & !1) * 4 + window,
             Mapper::Cnrom(bank) => usize::from(bank) * 8 + window,
+            Mapper::ColorDreams(bank) => usize::from(bank >> 4) * 8 + window,
+            Mapper::Nina(banks) => usize::from(banks[1 + window / 4] & 15) * 4 + window % 4,
             Mapper::Mmc3(m) => {
                 // Two 2 KB banks and four 1 KB ones, the halves swapped by bit 7.
                 let w = if m.select & 0x80 != 0 { window ^ 4 } else { window };
@@ -262,36 +289,48 @@ impl Cart {
     pub fn cpu_read(&self, addr: u16) -> Option<u8> {
         match addr {
             0x6000..=0x7fff if self.prg_ram_enabled() => Some(self.prg_ram[usize::from(addr - 0x6000)]),
-            0x8000.. => Some(self.prg[self.prg_map[usize::from(addr >> 13 & 3)] + usize::from(addr & 0x1fff)]),
+            0x8000.. => Some(self.prg_read(addr)),
             _ => None,
         }
+    }
+
+    fn prg_read(&self, addr: u16) -> u8 {
+        self.prg[self.prg_map[usize::from(addr >> 13 & 3)] + usize::from(addr & 0x1fff)]
     }
 
     fn prg_ram_enabled(&self) -> bool {
         match self.mapper {
             Mapper::Mmc1(m) => m.prg & 0x10 == 0,
-            _ => true,
+            Mapper::Mmc3(m) => m.ram_protect & 0x80 != 0,
+            _ => !self.prg_ram.is_empty(),
         }
     }
 
     /// A CPU write to $4020-$FFFF, on CPU cycle `cycle`.
     pub fn cpu_write(&mut self, addr: u16, value: u8, cycle: u64) {
         if let 0x6000..=0x7fff = addr {
-            let writable = match self.mapper {
-                Mapper::Mmc1(m) => m.prg & 0x10 == 0,
-                Mapper::Mmc3(m) => m.ram_protect & 0xc0 == 0x80,
-                _ => true,
-            };
-            if writable {
+            let protected = matches!(self.mapper, Mapper::Mmc3(m) if m.ram_protect & 0x40 != 0);
+            if self.prg_ram_enabled() && !protected {
                 self.prg_ram[usize::from(addr - 0x6000)] = value;
+            }
+            // The NINA latches and the RAM behind them see the same write.
+            if addr >= 0x7ffd && let Mapper::Nina(banks) = &mut self.mapper {
+                banks[usize::from(addr - 0x7ffd)] = value;
+                self.map();
             }
             return;
         }
         if addr < 0x8000 {
             return;
         }
+        // These boards leave the old ROM bank driving the data bus on
+        // writes. Resolve the AND conflict before remapping either window.
+        let value = match self.mapper {
+            Mapper::ColorDreams(_) | Mapper::Bnrom(_) => value & self.prg_read(addr),
+            _ => value,
+        };
         match &mut self.mapper {
-            Mapper::Nrom => {}
+            Mapper::Nrom | Mapper::Nina(_) => return,
             Mapper::Mmc1(m) => {
                 let consecutive = cycle == m.last_write + 1;
                 m.last_write = cycle;
@@ -325,7 +364,9 @@ impl Cart {
                     };
                 }
             }
-            Mapper::Uxrom(bank) | Mapper::Cnrom(bank) => *bank = value,
+            Mapper::Uxrom(bank) | Mapper::Cnrom(bank) | Mapper::ColorDreams(bank) | Mapper::Bnrom(bank) => {
+                *bank = value;
+            }
             Mapper::Mmc3(m) => match (addr >> 13 & 3, addr & 1) {
                 (0, 0) => m.select = value,
                 (0, _) => m.banks[usize::from(m.select & 7)] = value,
@@ -457,6 +498,18 @@ impl State for Mapper {
                 out.push(7);
                 bank.save(out);
             }
+            Mapper::ColorDreams(bank) => {
+                out.push(11);
+                bank.save(out);
+            }
+            Mapper::Nina(banks) => {
+                out.extend_from_slice(&[34, 1]);
+                banks.save(out);
+            }
+            Mapper::Bnrom(bank) => {
+                out.extend_from_slice(&[34, 2]);
+                bank.save(out);
+            }
         }
     }
 
@@ -465,7 +518,10 @@ impl State for Mapper {
             (Mapper::Nrom, 0) => Ok(()),
             (Mapper::Mmc1(m), 1) => m.load(input),
             (Mapper::Mmc3(m), 4) => m.load(input),
-            (Mapper::Uxrom(bank), 2) | (Mapper::Cnrom(bank), 3) | (Mapper::Axrom(bank), 7) => bank.load(input),
+            (Mapper::Uxrom(bank), 2) | (Mapper::Cnrom(bank), 3)
+            | (Mapper::Axrom(bank), 7) | (Mapper::ColorDreams(bank), 11) => bank.load(input),
+            (Mapper::Nina(banks), 34) if take(input, 1)?[0] == 1 => banks.load(input),
+            (Mapper::Bnrom(bank), 34) if take(input, 1)?[0] == 2 => bank.load(input),
             _ => Err(BadState),
         }
     }
@@ -494,3 +550,6 @@ impl State for Cart {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;
